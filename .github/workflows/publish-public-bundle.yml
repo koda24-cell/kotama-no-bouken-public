@@ -1,0 +1,65 @@
+name: Publish public bundle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out public repository tools
+        uses: actions/checkout@v4
+        with:
+          path: public
+
+      - name: Check out latest development game
+        uses: actions/checkout@v4
+        with:
+          repository: koda24-cell/kotama-no-bouken
+          ref: development
+          path: source
+          fetch-depth: 1
+
+      - name: Record source revision
+        run: git -C source rev-parse HEAD | tee source-revision.txt
+
+      - name: Build public 1F-6F bundle
+        run: >-
+          python3 public/tools/build_public_6f_bundle.py
+          --repo source
+          --out bundle
+          --report bundle-report.json
+
+      - name: Validate bundle contents
+        run: python3 public/tools/validate_public_bundle.py bundle bundle-report.json
+
+      - name: Prepare Pages artifact
+        run: touch bundle/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: bundle
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
