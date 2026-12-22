@@ -19,6 +19,7 @@ check("debug module", [p for p in paths if "admin-tools" in p])
 check("late field modules", [p for p in paths if re.match(r"field/(?:b[345]-|f3-|field-3d-b[345])", p)])
 check("documents/scripts/logs", [p for p in paths if p.lower().endswith((".md", ".py", ".log")) or p.rsplit("/", 1)[-1] == ".gitignore"])
 check("imperial art", [p for p in paths if "131.2" in p])
+check("excluded maou icons", [p for p in paths if Path(p).name.lower() in {"maou_crystal.webp", "maou_horn.webp"}])
 audio = [p for p in paths if p.lower().endswith((".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".opus", ".aiff", ".webm"))]
 if len(audio) != 42:
     errors.append(f"audio count: expected 42, got {len(audio)}")

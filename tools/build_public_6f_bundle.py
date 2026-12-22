@@ -126,8 +126,12 @@ TECHNICAL_BASENAMES = {".gitignore", "SHA256SUMS.txt", "RUN.txt", "build-records
                        "structural-audit.json", "SHARED_BLENDER53_QA_NOT_APPROVED.json",
                        "claude_edit_config.json", "render_manifest.json"}
 
+PUBLIC_EXCLUDED_BASENAMES = {"maou_crystal.webp", "maou_horn.webp"}
+
 def allowed(path):
     basename = path.rsplit("/", 1)[-1]
+    if basename.lower() in PUBLIC_EXCLUDED_BASENAMES:
+        return False
     if (basename in TECHNICAL_BASENAMES or basename.endswith(".log")
             or basename.endswith("-sources.json") or basename.endswith("-derivative.json")
             or basename.endswith("-derivatives.json")):
