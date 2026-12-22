@@ -1,0 +1,42 @@
+name: Preserve approved public bundle
+on:
+  push:
+    branches: [migration/approved-public-bundle-20261222]
+    paths:
+      - .github/workflows/preserve-approved-public-bundle.yml
+permissions: {}
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      SOURCE: c4cadbcc0d692e297aca3a0ee014c8e5d1046d17
+      TAG: approved-public-20261222-c4cadbcc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download exact approved Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/koda24-cell/kotama-no-bouken-public/actions/artifacts/17511925513/zip > artifact.zip
+          echo "77690f11c3db696ad6a24d15cba7585647eb43ca3310bfe0bd7cfd8edaa6bebc  artifact.zip" | sha256sum -c -
+          unzip -p artifact.zip artifact.tar > approved-public.tar
+      - name: Validate approved files
+        run: |
+          set -euo pipefail
+          python3 tools/restore_approved_bundle.py --archive approved-public.tar --out verified --report report.json --source "$SOURCE"
+          python3 tools/validate_public_bundle.py verified report.json
+          python3 -c 'import json; r=json.load(open("report.json")); assert len(r["files"])==858 and r["included_bytes"]==299222928'
+          sha256sum approved-public.tar
+      - name: Preserve exact approved bundle as release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" approved-public.tar report.json --target "$GITHUB_SHA" --title "Approved public 1F–6F bundle 2026-12-22" --notes "Approved Pages run 50972965876, development $SOURCE. No development checkout or private assets."
