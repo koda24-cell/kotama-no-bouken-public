@@ -1,0 +1,20 @@
+name: Resolve official Docker image digests
+on:
+  push:
+    branches: [migration/approved-public-bundle-20261222]
+    paths:
+      - .github/workflows/resolve-docker-digests.yml
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read manifests without running or pulling images
+        run: |
+          set -euo pipefail
+          for image in docker.io/library/ubuntu:24.04 docker.io/library/ubuntu:26.04 mcr.microsoft.com/playwright:v1.56.1-noble lscr.io/linuxserver/blender:latest; do
+            echo "IMAGE $image"
+            docker buildx imagetools inspect "$image" | sed -n '1,9p' || echo "UNRESOLVED $image"
+          done
