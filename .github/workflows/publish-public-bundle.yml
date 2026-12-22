@@ -17,6 +17,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -24,28 +25,27 @@ jobs:
       - name: Check out public repository tools
         uses: actions/checkout@v4
         with:
-          path: public
+          persist-credentials: false
 
-      - name: Check out latest development game
-        uses: actions/checkout@v4
-        with:
-          repository: koda24-cell/kotama-no-bouken
-          ref: development
-          path: source
-          fetch-depth: 1
-
-      - name: Record source revision
-        run: git -C source rev-parse HEAD | tee source-revision.txt
-
-      - name: Build public 1F-6F bundle
-        run: >-
-          python3 public/tools/build_public_6f_bundle.py
-          --repo source
-          --out bundle
-          --report bundle-report.json
+      # Owner-approved release asset only; no development checkout, no private token.
+      # Change source, tag, digest, count and bytes together after approving a new bundle.
+      - name: Restore exact approved public bundle
+        env:
+          SOURCE: c4cadbcc0d692e297aca3a0ee014c8e5d1046d17
+          RELEASE_TAG: approved-public-20261222-c4cadbcc
+          BUNDLE_SHA256: 1fde9629c0feb30265d1f38343d765e74a1bccc3a77a9b07b8c9a51331f46c1b
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o approved-public.tar "https://github.com/koda24-cell/kotama-no-bouken-public/releases/download/$RELEASE_TAG/approved-public.tar"
+          echo "$BUNDLE_SHA256  approved-public.tar" | sha256sum -c -
+          echo "Approved source: $SOURCE"
+          python3 tools/restore_approved_bundle.py --archive approved-public.tar --out bundle --report bundle-report.json --source "$SOURCE"
 
       - name: Validate bundle contents
-        run: python3 public/tools/validate_public_bundle.py bundle bundle-report.json
+        run: |
+          set -euo pipefail
+          python3 tools/validate_public_bundle.py bundle bundle-report.json
+          python3 -c 'import json; r=json.load(open("bundle-report.json")); assert len(r["files"])==858 and r["included_bytes"]==299222928'
 
       - name: Prepare Pages artifact
         run: touch bundle/.nojekyll
