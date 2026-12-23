@@ -1,0 +1,95 @@
+name: Assemble approved public bundle 20261223
+
+on:
+  workflow_dispatch:
+    inputs:
+      gigafile_url:
+        description: GigaFile URL containing bundle-part-aa through bundle-part-af
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download split parts and join in order
+        env:
+          GIGA_URL: ${{ inputs.gigafile_url }}
+        run: |
+          set -euo pipefail
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+          FILE_ID="${GIGA_URL##*/}"
+          BASE="${GIGA_URL%/*}"
+          echo "base=$BASE file_id=$FILE_ID"
+          curl -fsSL -A "$UA" -c cookies.txt "$GIGA_URL" -o landing.html
+          grep -o 'bundle-part-[a-z][a-z]' landing.html | sort -u || true
+          curl -fL -A "$UA" -b cookies.txt -e "$GIGA_URL" "$BASE/dl_zip.php?file=$FILE_ID" -o parts.zip
+          ls -l parts.zip
+          file parts.zip
+          unzip -l parts.zip
+          mkdir -p parts
+          unzip -o parts.zip -d parts
+          find parts -type f -exec ls -l {} +
+          python3 - <<'PY'
+          import pathlib
+          parts = {}
+          for p in pathlib.Path('parts').rglob('*'):
+              if p.is_file() and p.name.startswith('bundle-part-'):
+                  parts[p.name] = p
+          expected = [f'bundle-part-a{c}' for c in 'abcdef']
+          print('found', sorted(parts))
+          assert sorted(parts) == expected, sorted(parts)
+          with open('kotama-public-bundle-20261223.tar.gz', 'wb') as out:
+              for name in expected:
+                  data = parts[name].read_bytes()
+                  print(name, len(data))
+                  out.write(data)
+          PY
+          ls -l kotama-public-bundle-20261223.tar.gz
+          echo '2aeddb227173a1a7b7f77371262ee022efdd197b7ea9fb8bff3f724f6449d1e5  kotama-public-bundle-20261223.tar.gz' | sha256sum -c -
+
+      - name: Restore and validate approved bundle
+        run: |
+          set -euo pipefail
+          python3 tools/restore_approved_bundle.py \
+            --archive kotama-public-bundle-20261223.tar.gz \
+            --destination _bundle \
+            --report _bundle-report.json \
+            --expected-files 859 \
+            --expected-bytes 306680583
+          python3 tools/validate_public_bundle.py _bundle _bundle-report.json
+          echo "maou_files=$(find _bundle -iname '*maou*' | wc -l)"
+          test "$(find _bundle -iname '*maou*' | wc -l)" -eq 0
+          echo "audio_files=$(find _bundle -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.ogg' -o -iname '*.m4a' \) | wc -l)"
+          test "$(find _bundle -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.ogg' -o -iname '*.m4a' \) | wc -l)" -eq 42
+
+      - name: Create public release with joined bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'EOF'
+          Approved public bundle from kotama-development/kotama-no-bouken main 0344af9e336acb5cc124a86fe67aa738ae38f434.
+
+          Bundle: kotama-public-bundle-20261223.tar.gz
+          SHA-256: 2aeddb227173a1a7b7f77371262ee022efdd197b7ea9fb8bff3f724f6449d1e5
+          Files: 859
+          Extracted bytes: 306680583
+          Contamination check errors: 0
+          Maou icons included: 0
+          Audio files: 42
+
+          The bundle was transferred in six split parts (bundle-part-aa through bundle-part-af), joined in order, and verified against the SHA-256 above before publication. Original art is not stored in this repository tree.
+          EOF
+          gh release create approved-public-20261223-0344af9 \
+            kotama-public-bundle-20261223.tar.gz \
+            --target "$GITHUB_SHA" \
+            --title 'Approved public bundle 2026-12-23 (0344af9)' \
+            --notes-file release-notes.md
+          gh release view approved-public-20261223-0344af9
