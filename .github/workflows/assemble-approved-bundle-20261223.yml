@@ -34,7 +34,7 @@ jobs:
           file parts.zip
           unzip -l parts.zip
           mkdir -p parts
-          unzip -o parts.zip -d parts
+          unzip -o parts.zip -d parts; chmod -R u+rwX parts
           find parts -type f -exec ls -l {} +
           python3 - <<'PY'
           import pathlib
