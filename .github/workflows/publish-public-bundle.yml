@@ -31,21 +31,21 @@ jobs:
       # Change source, tag, digest, count and bytes together after approving a new bundle.
       - name: Restore exact approved public bundle
         env:
-          SOURCE: c4cadbcc0d692e297aca3a0ee014c8e5d1046d17
-          RELEASE_TAG: approved-public-20261222-c4cadbcc
-          BUNDLE_SHA256: 1fde9629c0feb30265d1f38343d765e74a1bccc3a77a9b07b8c9a51331f46c1b
+          SOURCE: 0344af9e336acb5cc124a86fe67aa738ae38f434
+          RELEASE_TAG: approved-public-20261223-0344af9
+          BUNDLE_SHA256: 2aeddb227173a1a7b7f77371262ee022efdd197b7ea9fb8bff3f724f6449d1e5
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o approved-public.tar "https://github.com/koda24-cell/kotama-no-bouken-public/releases/download/$RELEASE_TAG/approved-public.tar"
-          echo "$BUNDLE_SHA256  approved-public.tar" | sha256sum -c -
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o kotama-public-bundle-20261223.tar.gz "https://github.com/koda24-cell/kotama-no-bouken-public/releases/download/$RELEASE_TAG/kotama-public-bundle-20261223.tar.gz"
+          echo "$BUNDLE_SHA256  kotama-public-bundle-20261223.tar.gz" | sha256sum -c -
           echo "Approved source: $SOURCE"
-          python3 tools/restore_approved_bundle.py --archive approved-public.tar --out bundle --report bundle-report.json --source "$SOURCE"
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261223.tar.gz --out bundle --report bundle-report.json --source "$SOURCE"
 
       - name: Validate bundle contents
         run: |
           set -euo pipefail
           python3 tools/validate_public_bundle.py bundle bundle-report.json
-          python3 -c 'import json; r=json.load(open("bundle-report.json")); assert len(r["files"])==858 and r["included_bytes"]==299222928'
+          python3 -c 'import json; r=json.load(open("bundle-report.json")); assert len(r["files"])==859 and r["included_bytes"]==306680583'
 
       - name: Prepare Pages artifact
         run: touch bundle/.nojekyll
