@@ -59,10 +59,10 @@ jobs:
           set -euo pipefail
           python3 tools/restore_approved_bundle.py \
             --archive kotama-public-bundle-20261223.tar.gz \
-            --destination _bundle \
+            --out _bundle \
             --report _bundle-report.json \
-            --expected-files 859 \
-            --expected-bytes 306680583
+            --source 0344af9e336acb5cc124a86fe67aa738ae38f434 \
+            && python3 -c 'import json; r=json.load(open("_bundle-report.json")); assert len(r["files"])==859 and r["included_bytes"]==306680583'
           python3 tools/validate_public_bundle.py _bundle _bundle-report.json
           echo "maou_files=$(find _bundle -iname '*maou*' | wc -l)"
           test "$(find _bundle -iname '*maou*' | wc -l)" -eq 0
