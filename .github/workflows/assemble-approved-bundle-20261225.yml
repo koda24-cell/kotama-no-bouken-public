@@ -38,7 +38,7 @@ jobs:
       - name: Join parts and verify bundle
         run: |
           set -euo pipefail
-          cat parts/bundle-part-aa parts/bundle-part-ab parts/bundle-part-ac parts/bundle-part-ad parts/bundle-part-ae parts/bundle-part-af > kotama-public-bundle-20261225.tar.gz
+          cat parts/bundle20261225-part-aa parts/bundle20261225-part-ab parts/bundle20261225-part-ac parts/bundle20261225-part-ad parts/bundle20261225-part-ae parts/bundle20261225-part-af > kotama-public-bundle-20261225.tar.gz
           ls -lh kotama-public-bundle-20261225.tar.gz
           echo 'da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47  kotama-public-bundle-20261225.tar.gz' | sha256sum -c -
           python3 tools/restore_approved_bundle.py kotama-public-bundle-20261225.tar.gz restored bundle-report.json --source 359c0eb
