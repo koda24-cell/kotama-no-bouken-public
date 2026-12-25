@@ -1,0 +1,90 @@
+name: Assemble approved public bundle 20261225
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GIGA_ID: 1230-ab668192ce26bf8edfd7155e598417af
+      EXPECTED_SHA256: da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47
+      EXPECTED_FILES: "868"
+      EXPECTED_BYTES: "309469875"
+      SOURCE_PREFIX: 359c0eb
+    steps:
+      - name: Check out public repository tools
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download split parts from Gigafile and join them
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o parts.zip "https://99.gigafile.nu/download.php?url=${GIGA_ID}"
+          ls -lh parts.zip
+          sha256sum parts.zip | tee parts.zip.sha256
+          unzip -l parts.zip
+          mkdir -p parts
+          unzip -q parts.zip -d parts
+          find parts -type f | sort
+          : > bundle.zip
+          for suffix in aa ab ac ad ae af; do
+            part=$(find parts -type f -name "*${suffix}" | sort | head -n 1)
+            test -n "$part"
+            echo "joining $part"
+            cat "$part" >> bundle.zip
+          done
+          ls -lh bundle.zip
+          sha256sum bundle.zip | tee bundle.zip.sha256
+      - name: Verify bundle contents and contamination checks
+        run: |
+          set -euo pipefail
+          unzip -q bundle.zip
+          ls -lh
+          test -f bundle-report.json
+          test -d bundle
+          python3 tools/validate_public_bundle.py bundle bundle-report.json
+          python3 - <<'PY'
+          import json, os
+          report = json.load(open('bundle-report.json', encoding='utf-8'))
+          paths = [row['path'] for row in report['files']]
+          audio = [p for p in paths if p.lower().endswith(('.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.opus', '.aiff', '.webm'))]
+          maou = [p for p in paths if 'maou_' in p.lower()]
+          print('source_revision:', report.get('source_revision'))
+          print('files:', len(paths))
+          print('included_bytes:', report.get('included_bytes'))
+          print('audio_files:', len(audio))
+          print('maou_icons:', maou)
+          assert str(report.get('source_revision', '')).startswith(os.environ['SOURCE_PREFIX']), report.get('source_revision')
+          assert len(paths) == int(os.environ['EXPECTED_FILES']), len(paths)
+          assert report.get('included_bytes') == int(os.environ['EXPECTED_BYTES']), report.get('included_bytes')
+          assert len(audio) == 42, len(audio)
+          assert maou == [], maou
+          PY
+      - name: Create deterministic release tarball and verify SHA256
+        run: |
+          set -euo pipefail
+          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -cf - bundle bundle-report.json | gzip -n -9 > kotama-public-bundle-20261225.tar.gz
+          ls -lh kotama-public-bundle-20261225.tar.gz
+          sha256sum kotama-public-bundle-20261225.tar.gz | tee kotama-public-bundle-20261225.tar.gz.sha256
+          echo "expected SHA256: $EXPECTED_SHA256"
+          if grep -h "^${EXPECTED_SHA256} " parts.zip.sha256 bundle.zip.sha256 kotama-public-bundle-20261225.tar.gz.sha256; then
+            echo "SHA256 verified"
+          else
+            echo "SHA256 mismatch: expected $EXPECTED_SHA256"
+            exit 1
+          fi
+      - name: Create GitHub Release with approved bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SRC=$(python3 -c "import json; print(json.load(open('bundle-report.json', encoding='utf-8'))['source_revision'])")
+          TAR_SHA=$(cut -d' ' -f1 kotama-public-bundle-20261225.tar.gz.sha256)
+          echo "source_revision: $SRC"
+          echo "tarball_sha256: $TAR_SHA"
+          gh release create approved-bundle-20261225 kotama-public-bundle-20261225.tar.gz --target "$GITHUB_SHA" --title "Approved public bundle 20261225" --notes "Owner-approved public bundle. Source revision: $SRC. Files: 868. Included bytes: 309469875. Audio files: 42. Maou icons: 0. Verified SHA256: $EXPECTED_SHA256. Tarball SHA256: $TAR_SHA."
