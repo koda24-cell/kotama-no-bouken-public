@@ -42,20 +42,21 @@ jobs:
           cat parts/bundle20261225-part-aa parts/bundle20261225-part-ab parts/bundle20261225-part-ac parts/bundle20261225-part-ad parts/bundle20261225-part-ae parts/bundle20261225-part-af > kotama-public-bundle-20261225.tar.gz
           ls -lh kotama-public-bundle-20261225.tar.gz
           echo 'da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47  kotama-public-bundle-20261225.tar.gz' | sha256sum -c -
-          python3 tools/restore_approved_bundle.py kotama-public-bundle-20261225.tar.gz restored bundle-report.json --source 359c0eb
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261225.tar.gz --out restored --report bundle-report.json --source 359c0eb
           python3 tools/validate_public_bundle.py restored bundle-report.json
           python3 - <<'PY'
           import json
           r = json.load(open('bundle-report.json'))
           paths = [x['path'] for x in r['files']]
+          audio_ext = ('.mp3','.wav','.ogg','.m4a','.aac','.flac','.opus','.aiff','.webm')
           print('source_revision:', r.get('source_revision'))
           print('files:', len(paths))
           print('included_bytes:', r.get('included_bytes'))
-          print('audio:', sum(p.lower().endswith(('.mp3','.wav','.ogg','.m4a','.aac','.flac','.opus')) for p in paths))
+          print('audio:', sum(p.lower().endswith(audio_ext) for p in paths))
           print('maou:', [p for p in paths if 'maou_' in p.lower()])
           assert len(paths) == 868
           assert r['included_bytes'] == 309469875
-          assert sum(p.lower().endswith(('.mp3','.wav','.ogg','.m4a','.aac','.flac','.opus')) for p in paths) == 42
+          assert sum(p.lower().endswith(audio_ext) for p in paths) == 42
           assert not [p for p in paths if 'maou_' in p.lower()]
           PY
           grep -R -I -o -E '359c0eb[0-9a-f]{33}' restored | head -20 || true
