@@ -26,40 +26,35 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       # Owner-approved release asset only; no development checkout, no private token.
       # Change source, tag, digest, count and bytes together after approving a new bundle.
       - name: Restore exact approved public bundle
         env:
-          SOURCE: 0344af9e336acb5cc124a86fe67aa738ae38f434
-          RELEASE_TAG: approved-public-20261223-0344af9
-          BUNDLE_SHA256: 2aeddb227173a1a7b7f77371262ee022efdd197b7ea9fb8bff3f724f6449d1e5
+          SOURCE: 359c0eb
+          RELEASE_TAG: approved-public-20261225-359c0eb
+          BUNDLE_SHA256: da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o kotama-public-bundle-20261223.tar.gz "https://github.com/koda24-cell/kotama-no-bouken-public/releases/download/$RELEASE_TAG/kotama-public-bundle-20261223.tar.gz"
-          echo "$BUNDLE_SHA256  kotama-public-bundle-20261223.tar.gz" | sha256sum -c -
-          echo "Approved source: $SOURCE"
-          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261223.tar.gz --out bundle --report bundle-report.json --source "$SOURCE"
-
-      - name: Validate bundle contents
+          curl --fail --location --retry 3 -o kotama-public-bundle-20261225.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261225.tar.gz"
+          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261225.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261225.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
+      - name: Validate restored bundle and metadata
         run: |
           set -euo pipefail
-          python3 tools/validate_public_bundle.py bundle bundle-report.json
-          python3 -c 'import json; r=json.load(open("bundle-report.json")); assert len(r["files"])==859 and r["included_bytes"]==306680583'
-
-      - name: Prepare Pages artifact
-        run: touch bundle/.nojekyll
-
-      - name: Configure GitHub Pages
+          python3 tools/validate_public_bundle.py restored bundle-report.json
+          python3 - <<'PY'
+          import json
+          r = json.load(open('bundle-report.json'))
+          assert len(r['files']) == 868, len(r['files'])
+          assert r['included_bytes'] == 309469875, r['included_bytes']
+          print(r['source_revision'], len(r['files']), r['included_bytes'])
+          PY
+      - name: Configure Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: bundle
-
+          path: restored
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
