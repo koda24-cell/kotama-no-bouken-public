@@ -2,6 +2,15 @@ name: Assemble approved public bundle 20261225
 
 on:
   workflow_dispatch:
+    inputs:
+      file_id:
+        description: Gigafile file ID
+        required: true
+        default: 1230-ab668192ce26bf8edfd7155e598417af
+      parts_sha256:
+        description: SHA256 of Gigafile parts ZIP (optional)
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -9,82 +18,49 @@ permissions:
 jobs:
   assemble:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      GIGA_ID: 1230-ab668192ce26bf8edfd7155e598417af
-      EXPECTED_SHA256: da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47
-      EXPECTED_FILES: "868"
-      EXPECTED_BYTES: "309469875"
-      SOURCE_PREFIX: 359c0eb
     steps:
-      - name: Check out public repository tools
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Download split parts from Gigafile and join them
+      - uses: actions/checkout@v4
+      - name: Download split parts from Gigafile
+        env:
+          FILE_ID: ${{ inputs.file_id }}
+          PARTS_SHA256: ${{ inputs.parts_sha256 }}
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o parts.zip "https://99.gigafile.nu/download.php?url=${GIGA_ID}"
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'
+          curl --fail --location --retry 3 -A "$UA" -c cookies.txt -o landing.html "https://99.gigafile.nu/$FILE_ID"
+          curl --fail --location --retry 3 -A "$UA" -b cookies.txt -e "https://99.gigafile.nu/$FILE_ID" -o parts.zip "https://99.gigafile.nu/dl_zip.php?file=$FILE_ID"
           ls -lh parts.zip
-          sha256sum parts.zip | tee parts.zip.sha256
+          sha256sum parts.zip
+          if [ -n "$PARTS_SHA256" ]; then echo "$PARTS_SHA256  parts.zip" | sha256sum -c -; fi
           unzip -l parts.zip
-          mkdir -p parts
-          unzip -q parts.zip -d parts
-          find parts -type f | sort
-          : > bundle.zip
-          for suffix in aa ab ac ad ae af; do
-            part=$(find parts -type f -name "*${suffix}" | sort | head -n 1)
-            test -n "$part"
-            echo "joining $part"
-            cat "$part" >> bundle.zip
-          done
-          ls -lh bundle.zip
-          sha256sum bundle.zip | tee bundle.zip.sha256
-      - name: Verify bundle contents and contamination checks
+          mkdir -p parts && unzip -q parts.zip -d parts
+          find parts -type f -printf '%s %p\n' | sort -k2
+      - name: Join parts and verify bundle
         run: |
           set -euo pipefail
-          unzip -q bundle.zip
-          ls -lh
-          test -f bundle-report.json
-          test -d bundle
-          python3 tools/validate_public_bundle.py bundle bundle-report.json
-          python3 - <<'PY'
-          import json, os
-          report = json.load(open('bundle-report.json', encoding='utf-8'))
-          paths = [row['path'] for row in report['files']]
-          audio = [p for p in paths if p.lower().endswith(('.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac', '.opus', '.aiff', '.webm'))]
-          maou = [p for p in paths if 'maou_' in p.lower()]
-          print('source_revision:', report.get('source_revision'))
-          print('files:', len(paths))
-          print('included_bytes:', report.get('included_bytes'))
-          print('audio_files:', len(audio))
-          print('maou_icons:', maou)
-          assert str(report.get('source_revision', '')).startswith(os.environ['SOURCE_PREFIX']), report.get('source_revision')
-          assert len(paths) == int(os.environ['EXPECTED_FILES']), len(paths)
-          assert report.get('included_bytes') == int(os.environ['EXPECTED_BYTES']), report.get('included_bytes')
-          assert len(audio) == 42, len(audio)
-          assert maou == [], maou
-          PY
-      - name: Create deterministic release tarball and verify SHA256
-        run: |
-          set -euo pipefail
-          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -cf - bundle bundle-report.json | gzip -n -9 > kotama-public-bundle-20261225.tar.gz
+          cat parts/bundle-part-aa parts/bundle-part-ab parts/bundle-part-ac parts/bundle-part-ad parts/bundle-part-ae parts/bundle-part-af > kotama-public-bundle-20261225.tar.gz
           ls -lh kotama-public-bundle-20261225.tar.gz
-          sha256sum kotama-public-bundle-20261225.tar.gz | tee kotama-public-bundle-20261225.tar.gz.sha256
-          echo "expected SHA256: $EXPECTED_SHA256"
-          if grep -h "^${EXPECTED_SHA256} " parts.zip.sha256 bundle.zip.sha256 kotama-public-bundle-20261225.tar.gz.sha256; then
-            echo "SHA256 verified"
-          else
-            echo "SHA256 mismatch: expected $EXPECTED_SHA256"
-            exit 1
-          fi
-      - name: Create GitHub Release with approved bundle
+          echo 'da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47  kotama-public-bundle-20261225.tar.gz' | sha256sum -c -
+          python3 tools/restore_approved_bundle.py kotama-public-bundle-20261225.tar.gz restored bundle-report.json --source 359c0eb
+          python3 tools/validate_public_bundle.py restored bundle-report.json
+          python3 - <<'PY'
+          import json
+          r = json.load(open('bundle-report.json'))
+          paths = [x['path'] for x in r['files']]
+          print('source_revision:', r.get('source_revision'))
+          print('files:', len(paths))
+          print('included_bytes:', r.get('included_bytes'))
+          print('audio:', sum(p.lower().endswith(('.mp3','.wav','.ogg','.m4a','.aac','.flac','.opus')) for p in paths))
+          print('maou:', [p for p in paths if 'maou_' in p.lower()])
+          assert len(paths) == 868
+          assert r['included_bytes'] == 309469875
+          assert sum(p.lower().endswith(('.mp3','.wav','.ogg','.m4a','.aac','.flac','.opus')) for p in paths) == 42
+          assert not [p for p in paths if 'maou_' in p.lower()]
+          PY
+          grep -R -I -o -E '359c0eb[0-9a-f]{33}' restored | head -20 || true
+      - name: Create approved bundle release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          SRC=$(python3 -c "import json; print(json.load(open('bundle-report.json', encoding='utf-8'))['source_revision'])")
-          TAR_SHA=$(cut -d' ' -f1 kotama-public-bundle-20261225.tar.gz.sha256)
-          echo "source_revision: $SRC"
-          echo "tarball_sha256: $TAR_SHA"
-          gh release create approved-bundle-20261225 kotama-public-bundle-20261225.tar.gz --target "$GITHUB_SHA" --title "Approved public bundle 20261225" --notes "Owner-approved public bundle. Source revision: $SRC. Files: 868. Included bytes: 309469875. Audio files: 42. Maou icons: 0. Verified SHA256: $EXPECTED_SHA256. Tarball SHA256: $TAR_SHA."
+          gh release create approved-public-20261225-359c0eb kotama-public-bundle-20261225.tar.gz --target "$GITHUB_SHA" --title 'Approved public bundle 20261225 (359c0eb)' --notes 'Owner-approved public bundle assembled from Gigafile split parts aa-af. Joined SHA256: da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47. Files: 868. Included bytes: 309469875. Audio files: 42. Maou icons: 0. Source: 359c0eb.'
