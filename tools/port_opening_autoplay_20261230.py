@@ -76,6 +76,8 @@ assert script.count(start_marker) == 1 and script.count('function townIntroResum
 start = script.index(start_marker)
 end = script.index('function townIntroResume(){', start)
 block = script[start:end]
+print("Public movie function block length:", len(block), "\n", block[:5000], flush=True)
+print("Public title startup:", "\n".join(l for l in script.splitlines() if "titleAudio" in l or "openingMoviePending" in l), flush=True)
 assert 100 < len(block) < 3500 and 'opening-movie-dialog' in block and 'town-arrival.mp4' in block
 assert all(name in {"playMovieDialog", "playTownArrivalOpening"} for name in re.findall(r'^function (\w+)\(', block, re.M))
 script = script[:start] + helper + script[end:]
