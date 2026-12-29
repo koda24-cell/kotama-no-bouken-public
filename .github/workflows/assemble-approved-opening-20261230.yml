@@ -1,0 +1,57 @@
+name: Assemble approved public opening fix 20261230
+
+on:
+  push:
+    branches: [fix/public-opening-autoplay-20261230]
+    paths:
+      - '.github/workflows/assemble-approved-opening-20261230.yml'
+      - 'tools/port_opening_autoplay_20261230.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore and verify the previously approved 6F release
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' -o original.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261225-359c0eb/kotama-public-bundle-20261225.tar.gz"
+          echo 'da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47  original.tar.gz' | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive original.tar.gz --out restored --report original-report.json --source 359c0eb
+          python3 tools/validate_public_bundle.py restored original-report.json
+      - name: Apply only approved PR 6 opening changes
+        run: |
+          set -euo pipefail
+          python3 tools/port_opening_autoplay_20261230.py restored original-report.json
+          tar -C restored -czf kotama-public-bundle-20261230-opening.tar.gz .
+          sha256sum kotama-public-bundle-20261230-opening.tar.gz | tee bundle-sha256.txt
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-opening.tar.gz --out verify --report bundle-report.json --source cf7340aac65fc6c3f6ea43fd17ae48d499c1e48c
+          python3 tools/validate_public_bundle.py verify bundle-report.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          old = json.load(open('original-report.json'))
+          new = json.load(open('bundle-report.json'))
+          a = {f['path']: f['sha256'] for f in old['files']}
+          b = {f['path']: f['sha256'] for f in new['files']}
+          assert set(a) == set(b) and len(b) == 868
+          assert {p for p in a if a[p] != b[p]} == {'index.html','script.js'}
+          assert 'assets/title/opening.mp4' in b
+          digest = hashlib.sha256(Path('kotama-public-bundle-20261230-opening.tar.gz').read_bytes()).hexdigest()
+          notes = f'Owner-approved PR #6 opening-only patch (main cf7340a) on previously approved public 6F release 359c0eb. No development checkout; 866 files unchanged. Files: {len(b)}. Included bytes: {new["included_bytes"]}. SHA256: {digest}.'
+          Path('release-notes.txt').write_text(notes)
+          print(notes)
+          PY
+      - name: Create a new immutable approved public bundle release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create approved-public-20261230-opening-cf7340a kotama-public-bundle-20261230-opening.tar.gz --target "$GITHUB_SHA" --title 'Approved public opening fix 20261230 (cf7340a)' --notes-file release-notes.txt
