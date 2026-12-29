@@ -1,0 +1,50 @@
+name: Assemble approved steampunk opening bundle
+on:
+  push:
+    branches: [release/assemble-steampunk-opening-20261230]
+    paths: ['.github/workflows/assemble-steampunk-opening.yml']
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify inputs and replace only the approved opening
+        run: |
+          set -euo pipefail
+          echo '36fd710edda086cbadee7103ba25607f5c02a6f1840f39f1b5d64b6b4ce40c34  opening.mp4' | sha256sum -c -
+          curl --fail --location --retry 3 -o original.tar.gz https://github.com/koda24-cell/kotama-no-bouken-public/releases/download/approved-public-20261230-opening-cf7340a/kotama-public-bundle-20261230-opening.tar.gz
+          echo 'f61e4df4fcaf2e63f4d0954edc793fa4d85a795a63e87a7b8e28ae929c4192c6  original.tar.gz' | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive original.tar.gz --out restored --report before.json --source cf7340aac65fc6c3f6ea43fd17ae48d499c1e48c
+          python3 tools/validate_public_bundle.py restored before.json
+          test -f restored/assets/title/opening.mp4
+          cp opening.mp4 restored/assets/title/opening.mp4
+          tar -C restored -czf kotama-public-bundle-20261230-steampunk.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-steampunk.tar.gz --out verified --report after.json --source 966f62212924275268d12bae5d44133ddee85d1f
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json
+          a=json.load(open('before.json')); b=json.load(open('after.json'))
+          aa={x['path']:x for x in a['files']}; bb={x['path']:x for x in b['files']}
+          p='assets/title/opening.mp4'
+          assert len(aa)==len(bb)==868 and aa.keys()==bb.keys()
+          assert a['included_bytes']==309470298
+          assert [k for k in aa if aa[k]!=bb[k]]==[p]
+          assert bb[p]['sha256']=='36fd710edda086cbadee7103ba25607f5c02a6f1840f39f1b5d64b6b4ce40c34'
+          assert bb[p]['bytes']==18846289
+          print('Verified changed file:',p)
+          print('Old movie bytes:',aa[p]['bytes'])
+          print('New bundle bytes:',b['included_bytes'])
+          PY
+          node --check verified/script.js
+          sha256sum kotama-public-bundle-20261230-steampunk.tar.gz
+      - name: Publish verified approved release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create approved-public-20261230-steampunk-966f622 kotama-public-bundle-20261230-steampunk.tar.gz --target "$GITHUB_SHA" --title 'Approved public steampunk opening 20261230 (966f622)' --notes 'Only assets/title/opening.mp4 changed from previously approved 1F–6F bundle. Source main 966f62212924275268d12bae5d44133ddee85d1f; verified exact original video SHA256 and unchanged remaining 867 files.'
