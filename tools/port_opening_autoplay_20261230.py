@@ -86,13 +86,22 @@ script = once(script, 'if(forceNewGame){openingMoviePending=true;townArrivalOpen
 script = once(script, 'if(forceNewGame&&townIntroPhase()!=="arrival"&&townArrivalOpeningPending){openingMoviePending=false;townArrivalOpeningPending=false;playOpeningMovie(()=>playTownArrivalOpening(()=>{}));}', 'if(forceNewGame&&townIntroPhase()!=="arrival"&&townArrivalOpeningPending){townArrivalOpeningPending=false;playTownArrivalOpening(()=>{});}', 'duplicate town opening')
 script = once(script, 'document.addEventListener("pointerdown",titleAudio,{once:true});document.addEventListener("keydown",titleAudio,{once:true});return;',
               'document.addEventListener("pointerdown",titleAudio,{once:true});document.addEventListener("keydown",titleAudio,{once:true});\n    playMovieDialog(()=>{},"./assets/title/opening.mp4","オープニング",{startup:true});return;', 'startup autoplay')
-manual_lines = [l for l in script.splitlines(keepends=True) if "opening-movie-play" in l]
-if len(manual_lines) == 1 and '$("opening-movie-play").onclick=' in manual_lines[0] and 'playOpeningMovie(' in manual_lines[0] and manual_lines[0].strip().endswith(';'):
-    script = once(script, manual_lines[0], '', 'manual replay handler')
-else:
-    for m in re.finditer('opening-movie-play', script):
-        print("Public replay anchor context:", script[max(0,m.start()-300):m.end()+800], flush=True)
-    raise ValueError("manual replay binding not matched")
+old_manual = ''' const movieDialog=$("opening-movie-dialog"),movie=$("opening-movie");
+ $("opening-movie-play").onclick=()=>{
+  if(state.screen!=="opening"||movieDialog.open)return;
+  movie.muted=!isBgmEnabled();
+  movie.volume=bgmVolume;
+  movieDialog.showModal();
+  stopBgm();
+  movie.currentTime=0;
+  movie.play().catch(()=>{if(movieDialog.open)movieDialog.close();});
+ };
+ $("opening-movie-close").onclick=()=>movieDialog.close();
+ movie.onended=()=>{if(movieDialog.open)movieDialog.close();};
+ movie.onerror=()=>{if(movieDialog.open)movieDialog.close();};
+ movieDialog.onclose=()=>{movie.pause();if(state.screen==="opening")startBgm();};
+'''
+script = once(script, old_manual, '', 'manual replay bindings')
 assert "opening-movie-play" not in script and "openingMoviePending" not in script
 assert "playOpeningMovie" not in script and "playIntroMovie" not in script
 assert script.count('startup:true') == 1 and script.count('function playTownArrivalOpening(done)') == 1
