@@ -30,14 +30,14 @@ jobs:
       # Change source, tag, digest, count and bytes together after approving a new bundle.
       - name: Restore exact approved public bundle
         env:
-          SOURCE: 359c0eb
-          RELEASE_TAG: approved-public-20261225-359c0eb
-          BUNDLE_SHA256: da17554db800d55d987ce4ab11c7baa20cf6b3e00a7590690637d9a0be486e47
+          SOURCE: cf7340aac65fc6c3f6ea43fd17ae48d499c1e48c
+          RELEASE_TAG: approved-public-20261230-opening-cf7340a
+          BUNDLE_SHA256: f61e4df4fcaf2e63f4d0954edc793fa4d85a795a63e87a7b8e28ae929c4192c6
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 -o kotama-public-bundle-20261225.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261225.tar.gz"
-          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261225.tar.gz" | sha256sum -c -
-          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261225.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
+          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-opening.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-opening.tar.gz"
+          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-opening.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-opening.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
       - name: Validate restored bundle and metadata
         run: |
           set -euo pipefail
@@ -46,7 +46,7 @@ jobs:
           import json
           r = json.load(open('bundle-report.json'))
           assert len(r['files']) == 868, len(r['files'])
-          assert r['included_bytes'] == 309469875, r['included_bytes']
+          assert r['included_bytes'] == 309470298, r['included_bytes']
           print(r['source_revision'], len(r['files']), r['included_bytes'])
           PY
       - name: Configure Pages
