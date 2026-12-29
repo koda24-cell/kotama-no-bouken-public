@@ -70,31 +70,31 @@ helper = '''function playMovieDialog(done,src,ariaLabel,{startup=false}={}){
 }
 function playTownArrivalOpening(done){playMovieDialog(done,"./assets/title/town-arrival.mp4","初めて街に着くシーン");}
 '''
-# The public build may precede the development-only duplicate-opening change.
-start_marker = 'function playMovieDialog(done,src,ariaLabel){' if 'function playMovieDialog(done,src,ariaLabel){' in script else 'function playTownArrivalOpening(done){'
+# This specific approved public build uses playIntroMovie.
+start_marker = 'function playIntroMovie('
 assert script.count(start_marker) == 1 and script.count('function townIntroResume(){') == 1
 start = script.index(start_marker)
 end = script.index('function townIntroResume(){', start)
 block = script[start:end]
-print("Public movie function block length:", len(block), "\n", block[:5000], flush=True)
-print("Public title startup:", "\n".join(l for l in script.splitlines() if "titleAudio" in l or "openingMoviePending" in l), flush=True)
-assert 100 < len(block) < 3500 and 'opening-movie-dialog' in block and 'town-arrival.mp4' in block
-assert all(name in {"playMovieDialog", "playTownArrivalOpening"} for name in re.findall(r'^function (\w+)\(', block, re.M))
+assert 100 < len(block) < 5000 and 'opening-movie-dialog' in block and 'town-arrival.mp4' in block, "movie block mismatch"
+names = re.findall(r'^function (\w+)\(', block, re.M)
+assert set(names) == {"playIntroMovie", "playOpeningMovie", "playTownArrivalOpening"}, names
 script = script[:start] + helper + script[end:]
-if 'openingMoviePending' in script:
-    script = once(script, ', openingMoviePending=false;', ';', 'duplicate state')
-    script = once(script, 'if(forceNewGame){townArrivalOpeningPending=true;openingMoviePending=true;}', 'if(forceNewGame)townArrivalOpeningPending=true;', 'duplicate trigger')
+script = once(script, ', openingMoviePending=false;', ';', 'duplicate state')
+script = once(script, '  if(arrival&&openingMoviePending){openingMoviePending=false;playOpeningMovie(()=>townIntroResume());return;}\n', '', 'duplicate arrival opening')
+script = once(script, 'if(forceNewGame){openingMoviePending=true;townArrivalOpeningPending=true;}', 'if(forceNewGame)townArrivalOpeningPending=true;', 'duplicate trigger')
+script = once(script, 'if(forceNewGame&&townIntroPhase()!=="arrival"&&townArrivalOpeningPending){openingMoviePending=false;townArrivalOpeningPending=false;playOpeningMovie(()=>playTownArrivalOpening(()=>{}));}', 'if(forceNewGame&&townIntroPhase()!=="arrival"&&townArrivalOpeningPending){townArrivalOpeningPending=false;playTownArrivalOpening(()=>{});}', 'duplicate town opening')
 script = once(script, 'document.addEventListener("pointerdown",titleAudio,{once:true});document.addEventListener("keydown",titleAudio,{once:true});return;',
               'document.addEventListener("pointerdown",titleAudio,{once:true});document.addEventListener("keydown",titleAudio,{once:true});\n    playMovieDialog(()=>{},"./assets/title/opening.mp4","オープニング",{startup:true});return;', 'startup autoplay')
-old_start = ' const movieDialog=$("opening-movie-dialog"),movie=$("opening-movie");'
-old_end = ' $("opening-start").onclick=showSelection;'
-assert script.count(old_start) == 1 and script.count(old_end) == 1
-start = script.index(old_start)
-end = script.index(old_end, start)
-block = script[start:end]
-assert 100 < len(block) < 1500 and '$("opening-movie-play").onclick=' in block and 'movieDialog.onclose=' in block
-script = script[:start] + script[end:]
+manual_lines = [l for l in script.splitlines(keepends=True) if "opening-movie-play" in l]
+if len(manual_lines) == 1 and '$("opening-movie-play").onclick=' in manual_lines[0] and 'playOpeningMovie(' in manual_lines[0] and manual_lines[0].strip().endswith(';'):
+    script = once(script, manual_lines[0], '', 'manual replay handler')
+else:
+    for m in re.finditer('opening-movie-play', script):
+        print("Public replay anchor context:", script[max(0,m.start()-300):m.end()+800], flush=True)
+    raise ValueError("manual replay binding not matched")
 assert "opening-movie-play" not in script and "openingMoviePending" not in script
+assert "playOpeningMovie" not in script and "playIntroMovie" not in script
 assert script.count('startup:true') == 1 and script.count('function playTownArrivalOpening(done)') == 1
 (root / "index.html").write_text(html, encoding="utf-8")
 (root / "script.js").write_text(script, encoding="utf-8")
