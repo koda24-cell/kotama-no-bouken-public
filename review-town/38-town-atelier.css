@@ -567,3 +567,51 @@ body[data-screen="home"]:not([data-town-intro]) #home.active .home-antique-clock
 @media (prefers-reduced-motion:reduce) {
   #home .home-antique-clock [data-clock-hand="second"] { display:none; }
 }
+/* Final optical pass: no oversized blue bar over the town rail. */
+body.town-shell[data-screen="town"]:not([data-town-intro]) .game > .topbar {
+  left:auto!important; right:clamp(8px,1.8vw,28px)!important;
+  width:max-content!important; max-width:74%!important;
+  background:linear-gradient(90deg,transparent,#081723b8 34%,#071522bc)!important;
+  padding-inline:12px 5px!important;
+}
+body.town-shell[data-screen="town"]:not([data-town-intro]) #town #town-service-menu > .facility-scene-name {
+  color:#ecd4a4!important; text-shadow:0 1px 3px #060f16,0 2px 8px #06131b;
+}
+/* Workshop: translucent etched metal, focused text and thin separators.
+   Every rule is scoped to the crafting scene, not character status or skills. */
+body.town-shell[data-screen="training"]:not([data-training-context="skills"]):not([data-town-intro]) #training.active #progression-panel {
+  background:linear-gradient(145deg,#13232cce,#0c1823aa 55%,#0c1823da)!important;
+  border-color:#b395605e!important; border-radius:2px!important;
+  box-shadow:inset 0 1px #ebce962b!important;
+}
+body.town-shell[data-screen="training"]:not([data-training-context="skills"]):not([data-town-intro]) #training.active #progression-panel :is(.training-ref-profile,.training-ref-content) {
+  background:linear-gradient(145deg,#0a161dc0,#101e2780 55%,#09161cc4)!important;
+  border:1px solid #c3a36a48!important; border-radius:2px!important;
+  box-shadow:none!important;
+}
+body.town-shell[data-screen="training"]:not([data-training-context="skills"]):not([data-town-intro]) #training.active #progression-panel :is(.material-line,.progression-grid>section,.training-ref-stats>div,.training-ref-points) {
+  background:linear-gradient(110deg,#07141bb8,#14252e75)!important;
+  border:1px solid #b99c674a!important; border-radius:2px!important;
+  box-shadow:none!important;
+  color:#f0e1c5;
+}
+body.town-shell[data-screen="training"]:not([data-training-context="skills"]):not([data-town-intro]) #training.active #progression-panel :is(.training-character-tabs,.training-ref-tabs) button {
+  background:linear-gradient(90deg,#0b19237d,transparent)!important;
+  color:#f3e4c8!important;
+  border:0!important; border-bottom:1px solid #b99c6759!important; border-radius:0!important;
+  box-shadow:none!important; text-shadow:0 1px 3px #06121b;
+}
+body.town-shell[data-screen="training"]:not([data-training-context="skills"]):not([data-town-intro]) #training.active #progression-panel :is(.training-character-tabs,.training-ref-tabs) button:is(.active,[aria-pressed="true"],:focus-visible) {
+  background:linear-gradient(0deg,#bd864447,transparent 86%)!important;
+  border-bottom:1px solid #efcc83!important;
+  color:#ffdaad!important; box-shadow:0 3px 9px -4px #ffd88f9c!important;
+}
+body.town-shell[data-screen="training"]:not([data-training-context="skills"]):not([data-town-intro]) #training.active #progression-panel .training-ref-stats dt {
+  color:#d9c8ac!important;
+}
+@media (hover:hover) and (pointer:fine) {
+  body.town-shell[data-screen="training"]:not([data-training-context="skills"]):not([data-town-intro]) #training.active #progression-panel :is(.training-character-tabs,.training-ref-tabs) button:hover:not(:disabled) {
+    background:linear-gradient(0deg,#c697503b,transparent)!important;
+    color:#ffedc5!important;
+  }
+}
