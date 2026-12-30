@@ -1,0 +1,50 @@
+name: Assemble approved clock readability bundle
+on:
+  push:
+    branches: ["review/clock-readability-20261230"]
+    paths: [.github/workflows/assemble-clock-readability.yml]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore and build verified approved public game
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o previous.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-town-atelier-2e2718e/kotama-public-bundle-20261230-town-atelier.tar.gz"
+          echo "25f7b53457863fe45f6e1f5fa303757416521f84056f4991d3348891e7aba151  previous.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive previous.tar.gz --out restored --report before.json --source 2e2718e843444a041ea16bf0eb23930dd2dd64be
+          python3 tools/validate_public_bundle.py restored before.json
+          echo "5d5f01c6ead10e9c9168e192fc4da6f626a913d6b25860570592a99c3896c0ef  restored/index.html" | sha256sum -c
+          python3 review-clock/apply_clock_fix.py restored
+          tar -C restored -czf candidate.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive candidate.tar.gz --out verified --report after.json --source a5ef40050b98c25f46f3673741ae17ea9b489574
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json
+          a,b=[json.load(open(n)) for n in ['before.json','after.json']]
+          x,y=[{e['path']:e for e in q['files']} for q in (a,b)]
+          print('Added:',sorted(y.keys()-x.keys()))
+          print('Removed:',sorted(x.keys()-y.keys()))
+          print('Changed:',sorted(k for k in x.keys()&y.keys() if x[k]!=y[k]))
+          assert len(y)==869 and set(y)==set(x)
+          assert {k for k in x.keys()&y.keys() if x[k]!=y[k]}=={'index.html','css/38-town-atelier.css'}
+          PY
+      - name: Verify exact approved runtime bytes
+        run: |
+          set -euo pipefail
+          echo "a9ca93f60cb43002453cc77f99912be3982d241ec78b170682768462f1621537  verified/css/38-town-atelier.css" | sha256sum -c -
+          echo "1c45fa6a4b8991522dc2bfaa4ff56a7fde764952c596e6dc921709adc0b51779  verified/index.html" | sha256sum -c -
+          mv candidate.tar.gz kotama-public-bundle-20261230-clock-readability.tar.gz
+          sha256sum kotama-public-bundle-20261230-clock-readability.tar.gz
+          wc -c kotama-public-bundle-20261230-clock-readability.tar.gz
+      - name: Publish approved bundle release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create approved-public-20261230-clock-readability-a5ef400 kotama-public-bundle-20261230-clock-readability.tar.gz --target "$GITHUB_SHA" --title "Approved public game — oversized legible clock" --notes "Source a5ef40050b98c25f46f3673741ae17ea9b489574; 869 files, only index.html and css/38-town-atelier.css changed. Candidate reviewed in Chromium/WebKit run 52712440734."
