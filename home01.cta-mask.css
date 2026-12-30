@@ -1,0 +1,5 @@
+
+/* Clear the legacy green radial-burst mask from the dark inset of the gold CTA. */
+body[data-screen="home"]:not([data-town-intro]) #home .home-actions #start-button::before {
+  mask:none !important; -webkit-mask:none !important; border-radius:0 !important;
+}
