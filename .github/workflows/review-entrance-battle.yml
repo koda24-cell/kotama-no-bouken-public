@@ -51,7 +51,7 @@ jobs:
         run: |
           python3 -m pip install playwright pillow
           python3 -m playwright install chromium
-      - name: Test actual battle command flow and fallback art independently
+      - name: Test live-map backdrop immediately after actual first 3D frame
         run: |
           python3 -m http.server 8765 --directory verified > server.log 2>&1 &
           python3 review-entrance-battle/qa.py
