@@ -30,14 +30,14 @@ jobs:
       # Change source, tag, digest, count and bytes together after approving a new bundle.
       - name: Restore exact approved public bundle
         env:
-          SOURCE: 2e2718e843444a041ea16bf0eb23930dd2dd64be
-          RELEASE_TAG: approved-public-20261230-town-atelier-2e2718e
-          BUNDLE_SHA256: 25f7b53457863fe45f6e1f5fa303757416521f84056f4991d3348891e7aba151
+          SOURCE: a5ef40050b98c25f46f3673741ae17ea9b489574
+          RELEASE_TAG: approved-public-20261230-clock-readability-a5ef400
+          BUNDLE_SHA256: 8fd8133d58e048dda50c1e8ed40315e336a635d8f7b2a24e09886f15942a353d
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-town-atelier.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-town-atelier.tar.gz"
-          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-town-atelier.tar.gz" | sha256sum -c -
-          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-town-atelier.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
+          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-clock-readability.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-clock-readability.tar.gz"
+          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-clock-readability.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-clock-readability.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
       - name: Validate restored bundle and metadata
         run: |
           set -euo pipefail
@@ -46,7 +46,7 @@ jobs:
           import json
           r = json.load(open('bundle-report.json'))
           assert len(r['files']) == 869, len(r['files'])
-          assert r['included_bytes'] == 323642023, r['included_bytes']
+          assert r['included_bytes'] == 323641914, r['included_bytes']
           print(r['source_revision'], len(r['files']), r['included_bytes'])
           PY
       - name: Configure Pages
