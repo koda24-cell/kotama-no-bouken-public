@@ -1,0 +1,52 @@
+name: Verify fine antique clock hands
+on:
+  push:
+    branches: ["review/clock-filigree-20261230"]
+    paths: [.github/workflows/review-clock-filigree.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore current approved public game
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o previous.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-clock-readability-a5ef400/kotama-public-bundle-20261230-clock-readability.tar.gz"
+          echo "8fd8133d58e048dda50c1e8ed40315e336a635d8f7b2a24e09886f15942a353d  previous.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive previous.tar.gz --out restored --report before.json --source a5ef40050b98c25f46f3673741ae17ea9b489574
+          python3 tools/validate_public_bundle.py restored before.json
+          echo "1c45fa6a4b8991522dc2bfaa4ff56a7fde764952c596e6dc921709adc0b51779  restored/index.html" | sha256sum -c
+          python3 review-filigree/apply_clock_filigree.py restored
+          tar -C restored -czf candidate.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive candidate.tar.gz --out verified --report after.json --source "$GITHUB_SHA"
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json
+          a,b=[json.load(open(n)) for n in ['before.json','after.json']]
+          x,y=[{e['path']:e for e in q['files']} for q in (a,b)]
+          print('Added:',sorted(y.keys()-x.keys()))
+          print('Removed:',sorted(x.keys()-y.keys()))
+          print('Changed:',sorted(k for k in x.keys()&y.keys() if x[k]!=y[k]))
+          assert len(y)==869 and set(y)==set(x)
+          assert {k for k in x.keys()&y.keys() if x[k]!=y[k]}=={'index.html','css/38-town-atelier.css'}
+          PY
+      - name: Install browsers
+        run: |
+          python3 -m pip install playwright pillow
+          python3 -m playwright install --with-deps chromium webkit
+      - name: Exercise actual game, normal and reduced motion clock
+        run: |
+          python3 -m http.server 8765 --directory verified >server.log 2>&1 &
+          python3 review-filigree/qa_clock_filigree.py --url http://127.0.0.1:8765/ --out qa-output
+      - name: Upload screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clock-filigree-qa
+          path: qa-output/
+          retention-days: 3
