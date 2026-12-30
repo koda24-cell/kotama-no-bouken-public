@@ -7,7 +7,7 @@ import qa_home as H
 import qa_mobile_3d as M
 out=Path('qa-output');out.mkdir(exist_ok=True)
 args=SimpleNamespace(url='http://127.0.0.1:8765/')
-READ=r'''()=>{const q=s=>document.querySelector(s);const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}};const b=q('#start-button'),r=box(b),s=getComputedStyle(b),p=getComputedStyle(b,'::before'),a=getComputedStyle(q('.home-actions'),'::after'),hit=document.elementFromPoint(r.x+r.w/2,r.y+r.h/2);return {text:b.innerText,button:r,home:box(q('#home')),chapter:box(q('.home-chapter')),progress:box(q('#home-chapter-progress')),party:box(q('#home-party')),nav:box(q('#home-service-menu')),visible:r.w>0&&r.h>0,enabled:!b.disabled&&b.getAttribute('aria-disabled')!=='true',hit:hit===b||b.contains(hit),vector:s.backgroundImage.includes('data:image/svg+xml'),rim:a.backgroundImage.includes('data:image/svg+xml')&&a.display==='block',rimHeight:parseFloat(a.height),animation:p.animationName,position:p.backgroundPosition,opacity:p.opacity,screen:document.body.dataset.screen,viewport:[innerWidth,innerHeight],warning:q('#start-warning')?.textContent}}'''
+READ=r'''()=>{const q=s=>document.querySelector(s);const box=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}};const members=[...document.querySelectorAll('#home-party .home-poster-member')].map(box).filter(r=>r.w&&r.h);const party={x:Math.min(...members.map(r=>r.x)),y:Math.min(...members.map(r=>r.y)),right:Math.max(...members.map(r=>r.right)),bottom:Math.max(...members.map(r=>r.bottom))};const b=q('#start-button'),r=box(b),s=getComputedStyle(b),p=getComputedStyle(b,'::before'),a=getComputedStyle(q('.home-actions'),'::after'),hit=document.elementFromPoint(r.x+r.w/2,r.y+r.h/2);return {text:b.innerText,button:r,home:box(q('#home')),chapter:box(q('.home-chapter')),progress:box(q('#home-chapter-progress')),party,memberCount:members.length,nav:box(q('#home-service-menu')),visible:r.w>0&&r.h>0,enabled:!b.disabled&&b.getAttribute('aria-disabled')!=='true',hit:hit===b||b.contains(hit),vector:s.backgroundImage.includes('data:image/svg+xml'),rim:a.backgroundImage.includes('data:image/svg+xml')&&a.display==='block',rimHeight:parseFloat(a.height),animation:p.animationName,position:p.backgroundPosition,opacity:p.opacity,screen:document.body.dataset.screen,viewport:[innerWidth,innerHeight],warning:q('#start-warning')?.textContent}}'''
 res={}
 with sync_playwright() as p:
     fixture=M.get_fixture(p,args,out)
@@ -45,7 +45,8 @@ with sync_playwright() as p:
             assert 0 < (h['bottom']-b['bottom'])/h['h'] < .135,a
             assert abs(ch['x']-b['x']) <= 2 and abs(ch['w']-b['w']) <= 2,a
             assert 0 <= b['y']-pr['bottom'] <= 22,a
-            assert abs(a['rimHeight']-b['h']) <= 4,a
+            assert abs(a['rimHeight']-b['h']) <= 1,a
+            assert a['memberCount']>=1,a
             assert pa['right'] <= b['x']+1 or pa['y']>=b['bottom'] or pa['bottom']<=b['y'],a
             assert len({x['position'] for x in samples})>1,samples
             H.shoot(page,d,'home.png')
