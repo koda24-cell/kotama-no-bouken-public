@@ -90,7 +90,7 @@ jobs:
       - name: Apply expanded disposable debug panel
         run: |
           set -euo pipefail
-          cp bundle-report.json prior-debug-report.json
+          mv bundle-report.json prior-debug-report.json
           python3 tools/approved_debug_complete_20261231.py verified --public > debug-patch-report.json
           node --check verified/script.js
           node --check verified/battle-ext.js
