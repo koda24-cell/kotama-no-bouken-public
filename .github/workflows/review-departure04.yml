@@ -1,0 +1,65 @@
+name: Validate departure 04 candidate and prepare approved public bundle
+on:
+  push:
+    branches: [review/departure04-20261230]
+    paths: [.github/workflows/review-departure04.yml]
+permissions:
+  contents: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore previously approved bundle
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o previous.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-clock-patina-5285ff2/kotama-public-bundle-20261230-clock-patina.tar.gz"
+          echo '4c1c03f54fc5056778d200b72ff21dbf3dfa55727365d1a10823d6201721dd66  previous.tar.gz' | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive previous.tar.gz --out restored --report before.json --source 5285ff206bfc22925dd40d4ac36d6affdc684ccb
+          python3 tools/validate_public_bundle.py restored before.json
+      - name: Apply exact approved UI-only patch and validate candidate
+        run: |
+          set -euo pipefail
+          python3 review-departure04/apply_cta04.py restored
+          tar -C restored -czf kotama-public-bundle-20261230-departure04.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-departure04.tar.gz --out verified --report after.json --source 095090dfa7f51ddef43e0c00c66f29f7938e6696
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json, pathlib, hashlib
+          b,a=[json.load(open(x)) for x in ('before.json','after.json')]
+          print('before/after',len(b['files']),len(a['files']),b['included_bytes'],a['included_bytes'])
+          assert len(a['files'])==len(b['files'])==869
+          assert a['included_bytes']==b['included_bytes']+14006
+          def hashes(root):
+              return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
+          # Restore tools validate file policy, and the patch itself accepts only the exact prior index digest.
+          assert hashes('restored')==hashes('verified')
+          PY
+          sha256sum kotama-public-bundle-20261230-departure04.tar.gz
+      - name: Install standard browser test tools
+        run: |
+          python3 -m pip install playwright pillow
+          python3 -m playwright install chromium webkit
+      - name: Test actual home button on desktop and mobile
+        run: |
+          python3 -m http.server 8765 --directory verified > server.log 2>&1 &
+          python3 review-departure04/qa_departure.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: departure04-qa
+          path: |
+            qa-output
+            before.json
+            after.json
+            server.log
+          retention-days: 3
+      - name: Create approved release for exact validated bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create approved-public-20261230-departure04-095090d kotama-public-bundle-20261230-departure04.tar.gz --target "$GITHUB_SHA" --title "Approved public game — departure 04" --notes "Source 095090dfa7f51ddef43e0c00c66f29f7938e6696. Only approved departure button style changed from the prior 869-file bundle."
+          sha256sum kotama-public-bundle-20261230-departure04.tar.gz
