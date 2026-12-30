@@ -280,6 +280,33 @@ def hover_and_motion(page,out,results):
     shoot(page,out,"home-reduced-motion.png")
     page.emulate_media(reduced_motion="no-preference")
 
+def finish_npc_greeting(page):
+    """Use the actual greeting's controls, never forced dialog closure.
+
+    facility-scene.js automatically opens the Serina dialogue 450ms after
+    entering guild. This modal temporarily conceals the facility menu.
+    """
+    dlg=page.locator("#npc-talk-dialog")
+    # Leave time for the delayed greeting trigger and travel animation.
+    page.wait_for_timeout(900)
+    if not dlg.evaluate("e=>e.open"):
+        return False
+    for _ in range(8):
+        if not dlg.evaluate("e=>e.open"):
+            return True
+        nxt=dlg.locator("[data-npc-next]")
+        close=dlg.locator("[data-npc-close]")
+        if nxt.is_visible():
+            nxt.click(timeout=7000)
+        elif close.is_visible():
+            close.click(timeout=7000)
+        else:
+            # Standard Escape is the browser-supported dialog close action.
+            page.keyboard.press("Escape")
+        page.wait_for_timeout(320)
+    dlg.wait_for(state="hidden",timeout=5000)
+    return True
+
 def return_home(page):
     if state(page)["screen"]=="town":
         click(page,"#town-service-menu button[data-screen='home']")
@@ -314,14 +341,20 @@ def destination_checks(page,out,results):
             wait_screen(page,target)
             shoot(page,out,f"destination-{target}.png")
             note(results,f"{target} navigation enters actual destination")
-            button=page.locator(f"#{target} button[data-screen='town']").first
-            if button.count() and button.is_visible():
-                button.click(timeout=10000)
-            else:
-                page.locator(f"#{target}").get_by_role("button",name=re.compile("立ち去る|街へ戻る")).first.click(timeout=10000)
+            greeting=finish_npc_greeting(page)
+            if greeting:
+                note(results,f"{target} automatic NPC greeting dismissed through real controls")
+                shoot(page,out,f"destination-{target}-after-greeting.png")
+            selector_back=("#guild-service-menu button[data-screen='town']" if target=="guild"
+                           else "#association .town-room-heading button[data-screen='town']")
+            click(page,selector_back,timeout=12000)
             wait_screen(page,"town")
             return_home(page)
-        except Exception as e: note(results,f"{target} navigation and return",False,error=str(e))
+            note(results,f"{target} returns to actual normal home",normal_home(page),screen=state(page))
+        except Exception as e:
+            note(results,f"{target} navigation and return",False,error=str(e),screen=state(page))
+            try:shoot(page,out,f"destination-{target}-failure.png")
+            except Exception:pass
     try:
         click(page,CTA)
         wait_screen(page,"field",timeout=30000)
