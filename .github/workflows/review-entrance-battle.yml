@@ -1,0 +1,73 @@
+name: Validate entrance, narrator and battle candidate
+on:
+  push:
+    branches: [review/entrance-battle-20261230]
+    paths: [.github/workflows/review-entrance-battle.yml]
+permissions:
+  contents: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore previously approved bundle
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o previous.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-home-harmony-ea612f0/kotama-public-bundle-20261230-home-harmony.tar.gz"
+          echo '07a81afde17aeb24439182e1c59f4a8cf97cb2640a13a565d792d531bb82c160  previous.tar.gz' | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive previous.tar.gz --out restored --report before.json --source ea612f09f721b21baf6ff5c03503260f69504be1
+          python3 tools/validate_public_bundle.py restored before.json
+      - name: Apply exact approved UI-only patch and validate candidate
+        run: |
+          set -euo pipefail
+          python3 review-entrance-battle/build.py restored
+          python3 review-entrance-battle/battle_patch.py restored
+          node --check restored/script.js
+          node --check restored/battle-ui-preview.js
+          node --check restored/field/field-dialog.js
+          cp restored/field/field-3d-view.js /tmp/field-check.mjs
+          node --check /tmp/field-check.mjs
+          tar -C restored -czf kotama-public-bundle-20261230-entrance-battle.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-entrance-battle.tar.gz --out verified --report after.json --source f702420bcac0107ee90d6efa5f47c6ac5d644027
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json, pathlib, hashlib
+          b,a=[json.load(open(x)) for x in ('before.json','after.json')]
+          print('before/after',len(b['files']),len(a['files']),b['included_bytes'],a['included_bytes'])
+          assert len(a['files'])==len(b['files'])==869
+          ba,aa=[{f['path']:f['sha256'] for f in obj['files']} for obj in (b,a)]
+          assert ba.keys()==aa.keys()
+          assert {path for path in ba if ba[path]!=aa[path]}=={'index.html','script.js','battle-ui-preview.js','field/field-3d-view.js','field/field-dialog.js'}
+          def hashes(root):
+              return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
+          # Restore tools validate file policy, and the patch itself accepts only the exact prior index digest.
+          assert hashes('restored')==hashes('verified')
+          PY
+          sha256sum kotama-public-bundle-20261230-entrance-battle.tar.gz
+      - name: Install standard browser test tools
+        run: |
+          python3 -m pip install playwright pillow
+          python3 -m playwright install chromium
+      - name: Test actual first-entry, narration, skills and battle background
+        run: |
+          python3 -m http.server 8765 --directory verified > server.log 2>&1 &
+          python3 review-entrance-battle/qa.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: entrance-battle-qa
+          path: |
+            qa-output
+            before.json
+            after.json
+            server.log
+          retention-days: 3
+      - name: Create approved release for exact validated bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create approved-public-20261230-entrance-battle-f702420 kotama-public-bundle-20261230-entrance-battle.tar.gz --target "$GITHUB_SHA" --title "Approved public game — entrance and battle" --notes "Source f702420bcac0107ee90d6efa5f47c6ac5d644027. Five authorized runtime files were changed; all other files are identical."
+          sha256sum kotama-public-bundle-20261230-entrance-battle.tar.gz
