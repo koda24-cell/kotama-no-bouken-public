@@ -21,6 +21,9 @@ def verify_scene(p,g,out,report,key,menu,mobile):
     rect=inspect_menu(g,menu)
     check(report,key+' all visible controls have width',all(b['rect'][2]>25 and b['rect'][3]>18 for b in rect['buttons']),menu=rect)
     check(report,key+' navigation can scroll if needed',rect['scroll'][0]<=rect['scroll'][1]+3 or rect['scrollable'] in ['auto','scroll'])
+    if key=='town':
+        no_overlap=g.evaluate("""()=>{const nav=document.querySelector('#town-service-menu'),bar=document.querySelector('.game > .topbar'); const a=nav.getBoundingClientRect(),b=bar.getBoundingClientRect();return b.x>=a.right-1 || b.bottom<=a.y+1 || b.y>=a.bottom-1}""")
+        check(report,'town header does not cover service navigation',no_overlap)
     if mobile:
         f=get_footer(g);check(report,key+' mobile footer compact',f['height']<=33,footer=f)
     screenshot(p,out,key+'.png')
