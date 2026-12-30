@@ -58,8 +58,9 @@ with sync_playwright() as play:
   click('[data-dev-action=jobs]')
   report['job_unlock']=ev("()=>characters.filter(c=>KotamaReleaseScope.jobAllowed(c.id)).every(extIsJobAvailable)")
   assert report['job_unlock']
-  shot(p,'quick.png')
+  ev("()=>document.querySelector('#public-dev-panel').scrollTop=0");shot(p,'quick.png')
   p.set_viewport_size({"width":844,"height":390});p.wait_for_timeout(200)
+  report['desktop_width']=ev("()=>document.querySelector('#public-dev-panel').getBoundingClientRect().width");assert report['desktop_width']>=700 if ev('()=>innerWidth')>=800 else report['desktop_width']>0
   report['mobile_panel']=ev("()=>{const e=document.querySelector('#public-dev-panel'),r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1&&e.scrollHeight>=e.clientHeight}")
   assert report['mobile_panel'];shot(p,'mobile.png')
   p.set_viewport_size({"width":1366,"height":768})
@@ -85,7 +86,7 @@ with sync_playwright() as play:
   # the combat panel in an independent real battle so the CI software 3D
   # rendering cannot monopolize the browser. No mock combat or state reducer.
   tab('quick')
-  click('[data-dev-action=close]')
+  click('.dev-head [data-dev-action=close]')
   ev("()=>persistAutoSave()")
   assert ev(savekeys)==before
   ev("()=>startBattle(1)")
