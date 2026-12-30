@@ -1,0 +1,57 @@
+name: Verify home atelier candidate
+on:
+  push:
+    branches: [review/home01-atelier-20261230]
+    paths:
+      - 'review/**'
+      - '.github/workflows/review-home01-atelier.yml'
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore approved baseline
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o approved.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-home01-final-716c062/kotama-public-bundle-20261230-home01-final.tar.gz"
+          echo "9a08dd5630c287e5af3085b331f03cec8ed512479dc3ca835e2ba69419e0e7e3  approved.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive approved.tar.gz --out restored --report before.json --source 716c0625ef37bca4fe7ed17c72103e8ca51c0ecf
+          python3 tools/validate_public_bundle.py restored before.json
+          sha256sum restored/css/17-home-poster.css
+          cat review/home01.atelier.css >> restored/css/17-home-poster.css
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('restored/index.html')
+          s=p.read_bytes()
+          import re
+          s,n=re.subn(rb'(css/17-home-poster\.css\?v=)[^"\']+', rb'\g<1>20261230-home-atelier-v1', s)
+          assert n==1,n
+          p.write_bytes(s)
+          PY
+          tar -C restored -czf candidate.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive candidate.tar.gz --out verified --report after.json --source 716c0625ef37bca4fe7ed17c72103e8ca51c0ecf
+          python3 tools/validate_public_bundle.py verified after.json
+          sha256sum verified/css/17-home-poster.css
+      - name: Install browser QA
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify home UI
+        run: |
+          python3 -m http.server 8765 --directory verified --bind 127.0.0.1 >/tmp/kotama-http.log 2>&1 &
+          sleep 2
+          mkdir -p qa-output
+          set +e
+          python3 review/qa_home.py --url http://127.0.0.1:8765/ --out qa-output
+          result=$?
+          cat qa-output/results.json
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-atelier-real-ui
+          path: qa-output
+          retention-days: 7
