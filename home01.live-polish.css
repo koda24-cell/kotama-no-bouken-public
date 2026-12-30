@@ -1,0 +1,27 @@
+
+/* HOME01 live verification: suppress old green CTA overlay and center role symbols. */
+body[data-screen="home"]:not([data-town-intro]) #home #home-party .home-poster-member .character-art::before {
+  position:absolute; inset:22%; width:auto; height:auto;
+  background-size:contain; background-position:center; pointer-events:none;
+}
+body[data-screen="home"]:not([data-town-intro]) #home .home-actions #start-button {
+  background:linear-gradient(90deg,#8d6d3d 0%,#c9a36b 27%,#cbb080 50%,#c9a36b 73%,#8d6d3d 100%) !important;
+}
+body[data-screen="home"]:not([data-town-intro]) #home .home-actions #start-button::before {
+  animation:none !important; opacity:1 !important; transform:none !important;
+  inset:2px !important; border:0 !important; box-shadow:none !important;
+  background:radial-gradient(ellipse at 50% 0,#be955b66,transparent 42%),radial-gradient(ellipse at 50% 100%,#be955b44,transparent 42%),linear-gradient(#302920,#141c24 46%,#141c24 58%,#302920) !important;
+}
+body[data-screen="home"]:not([data-town-intro]) #home .home-actions #start-button::after {
+  animation:none !important; opacity:1 !important; transform:translateY(-50%) !important;
+  inset:50% 5% auto auto !important; width:auto !important; height:auto !important;
+  border:0 !important; box-shadow:none !important; background:none !important;
+  line-height:1; text-shadow:0 0 5px #c39754;
+}
+body[data-screen="home"]:not([data-town-intro]) #home .home-chapter::before { opacity:.72; }
+body[data-screen="home"]:not([data-town-intro]) .topbar :is(#list-button,#adventure-fullscreen) {
+  background:transparent !important; border:0 !important; border-radius:0 !important; box-shadow:none !important;
+}
+body[data-screen="home"]:not([data-town-intro]) .topbar :is(#list-button,#adventure-fullscreen):is(:hover,:focus-visible) {
+  background:#b78c4033 !important; outline:1px solid #e4c48a;
+}
