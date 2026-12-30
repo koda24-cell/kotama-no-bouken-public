@@ -18,9 +18,9 @@ body[data-screen="home"]:not([data-town-intro]) #home .home-chapter::before {
 }
 @media (prefers-reduced-motion:reduce) {
   body[data-screen="home"]:not([data-town-intro]) #home .home-chapter::before {
-    background-image:var(--home02-map-contours);
-    background-size:100% 100%;
-    animation:none;
+    background-image:var(--home02-map-contours) !important;
+    background-size:100% 100% !important;
+    animation:none !important;
   }
 }
 /* LUMIERE / facility atelier
