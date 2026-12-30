@@ -1,0 +1,55 @@
+name: Assemble approved final home 01 bundle
+on:
+  push:
+    branches: [release/assemble-home01-final-20261230]
+    paths: ['.github/workflows/assemble-home01-final.yml']
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact approved base and CSS delta
+        run: |
+          set -euo pipefail
+          echo '7f3efc9583312d158d580a623db3f978b5ad5394cf93fb6423c3e6e09a8933b8  home01.cta-mask.css' | sha256sum -c -
+          curl --fail --location --retry 3 -o original.tar.gz https://github.com/koda24-cell/kotama-no-bouken-public/releases/download/approved-public-20261230-home01-polish-4a2577b/kotama-public-bundle-20261230-home01-polish.tar.gz
+          echo '69526bda3eed0245a1485650436c1eccbc76634ec2ebe120cfc2c910d467fdd8  original.tar.gz' | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive original.tar.gz --out restored --report before.json --source 4a2577bdc4fc51c298b87e0a0a37aa4c6d0eafb2
+          python3 tools/validate_public_bundle.py restored before.json
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('restored/css/17-home-poster.css')
+          base=p.read_bytes()
+          assert b'/* HOME01 live verification' in base and b'/* Clear the legacy green radial-burst mask' not in base
+          patch=Path('home01.cta-mask.css').read_bytes()
+          p.write_bytes(base + (b'' if base.endswith(b'\n') else b'\n') + patch)
+          PY
+          tar -C restored -czf kotama-public-bundle-20261230-home01-final.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-home01-final.tar.gz --out verified --report after.json --source 716c0625ef37bca4fe7ed17c72103e8ca51c0ecf
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          a=json.load(open('before.json')); b=json.load(open('after.json'))
+          aa={x['path']:x for x in a['files']}; bb={x['path']:x for x in b['files']}
+          p='css/17-home-poster.css'
+          assert len(aa)==len(bb)==868 and aa.keys()==bb.keys()
+          assert a['included_bytes']==323440255
+          assert [k for k in aa if aa[k]!=bb[k]]==[p]
+          assert Path('verified/'+p).read_bytes().endswith(Path('home01.cta-mask.css').read_bytes())
+          print('New bundle bytes:',b['included_bytes'])
+          print('Verified changed CSS SHA256:',bb[p]['sha256'])
+          PY
+          node --check verified/script.js
+          sha256sum kotama-public-bundle-20261230-home01-final.tar.gz
+      - name: Publish verified approved release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create approved-public-20261230-home01-final-716c062 kotama-public-bundle-20261230-home01-final.tar.gz --target "$GITHUB_SHA" --title 'Approved public final home 01 20261230 (716c062)' --notes 'Only css/17-home-poster.css changed; source main 716c0625ef37bca4fe7ed17c72103e8ca51c0ecf; unchanged other 867 files. Existing 1F–6F scope preserved.'
