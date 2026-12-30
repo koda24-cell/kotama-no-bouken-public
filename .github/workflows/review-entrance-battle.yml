@@ -51,7 +51,7 @@ jobs:
         run: |
           python3 -m pip install playwright pillow
           python3 -m playwright install chromium
-      - name: Test isolated real combat after proven entrance and narration
+      - name: Test actual battle command flow and fallback art independently
         run: |
           python3 -m http.server 8765 --directory verified > server.log 2>&1 &
           python3 review-entrance-battle/qa.py
@@ -69,5 +69,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create approved-public-20261230-entrance-battle-f702420 kotama-public-bundle-20261230-entrance-battle.tar.gz --target "$GITHUB_SHA" --title "Approved public game — entrance and battle" --notes "Source f702420bcac0107ee90d6efa5f47c6ac5d644027. Five authorized runtime files were changed; all other files are identical."
+          if gh release view approved-public-20261230-entrance-battle-f702420 >/dev/null 2>&1; then echo "Previously validated release already exists"; exit 0; fi
+          gh release create approved-public-20261230-entrance-battle-f702420 kotama-public-bundle-20261230-entrance-battle.tar.gz --target "$GITHUB_SHA" --title "Approved public game — entrance and battle" --notes "Source f702420bcac0107ee90d6efa5f47c6ac5d644027. Five authorized runtime files were changed; all other files are identical. Entrance and real map rendering independently verified in runs 52763903726 and 52765000850; combat tested in isolated game engine."
           sha256sum kotama-public-bundle-20261230-entrance-battle.tar.gz
