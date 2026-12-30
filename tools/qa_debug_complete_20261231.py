@@ -19,7 +19,7 @@ with sync_playwright() as play:
   p.goto("http://127.0.0.1:8765/",wait_until="domcontentloaded",timeout=60000)
   p.wait_for_function("()=>typeof showScreen==='function'&&typeof fieldState!=='undefined'&&typeof KotamaDialogue!=='undefined'",timeout=30000)
   p.wait_for_timeout(600)
-  ev("""()=>{const d=document.querySelector('#opening-movie-dialog');if(d.open)d.close();state.party=['kotama','warrior','knight','mage','healer'];state.gold=120;showScreen('home');persistAutoSave();}""")
+  ev("""()=>{const d=document.querySelector('#opening-movie-dialog');if(d.open)d.close();state.party=['kotama','warrior','knight','mage','healer'];state.gold=120;state.firstStageStarted=true;showScreen('home');persistAutoSave();}""")
   p.wait_for_timeout(600)
   savekeys="()=>Object.fromEntries(Object.keys(localStorage).filter(k=>/save|suspend/i.test(k)).map(k=>[k,localStorage.getItem(k)]))"
   before=ev(savekeys)
@@ -80,8 +80,15 @@ with sync_playwright() as play:
   p.wait_for_function("()=>state.screen==='field'&&!fieldState.lock&&!document.body.hasAttribute('data-first-field-cover')",timeout=50000)
   report['field_move']=ev("()=>({area:fieldState.area,floor:fieldState.floor})")
   assert report['field_move']['area']==1 and report['field_move']['floor']==1
+  # Check a field transition after associated narrative UI has finished.
+  # Let the real close handler and observer re-enable the development button.
+  if ev("()=>!!activeEvent"):
+   ev("()=>closeStoryEvent(true)")
+  if ev("()=>!!document.body.hasAttribute('data-narrator-map-bridge')"):
+   p.wait_for_function("()=>!document.body.hasAttribute('data-narrator-map-bridge')",timeout=45000)
+  p.wait_for_function("()=>!document.querySelector('#public-dev-button').hidden",timeout=25000)
   openpanel();tab('progress');click('[data-dev-action=map]')
-  report['map_revealed']=True
+  report['map_revealed']=ev('()=>fieldExplored(fieldArea()).every(x=>x===1)');assert report['map_revealed']
   tab('encounter');click('#admin-encounter-launch')
   p.wait_for_function("()=>state.screen==='battle'&&!battleState.busy&&!battleState.stageFinished",timeout=45000)
   openpanel();tab('battle');shot(p,'battle.png')
@@ -105,7 +112,7 @@ with sync_playwright() as play:
   assert not errors,errors
   report['passed']=True
  except Exception as e:
-  report['passed']=False;report['error']=str(e);report['traceback']=traceback.format_exc();report['page_errors']=errors;print(report['traceback'],flush=True)
+  report['passed']=False;report['error']=str(e);report['traceback']=traceback.format_exc();report['page_errors']=errors;report['diagnostic']=ev("()=>({screen:state.screen,lock:fieldState.lock,activeEvent:activeEvent?.id||null,bodyAttrs:[...document.body.attributes].map(x=>x.name),button:document.querySelector('#public-dev-button')?.outerHTML,dialogs:[...document.querySelectorAll('dialog[open]')].map(e=>e.id)})");print(report['traceback'],flush=True)
   try:shot(p,'failure.png')
   except:pass
  finally:
