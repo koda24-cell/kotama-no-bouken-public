@@ -1,0 +1,61 @@
+name: Assemble approved home atelier bundle
+on:
+  push:
+    branches: [release/assemble-home-atelier-20261230]
+    paths: ['.github/workflows/assemble-home-atelier.yml']
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build exact approved scoped bundle
+        env:
+          SOURCE: 45ef00dae66ec7ab39c4e4860a3d443ce8c0a8da
+          RELEASE_TAG: approved-public-20261230-home-atelier-45ef00d
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o previous.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-home01-final-716c062/kotama-public-bundle-20261230-home01-final.tar.gz"
+          echo "9a08dd5630c287e5af3085b331f03cec8ed512479dc3ca835e2ba69419e0e7e3  previous.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive previous.tar.gz --out restored --report before.json --source 716c0625ef37bca4fe7ed17c72103e8ca51c0ecf
+          python3 tools/validate_public_bundle.py restored before.json
+          echo "9961be4c5126552ac3f27f2d783cd077e12b42d1a9d27289b936b59d0a33042e  restored/css/17-home-poster.css" | sha256sum -c -
+          echo "1915d5b6105f6d936fb296a70becaeae6dfdc30cb4dc6f58ae1b85b2b40052bb  restored/field/field-3d-view.js" | sha256sum -c -
+          cat review/home01.atelier.css >> restored/css/17-home-poster.css
+          python3 review-mobile/apply_mobile_reliability.py restored
+          node --input-type=module --check < restored/field/field-3d-view.js
+          tar -C restored -czf kotama-public-bundle-20261230-home-atelier.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-home-atelier.tar.gz --out verified --report bundle-report.json --source "$SOURCE"
+          python3 tools/validate_public_bundle.py verified bundle-report.json
+          python3 - <<'PY'
+          import json, re, struct
+          from pathlib import Path
+          a=json.load(open('before.json')); b=json.load(open('bundle-report.json'))
+          old={x['path']:x for x in a['files']}; new={x['path']:x for x in b['files']}
+          assert old.keys()==new.keys()
+          changed=sorted(k for k in old if old[k]!=new[k])
+          assert changed==['css/17-home-poster.css','field/field-3d-view.js','index.html'],changed
+          assert len(new)==868
+          print('PUBLIC_SOURCE_REVISION',b['source_revision'])
+          print('PUBLIC_INCLUDED_BYTES',b['included_bytes'])
+          print('PUBLIC_FILE_COUNT',len(new))
+          print('CHANGED_FILES',[(k,old[k]['sha256'],new[k]['sha256']) for k in changed])
+          # Verify B1 shared GLB resources required by the 3D player.
+          source=Path('verified/field/field-3d-view.js').read_text()
+          section=source[source.index('const FILES ='):source.index('const g =')]
+          assets=re.findall(r"\b(M|Pr)\('([^']+)'\)",section)
+          assert len(assets)==33,len(assets)
+          for typ,name in assets:
+              p=Path('verified/assets/3d/dungeons/b1_ancient_forest')/('modules' if typ=='M' else 'props')/(name+'.glb')
+              assert p.is_file(),p
+              with p.open('rb') as f: header=f.read(12)
+              assert header[:4]==b'glTF' and struct.unpack('<II',header[4:12])==(2,p.stat().st_size),p
+          print('B1 shared GLBs verified',len(assets))
+          PY
+          sha256sum kotama-public-bundle-20261230-home-atelier.tar.gz
+          gh release create "$RELEASE_TAG" kotama-public-bundle-20261230-home-atelier.tar.gz --target "$GITHUB_SHA" --title "Approved public home atelier and mobile recovery" --notes "Approved shared main revision $SOURCE. Only CSS, field 3D script and index changed from the previous approved public-6f bundle. 868 files, B1 shared GLB integrity verified."
