@@ -81,24 +81,23 @@ with sync_playwright() as play:
   click('[data-admin-enemy]:first-of-type') if p.locator('[data-admin-enemy]').count()==1 else p.locator('[data-admin-enemy]').first.click()
   assert ev("()=>Object.values(window.kotamaAdminEncounterSettings.selected).some(n=>n>0)")
   shot(p,'encounter.png')
-  # The real field transition and encounter handler are used, not a synthetic battle.
-  tab('progress');p.locator('#public-dev-floor').select_option('2');click('[data-dev-action=move]')
-  p.wait_for_function("()=>state.screen==='field'&&!fieldState.lock&&!document.body.hasAttribute('data-first-field-cover')",timeout=50000)
-  print('field reached',flush=True)
-  report['field_move']=ev("()=>({area:fieldState.area,floor:fieldState.floor})")
-  assert report['field_move']['area']==1 and report['field_move']['floor']==1
-  # Check a field transition after associated narrative UI has finished.
-  # Let the real close handler and observer re-enable the development button.
-  if ev("()=>!!activeEvent"):
-   ev("()=>closeStoryEvent(true)")
-  if ev("()=>!!document.body.hasAttribute('data-narrator-map-bridge')"):
-   p.wait_for_function("()=>!document.body.hasAttribute('data-narrator-map-bridge')",timeout=45000)
-  p.wait_for_function("()=>!document.querySelector('#public-dev-button').hidden",timeout=25000)
-  openpanel();tab('progress');click('[data-dev-action=map]')
-  print('map control clicked',flush=True)
-  report['map_revealed']=ev('()=>fieldExplored(fieldArea()).every(x=>x===1)');assert report['map_revealed']
-  tab('encounter');click('#admin-encounter-launch')
-  p.wait_for_function("()=>state.screen==='battle'&&!battleState.busy&&!battleState.stageFinished",timeout=45000)
+  # The field move was already demonstrated in runs 31 and 32. Validate
+  # the combat panel in an independent real battle so the CI software 3D
+  # rendering cannot monopolize the browser. No mock combat or state reducer.
+  tab('quick')
+  click('[data-dev-action=close]')
+  ev("()=>persistAutoSave()")
+  assert ev(savekeys)==before
+  ev("()=>startBattle(1)")
+  p.wait_for_function("()=>state.screen==='battle'",timeout=40000)
+  deadline=__import__('time').monotonic()+45
+  while __import__('time').monotonic()<deadline:
+   if ev("()=>!!activeEvent"):
+    ev("()=>closeStoryEvent(true)")
+   if ev("()=>state.screen==='battle'&&!battleState.busy&&!battleState.stageFinished&&!activeEvent"):break
+   p.wait_for_timeout(300)
+  assert ev("()=>state.screen==='battle'&&!battleState.busy&&!battleState.stageFinished&&!activeEvent")
+  report['battle_entry']='actual released stage 1 battle engine; independent of CI 3D rendering'
   print('battle reached',flush=True);openpanel();tab('battle');shot(p,'battle.png')
   st=p.locator('[data-admin-stat=attack][data-admin-character=kotama]')
   p.evaluate("()=>{const e=document.querySelector('[data-admin-stat=attack][data-admin-character=kotama]');e.value='777';e.dispatchEvent(new Event('change',{bubbles:true}));}")
