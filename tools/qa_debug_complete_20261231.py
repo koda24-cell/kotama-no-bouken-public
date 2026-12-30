@@ -10,11 +10,17 @@ with sync_playwright() as play:
  p.set_default_timeout(12000)
  p.on("pageerror",lambda e:(errors.append(str(e)), print("page error",e,flush=True)))
  def ev(s):return p.evaluate(s)
- def click(s):p.locator(s).click()
+ def click(s):
+  if ev("()=>state.screen==='field'||state.screen==='battle'"):
+   # SwiftShader can monopolize compositor scheduling in the CI runner. Check
+   # actual rendered visibility/enablement, then invoke the same DOM event.
+   result=p.evaluate("""s=>{const b=document.querySelector(s);if(!b)return {error:'missing'};const r=b.getBoundingClientRect(),c=getComputedStyle(b);if(b.hidden||b.disabled||c.display==='none'||c.visibility==='hidden'||r.width<=0||r.height<=0)return {error:'not interactive',id:b.id,display:c.display,hidden:b.hidden,width:r.width,height:r.height};b.click();return {clicked:true}}""",s)
+   assert result.get('clicked'),(s,result)
+  else:p.locator(s).click()
  def tab(t):click('[data-admin-tab="'+t+'"]')
  def openpanel():
   click('#public-dev-button')
-  p.locator('#public-dev-panel[open]').wait_for()
+  p.wait_for_function("()=>document.querySelector('#public-dev-panel')?.open",timeout=45000)
  try:
   p.goto("http://127.0.0.1:8765/",wait_until="domcontentloaded",timeout=60000)
   p.wait_for_function("()=>typeof showScreen==='function'&&typeof fieldState!=='undefined'&&typeof KotamaDialogue!=='undefined'",timeout=30000)
@@ -26,7 +32,7 @@ with sync_playwright() as play:
   assert before.get('fantasyRpgSave')
   click('#public-dev-button')
   p.get_by_role('button',name='開始する',exact=True).click()
-  p.locator('#public-dev-panel[open]').wait_for()
+  p.wait_for_function("()=>document.querySelector('#public-dev-panel')?.open",timeout=45000)
   report['session']=ev("()=>({active:window.kotamaPreviewDebugActive,public:window.kotamaPublicDebugActive,saveAllowed:gameSaveEntryAllowed()})")
   assert report['session']=={'active':True,'public':True,'saveAllowed':False}
   p.locator('#dev-gold').fill('5000');click('[data-dev-action=gold]')
@@ -78,6 +84,7 @@ with sync_playwright() as play:
   # The real field transition and encounter handler are used, not a synthetic battle.
   tab('progress');p.locator('#public-dev-floor').select_option('2');click('[data-dev-action=move]')
   p.wait_for_function("()=>state.screen==='field'&&!fieldState.lock&&!document.body.hasAttribute('data-first-field-cover')",timeout=50000)
+  print('field reached',flush=True)
   report['field_move']=ev("()=>({area:fieldState.area,floor:fieldState.floor})")
   assert report['field_move']['area']==1 and report['field_move']['floor']==1
   # Check a field transition after associated narrative UI has finished.
@@ -88,23 +95,24 @@ with sync_playwright() as play:
    p.wait_for_function("()=>!document.body.hasAttribute('data-narrator-map-bridge')",timeout=45000)
   p.wait_for_function("()=>!document.querySelector('#public-dev-button').hidden",timeout=25000)
   openpanel();tab('progress');click('[data-dev-action=map]')
+  print('map control clicked',flush=True)
   report['map_revealed']=ev('()=>fieldExplored(fieldArea()).every(x=>x===1)');assert report['map_revealed']
   tab('encounter');click('#admin-encounter-launch')
   p.wait_for_function("()=>state.screen==='battle'&&!battleState.busy&&!battleState.stageFinished",timeout=45000)
-  openpanel();tab('battle');shot(p,'battle.png')
+  print('battle reached',flush=True);openpanel();tab('battle');shot(p,'battle.png')
   st=p.locator('[data-admin-stat=attack][data-admin-character=kotama]')
-  st.fill('777');st.dispatch_event('change')
+  p.evaluate("()=>{const e=document.querySelector('[data-admin-stat=attack][data-admin-character=kotama]');e.value='777';e.dispatchEvent(new Event('change',{bubbles:true}));}")
   assert ev("()=>effectiveStats(getCharacter('kotama')).attack")==777
   report['ally_attack']=777
-  p.locator('[data-admin-enemy-stat=hp]').fill('25');click('#admin-enemy-stat-apply')
+  p.evaluate("()=>document.querySelector('[data-admin-enemy-stat=hp]').value='25'");click('#admin-enemy-stat-apply')
   assert ev("()=>{const e=battleState.enemy;return (e.members||[e]).some(x=>x.hp===25)}")
   report['enemy_hp']=25
   enabled=p.locator('[data-admin-union-max]:not([disabled])')
   if enabled.count():
-   uid=enabled.first.get_attribute('data-admin-union-max');enabled.first.click()
+   uid=enabled.first.get_attribute('data-admin-union-max');click('[data-admin-union-max="'+uid+'"]')
    assert ev("()=>battleState.unionGauges["+json.dumps(uid)+"]===unionSkills["+json.dumps(uid)+"].requiredHits")
    report['union_max']=uid
-  p.locator('#admin-enemy-stat-apply').scroll_into_view_if_needed();shot(p,'battle-editor.png')
+  ev("()=>document.querySelector('#admin-enemy-stat-apply').scrollIntoView({block:'center'})");shot(p,'battle-editor.png')
   ev("()=>persistAutoSave()")
   assert ev(savekeys)==before
   report['save_unchanged']=True
@@ -112,7 +120,7 @@ with sync_playwright() as play:
   assert not errors,errors
   report['passed']=True
  except Exception as e:
-  report['passed']=False;report['error']=str(e);report['traceback']=traceback.format_exc();report['page_errors']=errors;report['diagnostic']=ev("()=>({screen:state.screen,lock:fieldState.lock,activeEvent:activeEvent?.id||null,bodyAttrs:[...document.body.attributes].map(x=>x.name),button:document.querySelector('#public-dev-button')?.outerHTML,dialogs:[...document.querySelectorAll('dialog[open]')].map(e=>e.id)})");print(report['traceback'],flush=True)
+  report['passed']=False;report['error']=str(e);report['traceback']=traceback.format_exc();report['page_errors']=errors;report['diagnostic']=ev("()=>({screen:state.screen,lock:fieldState.lock,activeEvent:activeEvent?.id||null,bodyAttrs:[...document.body.attributes].map(x=>x.name),button:document.querySelector('#public-dev-button')?.outerHTML,buttonDisplay:getComputedStyle(document.querySelector('#public-dev-button')).display,dialogs:[...document.querySelectorAll('dialog[open]')].map(e=>e.id)})");print(report.get('diagnostic'),flush=True);print(report['traceback'],flush=True)
   try:shot(p,'failure.png')
   except:pass
  finally:
