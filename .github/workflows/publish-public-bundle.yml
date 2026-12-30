@@ -30,14 +30,14 @@ jobs:
       # Change source, tag, digest, count and bytes together after approving a new bundle.
       - name: Restore exact approved public bundle
         env:
-          SOURCE: 966f62212924275268d12bae5d44133ddee85d1f
-          RELEASE_TAG: approved-public-20261230-steampunk-966f622
-          BUNDLE_SHA256: 654e27a6137289bbb0b060fcb0107200522f1ae2b7989ce887b981c2109ad2b2
+          SOURCE: b551b5213ee0b90bd609aa1df9b69dad3d15d426
+          RELEASE_TAG: approved-public-20261230-home01-b551b52
+          BUNDLE_SHA256: 8ad5ae6e46279a3c5b05215d581452c556949a76c544c20d535933c93b9f82a2
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-steampunk.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-steampunk.tar.gz"
-          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-steampunk.tar.gz" | sha256sum -c -
-          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-steampunk.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
+          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-home01.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-home01.tar.gz"
+          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-home01.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-home01.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
       - name: Validate restored bundle and metadata
         run: |
           set -euo pipefail
@@ -46,7 +46,7 @@ jobs:
           import json
           r = json.load(open('bundle-report.json'))
           assert len(r['files']) == 868, len(r['files'])
-          assert r['included_bytes'] == 323394762, r['included_bytes']
+          assert r['included_bytes'] == 323438389, r['included_bytes']
           print(r['source_revision'], len(r['files']), r['included_bytes'])
           PY
       - name: Configure Pages
