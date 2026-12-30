@@ -32,13 +32,20 @@ jobs:
               print(name,len(b),b[:4],struct.unpack('<I',b[8:12])[0]==len(b))
           PY
           cp review/qa_home.py review-mobile/qa_home.py
+          cat review/home01.atelier.css >> restored/css/17-home-poster.css
+          python3 review-mobile/apply_mobile_reliability.py restored
+          node --input-type=module --check < restored/field/field-3d-view.js
+          tar -C restored -czf candidate.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive candidate.tar.gz --out verified --report after.json --source 716c0625ef37bca4fe7ed17c72103e8ca51c0ecf
+          python3 tools/validate_public_bundle.py verified after.json
+          sha256sum verified/field/field-3d-view.js verified/index.html verified/css/17-home-poster.css
       - name: Install mobile browser engines
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps webkit chromium
       - name: Enter dungeon in both mobile browser engines
         run: |
-          python3 -m http.server 8765 --directory restored --bind 127.0.0.1 >/tmp/kotama-http.log 2>&1 &
+          python3 -m http.server 8765 --directory verified --bind 127.0.0.1 >/tmp/kotama-http.log 2>&1 &
           sleep 2
           python3 review-mobile/qa_mobile_3d.py --url http://127.0.0.1:8765/ --out qa-output/mobile3d --engine both || result=$?
           find qa-output -name '*.json' -print -exec cat {} \;
