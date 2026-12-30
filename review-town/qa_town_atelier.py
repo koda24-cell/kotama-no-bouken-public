@@ -31,6 +31,12 @@ def play(p,g,out,report,mobile):
     if mobile: check(report,'home mobile footer compact',stats['height']<=33,footer=stats)
     anim=g.evaluate("""()=>{let s=getComputedStyle(document.querySelector('.home-chapter'),'::before');return {wave:s.backgroundImage.includes('animateTransform'),animation:s.animationName,motion:matchMedia('(prefers-reduced-motion:reduce)').matches}}""")
     check(report,'animated contour image attached',anim['wave'],style=anim)
+    clockcheck=g.evaluate("""()=>{let c=document.querySelector('.home-antique-clock'); let a=[...c.querySelectorAll('[data-clock-hand]')].map(e=>({name:e.dataset.clockHand,angle:Number(e.getAttribute('transform').match(/rotate\\(([-.0-9]+)/)?.[1])}));return {ready:c.dataset.clockReady,paint:getComputedStyle(c).display,pe:getComputedStyle(c).pointerEvents,angles:a,second:new Date().getSeconds()}}""")
+    check(report,'local-time clock is visible and non-interactive',clockcheck['ready']=='true' and clockcheck['paint']!='none' and clockcheck['pe']=='none',clock=clockcheck)
+    a0=next(x['angle'] for x in clockcheck['angles'] if x['name']=='second')
+    p.wait_for_timeout(1250)
+    a1=g.evaluate("""()=>Number(document.querySelector('[data-clock-hand="second"]').getAttribute('transform').match(/rotate\\(([-.0-9]+)/)?.[1])""")
+    check(report,'clock second hand follows actual device local time',a1!=a0 and abs(((a0-clockcheck['second']*6+180)%360)-180)<=12,angle_before=a0,angle_after=a1)
     for i in range(3):
         screenshot(p,out,f'home-wave-{i}.png')
         if i<2:p.wait_for_timeout(1850)
