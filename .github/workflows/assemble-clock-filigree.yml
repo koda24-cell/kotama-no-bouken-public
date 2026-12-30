@@ -1,0 +1,50 @@
+name: Assemble approved fine clock hands bundle
+on:
+  push:
+    branches: ["review/clock-filigree-20261230"]
+    paths: [.github/workflows/assemble-clock-filigree.yml]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore and build verified approved public game
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o previous.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-clock-readability-a5ef400/kotama-public-bundle-20261230-clock-readability.tar.gz"
+          echo "8fd8133d58e048dda50c1e8ed40315e336a635d8f7b2a24e09886f15942a353d  previous.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive previous.tar.gz --out restored --report before.json --source a5ef40050b98c25f46f3673741ae17ea9b489574
+          python3 tools/validate_public_bundle.py restored before.json
+          echo "1c45fa6a4b8991522dc2bfaa4ff56a7fde764952c596e6dc921709adc0b51779  restored/index.html" | sha256sum -c
+          python3 review-filigree/apply_clock_filigree.py restored
+          tar -C restored -czf candidate.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive candidate.tar.gz --out verified --report after.json --source 4d98c3f16c7e16450e8565af95d5937cf3486444
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json
+          a,b=[json.load(open(n)) for n in ['before.json','after.json']]
+          x,y=[{e['path']:e for e in q['files']} for q in (a,b)]
+          print('Added:',sorted(y.keys()-x.keys()))
+          print('Removed:',sorted(x.keys()-y.keys()))
+          print('Changed:',sorted(k for k in x.keys()&y.keys() if x[k]!=y[k]))
+          assert len(y)==869 and set(y)==set(x)
+          assert {k for k in x.keys()&y.keys() if x[k]!=y[k]}=={'index.html','css/38-town-atelier.css'}
+          PY
+      - name: Verify exact approved runtime bytes
+        run: |
+          set -euo pipefail
+          echo "f89514df48e0033c2e8d3a6a5b8d8353cfea55e970813d7fa6d6981a00803a21  verified/css/38-town-atelier.css" | sha256sum -c -
+          echo "e9dd35509128f7f654b7f59340636be466d5105b805b10e81c86d2bf14bdee8b  verified/index.html" | sha256sum -c -
+          mv candidate.tar.gz kotama-public-bundle-20261230-clock-filigree.tar.gz
+          sha256sum kotama-public-bundle-20261230-clock-filigree.tar.gz
+          wc -c kotama-public-bundle-20261230-clock-filigree.tar.gz
+      - name: Publish approved bundle release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create approved-public-20261230-clock-filigree-4d98c3f kotama-public-bundle-20261230-clock-filigree.tar.gz --target "$GITHUB_SHA" --title "Approved public game — fine antique clock hands" --notes "Source 4d98c3f16c7e16450e8565af95d5937cf3486444; 869 files, only index.html and css/38-town-atelier.css changed. Candidate reviewed in Chromium/WebKit run 52716968077."
