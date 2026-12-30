@@ -49,12 +49,13 @@ jobs:
           python3 tools/approved_dialogue_transition_20261230.py restored --public > dialogue-patch-report.json
           cat dialogue-patch-report.json
           node --check restored/script.js
+          node --check restored/facility-scene.js
           node --check restored/battle-ui-preview.js
           node --check restored/field/field-dialog.js
           cp restored/field/field-3d-view.js /tmp/field-check.mjs
           node --check /tmp/field-check.mjs
           tar -C restored -czf approved-entrance-battle.tar.gz .
-          python3 tools/restore_approved_bundle.py --archive approved-entrance-battle.tar.gz --out verified --report bundle-report.json --source 6bef6fb10dc4c128f254a72a355b8d72c2bedb9c
+          python3 tools/restore_approved_bundle.py --archive approved-entrance-battle.tar.gz --out verified --report bundle-report.json --source 845e74aa5de5c6a3c618db477664e0116a626b1e
           python3 - <<'PY'
           import json, pathlib, hashlib
           before, after = [json.load(open(x)) for x in ('baseline-report.json','bundle-report.json')]
@@ -69,11 +70,11 @@ jobs:
           expected.update(json.load(open('dialogue-patch-report.json'))['after'])
           assert b.keys()==a.keys()
           assert {p:a[p] for p in b if b[p]!=a[p]} == expected
-          assert after['source_revision']=='6bef6fb10dc4c128f254a72a355b8d72c2bedb9c'
+          assert after['source_revision']=='845e74aa5de5c6a3c618db477664e0116a626b1e'
           def hashes(root):
               return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
           assert hashes('restored')==hashes('verified')
-          print('Exact validated five-file candidate reconstructed.')
+          print('Exact validated six-file candidate reconstructed.')
           PY
       - name: Validate restored bundle and metadata
         run: |
@@ -83,7 +84,7 @@ jobs:
           import json
           r = json.load(open('bundle-report.json'))
           assert len(r['files']) == 869, len(r['files'])
-          assert r['included_bytes'] == 323766579, r['included_bytes']
+          assert r['included_bytes'] == 323766709, r['included_bytes']
           print(r['source_revision'], len(r['files']), r['included_bytes'])
           PY
       - name: Configure Pages
