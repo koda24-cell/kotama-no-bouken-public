@@ -9,12 +9,12 @@ out=Path('qa-output');out.mkdir(exist_ok=True)
 args=SimpleNamespace(url=os.getenv('QA_URL','http://127.0.0.1:8765/'))
 report={}
 FIELD=r'''()=>{const q=s=>document.querySelector(s),v=e=>!!e&&!e.hidden&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
-const d=q('#field-dialog'),p=q('#field-dialog .field-dialog-portrait'),i=p.querySelector('img'),n=d.querySelector('.field-dialog-next'),t=q('#story-event-text'),rest=t.querySelector('.dialogue-char-rest'),s=q('#story-event'),l=q('#kotama-3d-loading'),rec=l?.querySelector('[data-loading-recovery]');return {scene:q('#field-scene-illustration')?.dataset.scene,speaker:d.dataset.speaker,dialog:v(d),next:v(n),nextAnimation:getComputedStyle(n).animationName,portrait:v(p)&&v(i)&&i.naturalWidth>0,portraitClass:d.classList.contains('has-entrance-speaker-portrait'),portraitRight:p.getBoundingClientRect().right,backCount:document.querySelectorAll('.field-entrance-party,.field-entrance-member').length,recovery:v(l)&&v(rec),story:v(s),floor:s.hasAttribute('data-floor-entry-story'),text:t.textContent,rest:rest?.textContent.length||0,restVisibility:rest?getComputedStyle(rest).visibility:null,viewport:innerWidth}}'''
+const d=q('#field-dialog'),p=q('#field-dialog .field-dialog-portrait'),i=p.querySelector('img'),n=d.querySelector('.field-dialog-next'),t=q('#story-event-text'),rest=t.querySelector('.dialogue-char-rest'),s=q('#story-event'),l=q('#kotama-3d-loading'),rec=l?.querySelector('[data-loading-recovery]');return {scene:q('#field-scene-illustration')?.dataset.scene,speaker:d.dataset.speaker,dialog:v(d),next:v(n),nextRaw:!n.hidden,dialogLine:d.querySelector('.field-dialog-text').textContent,nextAnimation:getComputedStyle(n).animationName,portrait:v(p)&&v(i)&&i.naturalWidth>0,portraitClass:d.classList.contains('has-entrance-speaker-portrait'),portraitRight:p.getBoundingClientRect().right,backCount:document.querySelectorAll('.field-entrance-party,.field-entrance-member').length,recovery:v(l)&&v(rec),story:v(s),floor:s.hasAttribute('data-floor-entry-story'),text:t.textContent,rest:rest?.textContent.length||0,restVisibility:rest?getComputedStyle(rest).visibility:null,viewport:innerWidth}}'''
 BATTLE=r'''()=>{const b=document.querySelector('#battle'),box=document.querySelector('#battle-commands'),rail=b.querySelector('.battle-preview-primary-rail'),arena=b.querySelector('.battle-arena'),v=e=>!!e&&!e.hidden&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';return {backdrop:b.dataset.backdrop,bg:getComputedStyle(b).backgroundImage.includes('data:image/jpeg'),fallback:getComputedStyle(b).backgroundImage.includes('floor-01-forest.png'),environment:arena.dataset.environment,menu:battleState.menuMode,main:box.classList.contains('battle-preview-main-menu'),rail:v(rail),actor:currentActor()?.id,title:document.querySelector('#command-title').textContent,ready:!box.inert&&!battleState.busy}}'''
 def check_entry(page,game,d,r,mobile):
     game.locator('#start-button').click(timeout=15000)
     H.wait_screen(game,'field',timeout=30000)
-    deadline=time.monotonic()+220; r['entry_observations']=[];got_guard=False;got_speaker=False;got_partial=False;got_full=False;last=None
+    deadline=time.monotonic()+150; r['entry_observations']=[];got_guard=False;got_speaker=False;got_partial=False;got_full=False;last=None
     while time.monotonic()<deadline:
         a=game.evaluate(FIELD);g=M.diag(game)
         if a['dialog'] and a['scene']:
@@ -26,7 +26,7 @@ def check_entry(page,game,d,r,mobile):
                     H.shoot(page,d,'entrance-guard.png');got_guard=True
                 elif not got_speaker and a['speaker']!='entrance-guard':
                     H.shoot(page,d,'entrance-speaker.png');got_speaker=True
-            if a['next']:
+            if a['nextRaw']:
                 assert a['nextAnimation']=='none',a
         if a['story'] and a['floor']:
             assert not a['recovery'],a
@@ -39,15 +39,15 @@ def check_entry(page,game,d,r,mobile):
                 elif a['rest']==0 and got_partial and not got_full:
                     H.shoot(page,d,'narrator-complete.png');got_full=True
         sig=(a['scene'],a['speaker'],a['dialog'],a['story'],a['floor'],a['text'][:35] if a['story'] else '',g['loadingStage'],g['active'])
-        if sig!=last:r['entry_observations'].append({'scene':a,'map':{k:g[k] for k in ['firstIntro','cover','loadingStage','active','recovery']}});last=sig
+        if sig!=last:print('entry',name,repr(sig),a['nextRaw'],a['dialogLine'][:50],flush=True);r['entry_observations'].append({'scene':a,'map':{k:g[k] for k in ['firstIntro','cover','loadingStage','active','recovery']}});last=sig
         if M.good(g) and not g['firstIntro'] and not a['dialog'] and not a['story']:
             H.shoot(page,d,'map.png')
             r.update(guard=got_guard,speaker=got_speaker,narrator_partial=got_partial,narrator_complete=got_full,map_ready=True)
             assert got_guard and got_speaker and got_partial and got_full,r['entry_observations'][-5:]
             return
-        if a['dialog'] and a['next']:
-            game.locator('#field-dialog .field-dialog-body').click(timeout=2500)
-            page.wait_for_timeout(220)
+        if a['dialog'] and not a['story']:
+            game.locator('#field-dialog .field-dialog-body').click(timeout=4500)
+            page.wait_for_timeout(350)
         else:page.wait_for_timeout(240)
     raise RuntimeError('Real entry did not complete: '+str(M.diag(game)))
 def battle_test(page,game,d,r):
@@ -72,7 +72,7 @@ def battle_test(page,game,d,r):
         a=game.evaluate(BATTLE)
         if a['ready'] and H.visible(game,'#battle-commands [data-action=skill]'):break
         page.wait_for_timeout(450)
-    r['battle']=game.evaluate(BATTLE)
+    r['battle']=game.evaluate(BATTLE);print('battle',r['battle'],flush=True)
     assert r['battle']['backdrop']=='live-map' and r['battle']['bg'],r['battle']
     H.shoot(page,d,'battle-background.png')
     old=r['battle']['actor']
@@ -81,7 +81,7 @@ def battle_test(page,game,d,r):
     sk.wait_for(state='visible',timeout=10000)
     coords=sk.evaluate("""e=>{const a=e.querySelector('.skill-command-name').getBoundingClientRect(),b=e.querySelector('small').getBoundingClientRect(),r=e.getBoundingClientRect();return {label:e.innerText,centerDelta:Math.abs(a.y+a.height/2-b.y-b.height/2),rightGap:r.right-b.right,nameRight:a.right,spLeft:b.left}}""")
     r['skill']=coords;assert coords['centerDelta']<3 and coords['rightGap']<35 and coords['nameRight']<=coords['spLeft']+2,coords
-    H.shoot(page,d,'battle-sp.png')
+    H.shoot(page,d,'battle-sp.png');print('skill',coords,flush=True)
     # Sample every painted animation frame around the real selection.
     game.evaluate("""()=>{window.__qaRailFrames=[];const end=performance.now()+3500;function sample(){const box=document.querySelector('#battle-commands'),rail=document.querySelector('.battle-preview-primary-rail');window.__qaRailFrames.push({actor:currentActor()?.id,menu:battleState.menuMode,main:box.classList.contains('battle-preview-main-menu'),rail:!rail.hidden&&getComputedStyle(rail).display!=='none',actions:!!box.querySelector('[data-action=skill]')});if(performance.now()<end)requestAnimationFrame(sample);}requestAnimationFrame(sample);}""")
     sk.click(timeout=12000)
@@ -100,7 +100,7 @@ with sync_playwright() as p:
         d=out/name;d.mkdir(exist_ok=True);r={};report[name]=r
         browser=M.launch(p,'chromium');page=None
         try:
-            device={'viewport':{'width':844,'height':390},'screen':{'width':844,'height':390},'device_scale_factor':2,'has_touch':True,'is_mobile':True} if mobile else {'viewport':{'width':1440,'height':810},'device_scale_factor':1}
+            device={'viewport':{'width':844,'height':390},'screen':{'width':844,'height':390},'device_scale_factor':2,'has_touch':True,'is_mobile':True} if mobile else {'viewport':{'width':1100,'height':620},'device_scale_factor':1}
             page=browser.new_context(**device,locale='ja-JP',storage_state=fixture).new_page()
             page.set_default_timeout(12000);M.attach_diagnostics(page,r)
             page.goto(args.url,wait_until='domcontentloaded',timeout=90000);game=M.resolve_game_frame(page);M.restore_home(page,game,d)
