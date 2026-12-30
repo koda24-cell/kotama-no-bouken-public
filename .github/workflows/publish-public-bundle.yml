@@ -30,14 +30,14 @@ jobs:
       # Change source, tag, digest, count and bytes together after approving a new bundle.
       - name: Restore exact approved public bundle
         env:
-          SOURCE: 095090dfa7f51ddef43e0c00c66f29f7938e6696
-          RELEASE_TAG: approved-public-20261230-departure04-095090d
-          BUNDLE_SHA256: f3966ae70ce61d3b1610cab7d204ceb8162c56ec7cd40db9a80b913fed8d34e9
+          SOURCE: ea612f09f721b21baf6ff5c03503260f69504be1
+          RELEASE_TAG: approved-public-20261230-home-harmony-ea612f0
+          BUNDLE_SHA256: 07a81afde17aeb24439182e1c59f4a8cf97cb2640a13a565d792d531bb82c160
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-departure04.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-departure04.tar.gz"
-          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-departure04.tar.gz" | sha256sum -c -
-          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-departure04.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
+          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-home-harmony.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-home-harmony.tar.gz"
+          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-home-harmony.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-home-harmony.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
       - name: Validate restored bundle and metadata
         run: |
           set -euo pipefail
@@ -46,7 +46,7 @@ jobs:
           import json
           r = json.load(open('bundle-report.json'))
           assert len(r['files']) == 869, len(r['files'])
-          assert r['included_bytes'] == 323737120, r['included_bytes']
+          assert r['included_bytes'] == 323746767, r['included_bytes']
           print(r['source_revision'], len(r['files']), r['included_bytes'])
           PY
       - name: Configure Pages
