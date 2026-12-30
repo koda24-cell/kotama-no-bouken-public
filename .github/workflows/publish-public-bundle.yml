@@ -95,7 +95,7 @@ jobs:
           node --check verified/script.js
           node --check verified/battle-ext.js
           tar -C verified -czf approved-debug-complete.tar.gz .
-          python3 tools/restore_approved_bundle.py --archive approved-debug-complete.tar.gz --out final-public --report bundle-report.json --source 1b101715c63b8d5aaea091e1ee16550cb35546e8
+          python3 tools/restore_approved_bundle.py --archive approved-debug-complete.tar.gz --out final-public --report bundle-report.json --source d8ebbdd0dfeba413d5808b72e249ef45e4ca9bc7
           python3 tools/validate_public_bundle.py final-public bundle-report.json
           python3 - <<'PYVERIFY'
           import json, pathlib, hashlib
@@ -103,7 +103,7 @@ jobs:
           b, a = [{f['path']:f['sha256'] for f in m['files']} for m in (before,after)]
           assert b.keys()==a.keys() and len(a)==869
           assert {p:a[p] for p in b if b[p]!=a[p]}==json.load(open("debug-patch-report.json"))["after"]
-          assert after['source_revision']=='1b101715c63b8d5aaea091e1ee16550cb35546e8'
+          assert after['source_revision']=='d8ebbdd0dfeba413d5808b72e249ef45e4ca9bc7'
           def hashes(root):
               return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
           assert hashes('verified')==hashes('final-public')
