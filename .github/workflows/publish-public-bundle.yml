@@ -30,14 +30,14 @@ jobs:
       # Change source, tag, digest, count and bytes together after approving a new bundle.
       - name: Restore exact approved public bundle
         env:
-          SOURCE: 4d98c3f16c7e16450e8565af95d5937cf3486444
-          RELEASE_TAG: approved-public-20261230-clock-filigree-4d98c3f
-          BUNDLE_SHA256: 7d31898e3dd679a45431e70fba95c0dfbf58738833e1c6bdfffa34521b7f99b2
+          SOURCE: 5285ff206bfc22925dd40d4ac36d6affdc684ccb
+          RELEASE_TAG: approved-public-20261230-clock-patina-5285ff2
+          BUNDLE_SHA256: 4c1c03f54fc5056778d200b72ff21dbf3dfa55727365d1a10823d6201721dd66
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-clock-filigree.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-clock-filigree.tar.gz"
-          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-clock-filigree.tar.gz" | sha256sum -c -
-          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-clock-filigree.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
+          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-clock-patina.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-clock-patina.tar.gz"
+          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-clock-patina.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-clock-patina.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
       - name: Validate restored bundle and metadata
         run: |
           set -euo pipefail
@@ -46,7 +46,7 @@ jobs:
           import json
           r = json.load(open('bundle-report.json'))
           assert len(r['files']) == 869, len(r['files'])
-          assert r['included_bytes'] == 323642579, r['included_bytes']
+          assert r['included_bytes'] == 323723114, r['included_bytes']
           print(r['source_revision'], len(r['files']), r['included_bytes'])
           PY
       - name: Configure Pages
