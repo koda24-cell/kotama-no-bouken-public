@@ -1,0 +1,52 @@
+name: Verify town atelier and animated contour
+on:
+  push:
+    branches: ["review/town-atelier-wave-20261230"]
+    paths: [review-town/38-town-atelier.css]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore current approved public game
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o previous.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-home-atelier-45ef00d/kotama-public-bundle-20261230-home-atelier.tar.gz"
+          echo "a26729597e465b54dca7338a32f83096fd2444384969b0a93a102194fb0be616  previous.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive previous.tar.gz --out restored --report before.json --source 45ef00dae66ec7ab39c4e4860a3d443ce8c0a8da
+          python3 tools/validate_public_bundle.py restored before.json
+          echo "34f6e7e022db5fb23647de44631474f82f43f098d972a4ad78bc5310b3df1fbb  restored/index.html" | sha256sum -c
+          python3 review-town/apply_town_atelier.py restored review-town/38-town-atelier.css
+          tar -C restored -czf candidate.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive candidate.tar.gz --out verified --report after.json --source "$GITHUB_SHA"
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json
+          a,b=[json.load(open(n)) for n in ['before.json','after.json']]
+          x,y=[{e['path']:e for e in q['files']} for q in (a,b)]
+          print('Added:',sorted(y.keys()-x.keys()))
+          print('Removed:',sorted(x.keys()-y.keys()))
+          print('Changed:',sorted(k for k in x.keys()&y.keys() if x[k]!=y[k]))
+          assert len(y)==869 and set(y)-set(x)=={'css/38-town-atelier.css'} and not set(x)-set(y)
+          assert {k for k in x.keys()&y.keys() if x[k]!=y[k]}=={'index.html'}
+          PY
+      - name: Install browsers
+        run: |
+          python3 -m pip install playwright pillow
+          python3 -m playwright install --with-deps chromium webkit
+      - name: Exercise actual game, mobile wrapper and facilities
+        run: |
+          python3 -m http.server 8765 --directory verified >server.log 2>&1 &
+          python3 review-town/qa_town_atelier.py --url http://127.0.0.1:8765/ --out qa-output
+      - name: Upload screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: town-atelier-qa
+          path: qa-output/
+          retention-days: 3
