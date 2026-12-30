@@ -2,10 +2,10 @@ import hashlib,json,sys
 from pathlib import Path
 root=Path(sys.argv[1]); public='--public' in sys.argv
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
-paths=['index.html','script.js']
+paths=['index.html','script.js','facility-scene.js']
 before={n:sha(root/n) for n in paths}
 if public:
- assert before=={'index.html':'df0ee320377c990b747d88893234463f9e2e0ecf07eef2e7d2724fb7f8f94474','script.js':'e80e8e2f11258bd469067a50b0269d3f83ad948dc84593bac75279802048ca31'},before
+ assert before=={'index.html':'df0ee320377c990b747d88893234463f9e2e0ecf07eef2e7d2724fb7f8f94474','script.js':'e80e8e2f11258bd469067a50b0269d3f83ad948dc84593bac75279802048ca31','facility-scene.js':'b1663d7412d0060d071ec15f2d8429533502948d8ebf8e15eb5defff05b9c619'},before
 def replace(s,a,b):
  assert s.count(a)==1,(a[:90],s.count(a))
  return s.replace(a,b,1)
@@ -204,5 +204,10 @@ body[data-screen="association"]:not([data-town-intro]) #association .association
 #public-dev-panel :is(button,select){min-height:40px;padding:7px 12px}
 </style>
 <style id="entrance-narrator-refinement">''')
+h=replace(h,'facility-scene.js?v=20261222-guild-association-split','facility-scene.js?v=20261230-formation-return')
 (root/'index.html').write_text(h)
+f=(root/'facility-scene.js').read_text()
+f=replace(f,'  new MutationObserver(() => {\n    const screen = document.body.dataset.screen;\n    if (screen !== previous && greetings[screen]) {\n      // Let the town-travel curtain/enter animation finish first.\n      clearTimeout(greetTimer);\n      greetTimer = setTimeout(() => greet(screen), 450);\n    }\n    if (!greetings[screen]) clearTimeout(greetTimer);\n    previous = screen;\n  }).observe(document.body, { attributes: true, attributeFilter: ["data-screen"] });','  new MutationObserver(() => {\n    const screen = document.body.dataset.screen;\n    if (screen === previous) return;\n    clearTimeout(greetTimer);\n    const returningFromFormation = previous === "formation" && screen === "guild";\n    if (greetings[screen] && !returningFromFormation) {\n      // Let the town-travel curtain/enter animation finish first.\n      greetTimer = setTimeout(() => greet(screen), 450);\n    }\n    previous = screen;\n  }).observe(document.body, { attributes: true, attributeFilter: ["data-screen"] });')
+f=replace(f,"   The left menu's 会話する replays it any time. Lines and expressions","   Returning from recruitment/formation is not a new facility visit.\n   The left menu's 会話する replays it any time. Lines and expressions")
+(root/'facility-scene.js').write_text(f)
 print(json.dumps({'before':before,'after':{n:sha(root/n) for n in paths},'sizes':{n:(root/n).stat().st_size for n in paths}},ensure_ascii=False))

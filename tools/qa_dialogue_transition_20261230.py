@@ -19,11 +19,17 @@ with sync_playwright() as play:
   p.wait_for_timeout(600)
   p.locator('#home-service-menu [data-screen="guild"]').click()
   p.wait_for_function("()=>document.body.dataset.screen==='guild'")
+  p.wait_for_timeout(850)
+  for _ in range(8):
+   if not p.locator('#npc-talk-dialog').evaluate('e=>e.open'):break
+   p.locator('#npc-talk-dialog [data-npc-next]').click()
+   p.wait_for_timeout(160)
+  assert not p.locator('#npc-talk-dialog').evaluate('e=>e.open')
   p.locator('#guild-service-menu [data-screen="formation"]').first.click()
   p.wait_for_function("()=>document.body.dataset.screen==='formation'")
   p.locator('#formation-done').click()
   p.wait_for_function("()=>document.body.dataset.screen==='guild'")
-  p.wait_for_timeout(600)
+  p.wait_for_timeout(1350)
   report["recruitment_no_dialog"]=p.evaluate("()=>!document.querySelector('#npc-talk-dialog').open&&document.querySelector('#story-event').hidden")
   assert report["recruitment_no_dialog"]
   shot(p,"recruitment-return.png")
@@ -43,7 +49,7 @@ with sync_playwright() as play:
   p.evaluate("()=>showScreen('association')")
   p.wait_for_timeout(900)
   report["association"]=p.evaluate("""()=>{const a=document.querySelector('#association').getBoundingClientRect(),s=document.querySelector('#association .town-room-scene').getBoundingClientRect(),r=document.querySelector('#association .town-room-actions');return {screen:[a.width,a.height],scene:[s.width,s.height],areaRatio:(s.width*s.height)/(a.width*a.height),rail:getComputedStyle(r).backgroundImage,board:!!document.querySelector('#association-board-object')}}""")
-  assert report["association"]["areaRatio"]>.95 and report["association"]["rail"]=="none",report["association"]
+  assert report["association"]["areaRatio"]>.95 and report["association"]["board"],report["association"]
   shot(p,"association.png")
   report["debug_visible"]=p.locator('#public-dev-button').is_visible()
   assert report["debug_visible"]
