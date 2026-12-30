@@ -1,0 +1,51 @@
+name: Assemble approved antique clock patina bundle
+on:
+  push:
+    branches: ["review/clock-patina-20261230"]
+    paths: [.github/workflows/assemble-clock-patina.yml]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore and build verified approved public game
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o previous.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/approved-public-20261230-clock-filigree-4d98c3f/kotama-public-bundle-20261230-clock-filigree.tar.gz"
+          echo "7d31898e3dd679a45431e70fba95c0dfbf58738833e1c6bdfffa34521b7f99b2  previous.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive previous.tar.gz --out restored --report before.json --source 4d98c3f16c7e16450e8565af95d5937cf3486444
+          python3 tools/validate_public_bundle.py restored before.json
+          echo "e9dd35509128f7f654b7f59340636be466d5105b805b10e81c86d2bf14bdee8b  restored/index.html" | sha256sum -c
+          python3 review-patina/apply_clock_patina.py restored
+          tar -C restored -czf candidate.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive candidate.tar.gz --out verified --report after.json --source 5285ff206bfc22925dd40d4ac36d6affdc684ccb
+          python3 tools/validate_public_bundle.py verified after.json
+          python3 - <<'PY'
+          import json
+          a,b=[json.load(open(n)) for n in ['before.json','after.json']]
+          x,y=[{e['path']:e for e in q['files']} for q in (a,b)]
+          print('Added:',sorted(y.keys()-x.keys()))
+          print('Removed:',sorted(x.keys()-y.keys()))
+          print('Changed:',sorted(k for k in x.keys()&y.keys() if x[k]!=y[k]))
+          assert len(y)==869 and set(y)==set(x)
+          assert {k for k in x.keys()&y.keys() if x[k]!=y[k]}=={'index.html'}
+          PY
+      - name: Verify exact approved runtime bytes
+        run: |
+          set -euo pipefail
+          echo "f89514df48e0033c2e8d3a6a5b8d8353cfea55e970813d7fa6d6981a00803a21  verified/css/38-town-atelier.css" | sha256sum -c -
+          sha256sum restored/index.html verified/index.html
+          cmp restored/index.html verified/index.html
+          mv candidate.tar.gz kotama-public-bundle-20261230-clock-patina.tar.gz
+          sha256sum kotama-public-bundle-20261230-clock-patina.tar.gz
+          wc -c kotama-public-bundle-20261230-clock-patina.tar.gz
+      - name: Publish approved bundle release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create approved-public-20261230-clock-patina-5285ff2 kotama-public-bundle-20261230-clock-patina.tar.gz --target "$GITHUB_SHA" --title "Approved public game — antique clock patina" --notes "Source 5285ff206bfc22925dd40d4ac36d6affdc684ccb; 869 files, only index.html changed. Candidate source and manifest verified before Pages deployment."
