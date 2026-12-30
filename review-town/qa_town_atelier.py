@@ -52,6 +52,7 @@ def play(p,g,out,report,mobile):
         d=ImageChops.difference(a,img.crop(box));delta.append(sum(max(v)>11 for v in d.getdata()))
     check(report,'contour movement measured in rendered frames',max(delta)>12,pixel_differences=delta,crop=box)
     p.emulate_media(reduced_motion='reduce')
+    g.wait_for_function("""()=>matchMedia('(prefers-reduced-motion:reduce)').matches && !getComputedStyle(document.querySelector('.home-chapter'),'::before').backgroundImage.includes('animateTransform')""", timeout=5000)
     check(report,'reduced motion disables animated wave',not g.evaluate("getComputedStyle(document.querySelector('.home-chapter'),'::before').backgroundImage.includes('animateTransform')"))
     p.emulate_media(reduced_motion='no-preference')
     H.click(g,'#town-entry-button');H.wait_screen(g,'town')
