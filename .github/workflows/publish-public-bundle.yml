@@ -87,32 +87,52 @@ jobs:
           assert r['included_bytes'] == 323766709, r['included_bytes']
           print(r['source_revision'], len(r['files']), r['included_bytes'])
           PY
+      - name: Apply expanded disposable debug panel
+        run: |
+          set -euo pipefail
+          cp bundle-report.json prior-debug-report.json
+          python3 tools/approved_debug_complete_20261231.py verified --public > debug-patch-report.json
+          node --check verified/script.js
+          node --check verified/battle-ext.js
+          tar -C verified -czf approved-debug-complete.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive approved-debug-complete.tar.gz --out final-public --report bundle-report.json --source 1b101715c63b8d5aaea091e1ee16550cb35546e8
+          python3 tools/validate_public_bundle.py final-public bundle-report.json
+          python3 - <<'PYVERIFY'
+          import json, pathlib, hashlib
+          before, after = [json.load(open(x)) for x in ('prior-debug-report.json','bundle-report.json')]
+          b, a = [{f['path']:f['sha256'] for f in m['files']} for m in (before,after)]
+          assert b.keys()==a.keys() and len(a)==869
+          assert {p:a[p] for p in b if b[p]!=a[p]}==json.load(open("debug-patch-report.json"))["after"]
+          assert after['source_revision']=='1b101715c63b8d5aaea091e1ee16550cb35546e8'
+          def hashes(root):
+              return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
+          assert hashes('verified')==hashes('final-public')
+          print('Only the three reviewed runtime files changed; released assets are unchanged.')
+          PYVERIFY
+      - name: Install browser verification tools
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install chromium
+      - name: Verify debug controls and save protections before publishing
+        run: |
+          python3 -m http.server 8765 --directory final-public > debug-server.log 2>&1 &
+          python3 tools/qa_debug_complete_20261231.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: debug-complete-qa
+          path: |
+            debug-qa
+            debug-patch-report.json
+            bundle-report.json
+            debug-server.log
+          retention-days: 3
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: verified
+          path: final-public
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Install browser verification tools
-        continue-on-error: true
-        run: |
-          python3 -m pip install playwright
-          python3 -m playwright install chromium
-      - name: Verify actual reconstructed game and capture screenshots
-        continue-on-error: true
-        run: |
-          python3 -m http.server 8765 --directory verified > dialogue-server.log 2>&1 &
-          python3 tools/qa_dialogue_transition_20261230.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: dialogue-transition-qa
-          path: |
-            dialogue-qa
-            dialogue-patch-report.json
-            bundle-report.json
-            dialogue-server.log
-          retention-days: 3
