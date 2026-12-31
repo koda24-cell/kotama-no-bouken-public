@@ -24,8 +24,25 @@
     ["#economy-guild-panel, #command-board-button", "M2 5h20v3H2ZM5 8v11h14V8M8 19v3m8-3v3M9 11h6m-6 4h4M12 2v3"],
     ["#economy-loan-button, #story-report-button, #economy-report-button, #command-report-button, #command-economy-report-button", "M3 5h18v14H3ZM3 6l9 7 9-7M3 18l6-7m6 0 6 7"]
   ];
+  function enableArrows(rail, horizontal = false) {
+    const keys = horizontal ? ["ArrowLeft","ArrowRight"] : ["ArrowUp","ArrowDown"];
+    rail.addEventListener("keydown", event => {
+      if (!desktop.matches || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+          !keys.includes(event.key) || document.body.hasAttribute("data-town-intro") ||
+          document.querySelector("dialog[open], #tutorial-overlay:not([hidden])")) return;
+      const commands = Array.from(rail.querySelectorAll(":scope > button:enabled:not([hidden])"))
+        .filter(button => button.offsetHeight > 0 && button.getAttribute("aria-disabled") !== "true");
+      const index = commands.indexOf(event.target);
+      if (index < 0 || commands.length < 2) return;
+      event.preventDefault();
+      const step = event.key === keys[0] ? -1 : 1;
+      commands[(index + step + commands.length) % commands.length].focus();
+    });
+  }
+
   function placeSigns() {
     const rails = document.querySelectorAll("#town-service-menu,#guild-service-menu,#command-service-menu,#inn-service-menu,#shop-service-menu,#workshop-service-menu,#association .town-room-actions");
+    rails.forEach(rail => enableArrows(rail));
     for (const [selector, path] of signs) {
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="black" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="' + path + '"/></svg>';
       const mask = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
@@ -38,16 +55,94 @@
     }
   }
 
+  // Preview a destination in the street's existing caption without obscuring
+  // the clock or the locomotive. No navigation or side effects on hover.
+  function prepareStreet() {
+    const nav = document.querySelector("#town-service-menu");
+    const caption = document.querySelector("#town .town-street-line");
+    const name = caption?.querySelector("strong"), note = caption?.querySelector("p");
+    if (!nav || !name || !note) return;
+    const street = [name.textContent, note.textContent];
+    let current = null;
+    function describe(destination) {
+      switch (destination) {
+        case "guild": {
+          const size = typeof getParty === "function" && typeof PARTY_LIMIT === "number"
+            ? "　現在の編成　" + getParty().length + " / " + PARTY_LIMIT + "人" : "";
+          return ["ギルド", "仲間の募集と編成の入れ替えができます。" + size];
+        }
+        case "association": return ["ルミエール冒険者組合", nav.querySelector("[data-town-pending]:not([hidden])")
+          ? "報告できる任務があります。掲示板と長老の話も確認しましょう。"
+          : "依頼の受注や報告、等級証の確認ができます。"];
+        case "shop": return ["よろず商会 星屑", "武器や道具を買うことができます。手に入れた素材の売却もこちらへ。"];
+        case "inn": {
+          const quote = typeof economyInnQuote === "function" && KotamaReleaseScope.limited ? economyInnQuote() : null;
+          const stay = Number.isFinite(quote?.price) ? "　宿代　" + (quote.price ? quote.price + " G" : "無料") : "";
+          return ["陽だまり荘", "宿泊で仲間のHPとSPが回復します。道具や素材も預けられます。" + stay];
+        }
+        case "training": return ["工房", "素材を使って新しい武器を製作したり、装備中の武器を強化したりできます。"];
+        case "home": return ["ホームへ", "ルミエールの街路を離れ、冒険の準備に戻ります。"];
+        default: return ["町の住人", "街の暮らしや、迷宮にまつわる話を聞いてみましょう。"];
+      }
+    }
+    function preview(button) {
+      if (current === button) return;
+      current = button;
+      [name.textContent, note.textContent] = button ? describe(button.dataset.screen) : street;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        note.animate([{opacity: .5, transform: "translateY(3px)"}, {opacity: 1, transform: "none"}], {duration: 145, easing: "ease-out"});
+      }
+    }
+    function point(event) {
+      if (!desktop.matches || document.body.hasAttribute("data-town-intro") || document.body.dataset.screen !== "town") return;
+      preview(event.target.closest("button:enabled"));
+    }
+    nav.addEventListener("pointerover", point);
+    nav.addEventListener("focusin", point);
+    nav.addEventListener("pointerleave", () => preview(null));
+    nav.addEventListener("focusout", () => preview(null));
+    nav.addEventListener("click", () => preview(null));
+  }
+
+  // The board on the background follows the very same count as the rail.
+  function prepareBoard() {
+    const command = document.getElementById("economy-guild-panel");
+    const note = document.querySelector("#association-board-object > small");
+    if (!command || !note) return;
+    const fallback = note.textContent;
+    function update() {
+      const title = desktop.matches && !command.hidden ? command.textContent.trim() : fallback;
+      if (note.textContent !== title) note.textContent = title;
+    }
+    new MutationObserver(update).observe(command, {childList: true, attributes: true, attributeFilter: ["hidden"]});
+    desktop.addEventListener("change", update);
+    update();
+  }
+
+  function previewEnhancement(button, item) {
+    if (!button.dataset.enhance || typeof weaponEnhancementEffectText !== "function") return;
+    if (typeof weaponLevels === "undefined") return;
+    const level = weaponLevels[button.dataset.enhance] || 0;
+    if (level >= 5) return;
+    const after = button.parentElement.querySelector("small:first-of-type");
+    const before = document.createElement("small");
+    before.className = "salon-current";
+    before.textContent = "現在：" + weaponEnhancementEffectText(item, level);
+    after?.before(before);
+    after?.classList.add("salon-boost");
+  }
+
   function showWeapon(button) {
     const id = button.dataset.enhance || button.dataset.craft;
     if (!id || typeof itemById !== "function") return;
     const item = itemById(id);
     if (!item) return;
+    previewEnhancement(button, item);
     const kind = typeof itemP0Kind === "function" && itemP0Kind(item);
     const icon = String(item.icon || "").toLowerCase();
     const src = kind && /^[a-z0-9_-]+$/i.test(kind)
       ? "./assets/ui/item-icons-p0/" + kind + ".png"
-      : ["sword", "katana", "knuckle", "staff"].includes(icon)
+      : ["sword", "katana", "knuckle", "staff", "shield"].includes(icon)
         ? "./assets/ui/shop-processed/shop-" + icon + ".webp" : "";
     if (!src) return;
     const img = new Image();
@@ -70,7 +165,16 @@
       }
       const content = panel.querySelector(".training-ref-content");
       const grid = content?.querySelector(".progression-grid");
-      if (!desktop.matches || !grid || grid.children.length !== 2 || content.querySelector(".salon-forge-tabs")) return;
+      if (!grid || grid.children.length !== 2) return;
+      if (!desktop.matches) {
+        content.querySelectorAll(".salon-forge-tabs, .salon-weapon, .salon-current").forEach(node => node.remove());
+        content.querySelectorAll(".salon-boost").forEach(node => node.classList.remove("salon-boost"));
+        const details = content.querySelector(".salon-materials");
+        if (details) details.replaceWith(details.querySelector(".material-line"));
+        delete content.dataset.salonTask;
+        return;
+      }
+      if (content.querySelector(".salon-forge-tabs")) return;
 
       // renderProgressionPanel replaces the roster and recipes together.
       // Keep the selected task when the member changes or an action succeeds.
@@ -98,6 +202,7 @@
         button.addEventListener("click", () => select(value));
         tabs.append(button);
       }
+      enableArrows(tabs, true);
       select(mode);
       grid.before(tabs);
       grid.querySelectorAll("article > :is([data-enhance],[data-craft])").forEach(showWeapon);
@@ -121,6 +226,8 @@
   function install() {
     placeSigns();
     prepareWorkshop();
+    prepareStreet();
+    prepareBoard();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", install, {once: true});
   else install();

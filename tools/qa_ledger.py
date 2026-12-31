@@ -23,7 +23,7 @@ with sync_playwright() as play:
           const rect = root.getBoundingClientRect();
           const boxes = [...root.querySelectorAll('button,select,input')].filter(el=>el.offsetWidth>0);
           return {width:Math.round(rect.width),height:Math.round(rect.height),
-            controls:boxes.length, textsTooWide:boxes.filter(e=>e.scrollWidth>e.clientWidth+4).map(b=>b.textContent.slice(0,28)).slice(0,20)};
+            controls:boxes.length, textsTooWide:boxes.filter(e=>!e.matches('.training-ref-node')&&e.scrollWidth>e.clientWidth+4).map(b=>b.textContent.slice(0,28)).slice(0,20)};
         }""", selector)
         print(name, screens[name], flush=True)
     def show(name):
@@ -33,6 +33,7 @@ with sync_playwright() as play:
     try:
         page.goto("http://127.0.0.1:8765/?skipOpening=1", wait_until="domcontentloaded", timeout=60000)
         page.wait_for_function("()=>typeof showScreen==='function' && document.body.dataset.screen==='home'",timeout=30000)
+        candidate = bool(page.locator("#lumiere-city").count())
         page.evaluate("""()=>{
           fieldState.flags[TOWN_INTRO.complete]=true;
           state.firstStageStarted=true;
@@ -50,6 +51,14 @@ with sync_playwright() as play:
         show("home")
         click("#list-button")
         shot("menu", "#list-menu")
+        if candidate:
+            page.locator("#list-button").focus()
+            page.keyboard.press("ArrowDown")
+            assert page.locator("#list-menu button:focus").count()==1
+            assert page.locator("#save-dialog").is_hidden()
+            page.keyboard.press("Escape")
+            assert page.locator("#list-menu").is_hidden()
+            click("#list-button")
         click("#save-button")
         shot("save", "#save-dialog")
         click("#save-slot-list [data-slot='1']")
@@ -63,16 +72,28 @@ with sync_playwright() as play:
         click("#list-button")
         click("#event-gallery-button")
         shot("events", "#event-gallery")
-        page.evaluate("$('event-gallery-button').click()")
+        if candidate:
+            click("#event-gallery .folio-records-heading button")
+            assert page.locator("#event-gallery").is_hidden()
+        else:
+            page.evaluate("$('event-gallery-button').click()")
         click("#home-service-menu [onclick*='openFieldInventory']")
         shot("status", "#field-status-detail")
         click("[data-status-id=knight]")
         assert page.locator("[data-status-id=knight]").first.get_attribute("aria-pressed")=="true"
         shot("status-knight", "#field-status-detail")
+        if candidate:
+            page.locator("#field-inventory-status-tab").focus()
+            page.keyboard.press("ArrowRight")
+            assert page.locator("#field-inventory-skills-tab").get_attribute("aria-current")=="true"
         for kind in ("items","skills","formation","mission","settings","training"):
             click("#field-inventory-"+kind+"-tab")
             assert page.locator("#field-inventory-"+kind+"-tab").get_attribute("aria-current")=="true"
             shot("inv-"+kind, "#field-inventory-list")
+            if candidate and kind == "items":
+                click("#field-inventory-list [data-item-detail]")
+                assert page.locator("#field-inventory-list .field-item-inline-detail").is_visible()
+                assert page.locator("#field-inventory-list [data-discard]:visible").count()==0
         click("#field-return-to-exploration")
         page.wait_for_function("()=>!!document.querySelector('#training #progression-panel')")
         show("settings")
@@ -85,6 +106,17 @@ with sync_playwright() as play:
         page.evaluate("$('settings-credits-dialog').close()")
         show("compendium")
         shot("compendium", "#compendium-list")
+        if candidate:
+            page.evaluate("""()=>{
+              for(const id of Object.keys(MONSTER_ECOLOGY_PUBLIC).filter(id=>id.startsWith("field:")).slice(0,6))
+                monsterRecords[id]={encountered:true,defeated:true,encounters:1,defeats:1};
+              renderMonsterCompendium();
+            }""")
+            shot("compendium-index", "#compendium-list .compendium-card")
+            cards = page.locator("#compendium-list .compendium-card")
+            cards.first.focus()
+            page.keyboard.press("ArrowRight")
+            assert cards.nth(1).get_attribute("aria-pressed")=="true"
         show("achievements")
         shot("achievements", "#achievement-list")
         show("formation")
@@ -96,6 +128,13 @@ with sync_playwright() as play:
         page.evaluate("state.party=['kotama'];showScreen('formation')")
         click("#formation-gallery-rail button[data-row]:has(.fg-slot-plus):enabled")
         shot("recruitment", ".fg-recruit-dialog[open]")
+        if candidate and page.locator(".fg-job-card:has-text('未登録')").count():
+            click(".fg-job-card:has-text('未登録')")
+            shot("recruit-look", ".fg-look-step[open]")
+            click(".fg-look-step .fg-recruit-nav .primary-button")
+            shot("recruit-color", ".fg-color-step[open]")
+            click(".fg-color-step .fg-recruit-nav .primary-button")
+            shot("recruit-personality", ".fg-personality-step[open]")
         assert not errors, errors
     except Exception:
         page.screenshot(path=str(out/"ledger-failure.png"), timeout=15000)

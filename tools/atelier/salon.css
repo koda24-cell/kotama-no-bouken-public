@@ -106,6 +106,11 @@
           }
           &:focus-visible { outline: 1px solid #ffe6b4 !important; outline-offset: -2px; }
           &:disabled { opacity: .6 !important; }
+          &#economy-guild-panel {
+            font-size: clamp(14px,1.1vw,20px) !important;
+            letter-spacing: .02em !important;
+            text-wrap: balance;
+          }
         }
         & > button:is([data-screen=town],[data-screen=home]) {
           margin-top: clamp(7px,1.45vh,18px) !important;
@@ -368,6 +373,7 @@
           background: none !important;
         }
         & > section:first-child:not(:has(article))::after {
+          content: "今は製作できる武器がありません。迷宮で素材を集めてみましょう。";
           padding: 1.25em .6em .75em;
           text-align: center;
           font-size: var(--bench-size) !important;
@@ -383,6 +389,12 @@
           & > strong { font: 650 clamp(17px,1.26vw,22px)/1.4 var(--room-serif) !important; }
           & > small { margin: 3px 0 !important; }
           & > small:first-of-type { color: #d8e3d3 !important; }
+          &:has(.salon-current) {
+            & .salon-weapon { grid-row: 1 / 4 !important; }
+            & .salon-current { color: #ccc4b4 !important; margin: 4px 0 0 !important; }
+            & .salon-boost { font-weight: 650; color: #bde8c9 !important; margin: 0 !important; }
+            &:has(.salon-weapon) .salon-boost { grid-column: 2 !important; }
+          }
           & > .salon-weapon {
             display: block;
             grid-area: 1/1/3/2;
@@ -567,6 +579,30 @@
         text-shadow: none !important;
       }
     }
+    & #shop-items .shop-counter-detail .shop-stat-preview {
+      background: #06101969 !important;
+      border: 0 !important;
+      border-block: 1px solid #cbb07a59 !important;
+      border-radius: 0 !important;
+      & .shop-preview-row {
+        grid-template-columns: max-content minmax(0,1fr) !important;
+        align-items: center;
+        column-gap: 12px;
+        font-variant-numeric: tabular-nums;
+        & > span { min-width: clamp(152px,12vw,208px); color: #f4ead8 !important; }
+        & .shop-preview-track {
+          display: block !important;
+          height: 4px;
+          background: #d8ba8338;
+          border: 0;
+          border-radius: 0;
+          & i, & em { border-radius: 0; }
+          & i { background: linear-gradient(90deg,#ae8555,#ffe0a1) !important; }
+          & em.increase { background: #94efb4 !important; }
+          & em.decrease { background: #ff8e77 !important; box-shadow: 0 0 5px #ff8e7788; }
+        }
+      }
+    }
     & :is(.shop-counter-detail,#shop-buyer) {
       background: var(--salon-panel) !important;
       & h3 { color: var(--salon-gilt) !important; font-family: var(--room-serif); letter-spacing: .065em; }
@@ -580,8 +616,15 @@
     }
     body.town-shell:not([data-town-intro]):is([data-screen=training][data-training-context=workshop],[data-screen=shop],[data-screen=association],[data-screen=inn],[data-screen=guild]) {
       & :is(.training-ref-content[data-salon-task] .progression-grid > section,#shop .shop-item:not([hidden]),.guild-quest-detail,#inn-storage-dialog[open],dialog.guild-document-paper[open]) {
-        animation: salon-arrival .24s ease-out;
+        animation: salon-arrival .19s ease-out;
       }
     }
+  }
+}
+
+@media (min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:reduce) {
+  body.town-shell:not([data-town-intro]) :is(#town-service-menu,#guild-service-menu,#inn-service-menu,#workshop-service-menu,#command-service-menu,#shop-service-menu,#shop-items,#association) button:not([hidden]),
+  body.town-shell:not([data-town-intro]) #shop.active #shop-items .shop-shelf-product .shop-shelf-art img {
+    transition: none !important;
   }
 }

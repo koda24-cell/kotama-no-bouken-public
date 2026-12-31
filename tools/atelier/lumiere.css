@@ -78,3 +78,90 @@ body #inn-rest-dialog[open] {
 }
 #home .city-trail {display:none}
 #home .city-purpose::before {content:" ／ "}
+
+/* A chapter frontispiece. Keep the illustrated gate visible at the right. */
+@media(min-width:900px) and (min-height:540px) {
+  body[data-screen=opening] #opening.active {
+    isolation:isolate;
+    height:100dvh;overflow:auto;position:relative;
+    padding:3dvh 4.8vw!important;
+    justify-items:start;
+    background:linear-gradient(90deg,#050e19f5,#071421d6 26%,#0a172a59 53%,transparent 78%),
+      linear-gradient(0deg,#040e1bba,transparent 43%,#080f1933),
+      #101f2b url("./assets/ui/arrival-steampunk-20261224.webp") 55% center/cover no-repeat!important;
+    & .opening-panel {width:min(44vw,830px);gap:clamp(14px,2.9vh,32px)}
+    & .opening-title-logo {max-height:41dvh;width:100%;padding:0;filter:drop-shadow(0 6px 22px #040b18c9)}
+    & .opening-kicker {font:500 clamp(12px,.92vw,17px)/1.3 Georgia,serif;color:#f9daa3;letter-spacing:.31em;
+      display:flex;align-items:center;gap:18px;text-shadow:0 2px 8px #020a11}
+    & .opening-kicker::before,& .opening-kicker::after {content:"";width:clamp(26px,4.7vw,80px);height:1px;background:linear-gradient(90deg,transparent,#e4c586)}
+    & .opening-kicker::after {transform:rotate(180deg)}
+    & .opening-rule {background:linear-gradient(90deg,transparent,#fbd6939c 30%,#fce4ae,#fbd6939c 70%,transparent);position:relative;width:74%}
+    & .opening-rule::before {content:"";position:absolute;top:50%;left:50%;width:7px;height:7px;transform:translate(-50%,-50%) rotate(45deg);background:#ffedc3;box-shadow:0 0 10px #efba6e;outline:1px solid #d7b06a;outline-offset:3px}
+    & .audio-credit {display:grid;gap:4px;justify-items:center;color:#e6ddcd;
+      font:500 clamp(12px,.86vw,15px)/1.6 var(--font-heading);text-shadow:0 1px 5px #030913}
+    & .audio-credit small {font:inherit;white-space:normal}
+    & #opening-credits-open {
+      background:none!important;color:#ffdea5!important;border:none!important;
+      box-shadow:none!important;font:600 clamp(14px,1.05vw,18px)/1.4 var(--font-heading);
+      min-height:40px;letter-spacing:.06em;text-underline-offset:.35em;text-decoration:underline #c5995566;
+    }
+    & #opening-credits-open:is(:hover,:focus-visible){color:#fff6d9!important;text-decoration-color:currentColor}
+    & #opening-start {
+      --point:polygon(5% 0,95% 0,100% 50%,95% 100%,5% 100%,0 50%);
+      clip-path:var(--point);isolation:isolate;position:relative;
+      min-width:clamp(235px,20vw,365px);min-height:clamp(49px,7dvh,72px);padding:7px 20px;
+      background:linear-gradient(115deg,#967144,#ffebae 36%,#cca561 68%,#ffe2a3)!important;
+      border:none!important;color:#fff2cb!important;
+      font:700 clamp(19px,1.55vw,28px)/1.35 var(--font-heading);letter-spacing:.13em;
+      text-shadow:0 2px 5px #191109;
+      &::before {content:"";position:absolute;inset:1.5px;z-index:-1;clip-path:var(--point);
+        background:radial-gradient(ellipse at 50% 110%,#e1af5d49,transparent 66%),linear-gradient(110deg,#0c1821,#24303b,#0d1924)}
+      &::after {content:"";position:absolute;inset:0;pointer-events:none;
+        background:linear-gradient(112deg,transparent 32%,#ffefc733,transparent 68%);transform:translateX(-103%)}
+      &:is(:hover,:focus-visible){color:#fff!important;filter:brightness(1.2)}
+      &:is(:hover,:focus-visible)::before {background:linear-gradient(100deg,#3f2b1b,#916333,#37251c)}
+    }
+    & .opening-actions {filter:drop-shadow(0 5px 13px #02090e9c)}
+  }
+  #town-location-curtain:not([hidden]){
+    background:radial-gradient(ellipse at 50% 50%,#203441cc,#071420ed 64%),linear-gradient(115deg,#0d253659,#070e18af)!important;
+    color:#ffe7b4;letter-spacing:.15em;font:600 clamp(22px,2vw,38px)/1.3 var(--font-heading);
+    &::after,&::before {content:"";position:absolute;inset:auto;top:calc(50% + 1.3em);width:min(30vw,480px);height:1px;background:linear-gradient(90deg,transparent,#dfbd79,#fff1b8,#dfbd79,transparent)}
+    &::after {width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#ffefc7;box-shadow:0 0 12px #ffd185;outline:1px solid #f2ca7d;outline-offset:3px}
+  }
+}
+/* Home cartography follows each real floor's discovery flag. */
+@media(min-width:900px) and (min-height:540px){
+  body[data-screen=home]:not([data-town-intro]) #home.active {
+    & .home-title-block>span {font-family:var(--font-heading);font-size:clamp(12px,.96vw,17px);color:#f5ddb1;letter-spacing:.08em}
+    & .home-title-logo {letter-spacing:.054em;font-size:clamp(32px,3vw,54px)}
+    & #home-service-menu {
+      top:28%;width:clamp(228px,20vw,356px);
+      & button,& button:first-of-type {
+        border:none;min-height:clamp(52px,7.65dvh,78px);padding-inline-start:clamp(13px,1.12vw,23px);
+        font-size:clamp(18px,1.4vw,26px);letter-spacing:.1em;
+        background:linear-gradient(90deg,#dfbd768c, #e6c17a43 46%,transparent 94%) left bottom / 100% 1px no-repeat,
+          linear-gradient(90deg,#08121cc2,#0b1a2770 52%,transparent 98%)!important;
+        transition:padding-inline-start .18s ease-out,color .18s ease,text-shadow .18s ease;
+      }
+      & button:enabled:is(:hover,:focus-visible) {
+        color:#fff6da!important;padding-inline-start:clamp(21px,1.72vw,35px);
+        background:linear-gradient(90deg,#ffd67c,#fff0ba 32%,transparent 98%) left bottom/100% 1px no-repeat,
+          radial-gradient(ellipse at 32% 115%,#efaf516e,transparent 61%),linear-gradient(90deg,#4c3421ed,#51361db3 42%,transparent 97%)!important;
+      }
+    }
+    & #home-chapter-progress {
+      display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+      gap:clamp(6px,1dvh,12px) clamp(12px,1.5vw,30px);
+      letter-spacing:.075em;color:#ffe6b5;font-size:clamp(15px,1.12vw,20px);font-variant-numeric:tabular-nums;
+      background:radial-gradient(ellipse at center,#06131cf5 6%,#071421ab 54%,transparent 77%);padding-block:10px 1px;
+      &::after {display:none}
+      & .city-purpose {font-size:.91em;flex-basis:100%;text-align:center;color:#f4e9ce;text-shadow:0 1px 4px #010712,0 3px 5px #010914}
+      & .city-purpose::before {content:none}
+      & .city-trail {width:32%;display:flex;align-items:center;justify-content:space-evenly;background:linear-gradient(90deg,transparent,#dcb679 18%,#f7db9c 75%,transparent) center/100% 1px no-repeat}
+      & .city-trail i {display:block;background:#091b2b;border:1px solid #e4bb74;transform:rotate(45deg);width:.58em;height:.58em;box-shadow:0 0 0 2px #091a26}
+      & .city-trail .visited {background:#fff4bd;box-shadow:0 0 0 2px #12202b,0 0 11px #ffc35d}
+    }
+    & #home-party .home-member-label {font-size:clamp(13px,.88vw,16px);text-shadow:0 1px 3px #020811,0 1px 9px #020812}
+  }
+}
