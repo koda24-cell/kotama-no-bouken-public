@@ -1,5 +1,6 @@
 """Desktop-only checks for city transitions. No imported save or dungeon launch."""
 import json
+import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -9,7 +10,8 @@ out.mkdir(exist_ok=True)
 report = {"errors": [], "actions": {}}
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"])
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),
+                                 args=["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="ja-JP", reduced_motion="no-preference")
     page.set_default_timeout(3500)
     page.on("pageerror", lambda exc: report["errors"].append(str(exc)))
@@ -60,9 +62,14 @@ with sync_playwright() as pw:
         page.wait_for_timeout(360)
         mark("home-town")
         page.locator("#town-entry-button").click()
-        page.wait_for_function("()=>motionLog['home-town'].includes('lumiere-travel')", polling="raf", timeout=1500)
-        # Begin the capture a frame early. Chromium composites the next paint.
-        page.wait_for_function("()=>performance.now()-departureTime>=175", polling="raf")
+        # The old status curtain is clipped. Check the actual painted crest.
+        page.wait_for_function("""()=>{
+          const n=document.querySelector('.lm-passage[data-room=town]');
+          if(!n || !n.getClientRects().length)return false;
+          const title=n.querySelector('strong');
+          return +getComputedStyle(n).opacity>.95 && +getComputedStyle(title).opacity>.95 &&
+            title.textContent===TOWN_LOCATION_NAMES.town && n.querySelector('.lm-rose');
+        }""", polling="raf", timeout=2000)
         report["travel_capture_start_ms"] = page.evaluate("Math.round(performance.now()-departureTime)")
         page.screenshot(path=str(out / "motion-town.png"))
         page.wait_for_function("()=>state.screen==='town' && $('town-location-curtain').hidden")
@@ -95,22 +102,55 @@ with sync_playwright() as pw:
         assert page.locator("#list-menu").is_hidden()
         report["keyboard"]=True
 
+        # Simulate a machine that finishes CSS animations before the router
+        # commits. There must still be a visible title on the destination.
+        fast_css=page.add_style_tag(content=".lm-passage,.lm-passage *{animation-duration:.01ms!important}")
+        page.locator("#town-entry-button").click()
+        page.wait_for_function("()=>state.screen==='town' && !townTravelPending")
+        assert page.evaluate("""()=>{
+          const n=document.querySelector('.lm-passage[data-room=town]');
+          return !!n && getComputedStyle(n).opacity==="1" && getComputedStyle(n.querySelector('strong')).opacity==="1";
+        }""")
+        page.locator(".lm-passage").wait_for(state="detached")
+        fast_css.evaluate("el=>el.remove()")
+        page.evaluate("showScreen('home')")
+        report["short_css"]=True
+
         for scene in ["formation","achievements","compendium","settings","shop","association","training","home"]:
             mark(scene)
             page.evaluate("name=>showScreen(name)",scene)
             page.wait_for_function("name=>document.body.dataset.screen===name",arg=scene)
             read(scene)
+            if scene in ("formation","achievements","compendium","settings"):
+                assert page.locator(".lm-leaf").count()==1
 
         page.emulate_media(reduced_motion="reduce")
         page.wait_for_timeout(350)
         mark("reduced-motion")
         page.locator("#town-entry-button").click()
         page.wait_for_function("()=>state.screen==='town' && $('town-location-curtain').hidden")
+        assert page.locator(".lm-passage,.lm-leaf").count()==0
         page.evaluate("showScreen('home')")
         page.locator("#home-service-menu [onclick*='openFieldInventory']").click()
         page.locator("#field-inventory-dialog[open]").wait_for()
         read("reduced-motion", required=False)
         page.locator("#field-return-to-exploration").click()
+        page.evaluate("showScreen('settings')")
+        page.locator('[data-settings-section="display"]').click()
+        page.locator("#travel-sample").click()
+        page.locator(".lm-passage[data-sample]").wait_for()
+        assert page.evaluate("getComputedStyle(document.querySelector('.lm-passage')).animationDuration==='0.27s'")
+        page.locator(".lm-passage").wait_for(state="detached")
+        assert page.locator('[data-travel-mode="auto"]').get_attribute("aria-pressed")=="true"
+        page.locator('[data-travel-mode="always"]').click()
+        page.evaluate("showScreen('home')")
+        page.locator("#town-entry-button").click()
+        page.wait_for_function("()=>state.screen==='town' && !townTravelPending")
+        assert page.locator(".lm-passage[data-play=always]").is_visible()
+        page.evaluate("showScreen('settings')")
+        page.locator('[data-travel-mode="auto"]').click()
+        page.evaluate("showScreen('home')")
+        report["reduced_preview_and_override"]=True
         page.emulate_media(reduced_motion="no-preference")
         page.wait_for_timeout(370)
 
