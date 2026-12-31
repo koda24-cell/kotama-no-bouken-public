@@ -913,7 +913,7 @@
    <script src="./ui-choice.js?v=20261221-ui-final-integration" defer></script>
    <script src="./save-transfer.js?v=20261221-ui-final-integration" defer></script>
 -  <script src="./script.js?v=20270101-lumiere2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
-+  <script src="./script.js?v=20270101-oriel1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
++  <script src="./script.js?v=20270101-sigil1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
    <script src="./guild-documents.js?v=20261222-guild-association-split" defer></script>
    <link rel="stylesheet" href="./css/15-formation-gallery.css?v=20261225-public">
    <script src="./formation-gallery.js?v=20261225-public" defer fetchpriority="low"></script>
@@ -924,7 +924,7 @@
    <script src="./shop-shelf.js?v=20270101-lumiere" defer></script>
    <script src="./tutorial.js?v=20261221-ui-final-integration" defer></script>
  
-@@ -644,8 +644,338 @@
+@@ -644,8 +644,367 @@
    <link rel="stylesheet" href="./css/35-association-unified.css?v=20261225-public">
    <link rel="stylesheet" href="./css/36-entrance-guard-story.css?v=20261222-floor-char-rise">
    <link rel="stylesheet" href="./css/37-inventory-current.css?v=20261222-inventory-current1">
@@ -1070,7 +1070,7 @@
 +}
 +@keyframes lm-traverse {from{transform:scale(1.22) translateY(1.4%)}to{transform:scale(1)}}
 +@keyframes lm-seat {
-+  from{opacity:0;transform:scale(1.7) rotate(-22deg)}
++  from{opacity:.65;transform:scale(1.35) rotate(-18deg)}
 +  33%,55%{opacity:1;transform:none}
 +  83%,to{opacity:0;transform:scale(1.19)}
 +}
@@ -1122,7 +1122,7 @@
 +.lm-face .lm-bezel {animation:lumiere-bezel 0.75s cubic-bezier(.14,.74,.29,1) both}
 +.lm-face .lm-needle {animation:lumiere-needle 0.75s cubic-bezier(.17,.75,.29,1) both}
 +.lm-face .lm-bridge {animation:lumiere-bridge 0.71s cubic-bezier(.12,.74,.36,1) both}
-+@keyframes lumiere-passage {0%,100%{opacity:0}28%,47%{opacity:1}}
++@keyframes lumiere-passage {0%{opacity:.14}28%,51%{opacity:1}100%{opacity:0}}
 +@keyframes lumiere-bezel {
 +  0%{transform:rotate(-45deg) scale(.67)}
 +  39%,60%{transform:rotate(0) scale(1);opacity:1}
@@ -1141,8 +1141,37 @@
 +  to{opacity:0;transform:rotate(7deg) scale(1.23)}
 +}
 +@keyframes lumiere-inscription {from{opacity:0;translate:0 9px}32%,64%{opacity:1;translate:0 0}to{opacity:0;translate:0 -6px}}
-+@media (prefers-reduced-motion:reduce){.lm-passage{display:none}}
-+body[data-ui-effects=reduced] .lm-passage, body:not(.town-shell) .lm-passage {display:none}
++/* A per-user override applies only to the travel crest. The battle sheet
++   shortens every animation on reduced-motion systems, including SVGs. */
++@media (prefers-reduced-motion:reduce){
++  .lm-passage:not([data-play=always]){display:none}
++  .lm-passage[data-play=always] {
++    &, & .lm-scenery, & .lm-wings svg {animation-duration:.86s!important}
++    & .lm-scribe {animation-duration:.77s!important}
++    & .lm-relic, & strong {animation-duration:.76s!important}
++    & .lm-constellation {animation-duration:.70s!important}
++    & .lm-spark {animation-duration:.61s!important}
++    & .lm-bezel, & .lm-needle {animation-duration:.75s!important}
++    & .lm-bridge {animation-duration:.71s!important}
++  }
++}
++body[data-ui-effects=reduced] .lm-passage:not([data-play=always]), body:not(.town-shell) .lm-passage {display:none}
++#settings #travel-effects-row[hidden]{display:none!important}
++#settings #travel-sample::before{content:"▶";margin-right:.45em;font-size:.74em;color:#eccc8c}
++#settings #travel-sample:disabled{opacity:.48}
++#settings #travel-effects-row .settings-option-actions{display:flex;flex-wrap:wrap}
++#settings #travel-effects-row .settings-option-actions button{white-space:nowrap}
++@media (max-width:899px), (max-height:539px){
++  .lm-face{width:min(94vw,118vh)}
++  .lm-face strong{font-size:clamp(15px,4vh,22px)}
++}
++/* Limit the cost of compositing a large, zoomed image on high-DPI screens.
++   The moving leaves and crest still use the same 860 ms timeline. */
++.lm-passage[data-large] .lm-scenery{animation:none}
++.lm-passage[data-large] .lm-spark{filter:none}
++.lm-passage[data-large] .lm-wings{contain:paint}
++.lm-passage[data-large] .lm-wings svg{will-change:transform}
++.lm-passage[data-large] .lm-scribe{animation:none}
 +/* A brief glint traces the new tab. Keep shortcut labels and disabled-state
 +   explanations untouched, including the UI effects preference itself. */
 +@media (min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference) {
@@ -1265,7 +1294,7 @@
  </head>
  <body data-screen="opening">
   <dialog id="opening-movie-dialog" aria-label="オープニング動画"><video id="opening-movie" src="./assets/title/opening.mp4" preload="none" playsinline></video><button id="opening-movie-close" type="button" data-silent-sound>スキップ・タイトルへ戻る</button></dialog>
-@@ -783,6 +1113,7 @@
+@@ -783,6 +1142,7 @@
            <h1 class="home-title-logo">コタマの冒険</h1>
            <span>Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール</span>
          </div>
@@ -1273,7 +1302,23 @@
          <nav id="home-service-menu" aria-label="ホームの行き先">
            <p class="facility-scene-name">ホーム</p>
            <button data-screen="guild" type="button">ギルド <small>仲間募集・編成</small></button>
-@@ -4553,6 +4884,1688 @@
+@@ -1063,6 +1423,15 @@
+             <h3>表示<span class="settings-heading-en">DISPLAY</span></h3>
+             <div class="settings-row ui-size-setting"><div class="settings-row-label"><span id="ui-size-label">拠点の文字サイズ</span><small>街や施設画面の文字の大きさを切り替えます。</small></div><div class="settings-option-actions" role="group" aria-labelledby="ui-size-label"><button class="secondary-button" type="button" data-ui-text-size="small" aria-pressed="false">小</button><button class="secondary-button" type="button" data-ui-text-size="normal" aria-pressed="true">標準</button><button class="secondary-button" type="button" data-ui-text-size="large" aria-pressed="false">大</button></div></div>
+             <div class="settings-row ui-size-setting"><div class="settings-row-label"><span id="ui-effects-label">演出量</span><small>少なめ：戦闘の装飾・画面切替・通知の動きを抑えます。</small></div><div class="settings-option-actions" role="group" aria-labelledby="ui-effects-label"><button class="secondary-button" type="button" data-ui-effects="normal" aria-pressed="true">標準</button><button class="secondary-button" type="button" data-ui-effects="reduced" aria-pressed="false">少なめ</button></div></div>
++            <div class="settings-row" id="travel-effects-row" hidden>
++              <div class="settings-row-label"><span id="travel-effects-label">移動の紋章</span>
++                <small id="travel-effects-status" aria-live="polite"></small></div>
++              <div class="settings-option-actions" role="group" aria-labelledby="travel-effects-label" aria-describedby="travel-effects-status">
++                <button class="secondary-button" type="button" data-travel-mode="auto" aria-pressed="true">自動</button>
++                <button class="secondary-button" type="button" data-travel-mode="always" aria-pressed="false">常に再生</button>
++                <button class="secondary-button" type="button" id="travel-sample" title="ギルドの紋章を試しに再生">試す</button>
++              </div>
++            </div>
+             <div class="settings-row"><div class="settings-row-label"><span>全画面</span><small>画面いっぱいに表示します。もう一度押すと戻ります。</small></div><button class="secondary-button settings-command" type="button" data-settings-command="adventure-fullscreen">全画面に切り替える</button></div>
+           </section>
+           <section id="settings-game" class="settings-section settings-options" data-settings-panel hidden>
+@@ -4553,6 +4922,1688 @@
  }
  
  </style>
@@ -3238,7 +3283,7 @@
      try{if(state.screen===from&&!activeEvent&&!townIntroPhase())showScreen(name);}
      finally{lock.abort();curtain.hidden=true;townTravelPending=false;}
 -  },reducedUiEffects()?0:265);
-+  },reducedUiEffects()?0:curtain.classList.contains("lm-etched")?336:265);
++  },curtain.classList.contains("lm-etched")?336:reducedUiEffects()?0:265);
  }
  
  // New adventures only. Existing saves without this opt-in flag are never rewound.
@@ -3949,7 +3994,7 @@
   return "迷宮へ出発する";
  }
  function missionSummaryHtml(summary){
-@@ -5325,3 +5815,539 @@
+@@ -5325,3 +5815,588 @@
    if(receipt.words)original.append(part("span","receipt-words",receipt.words));
    return choice;
  }
@@ -3959,6 +4004,45 @@
 +const lumierePassage = (() => {
 +  const desktop = window.matchMedia?.("(min-width:900px) and (min-height:540px)");
 +  const allowed = () => desktop?.matches && !reducedUiEffects() && !townIntroPhase();
++  // The crest is independent of the desktop layout. A zoomed or split
++  // desktop browser can draw it even when the full panels cannot fit.
++  const travelScreen = matchMedia("(min-width:900px) and (min-height:540px), (any-pointer:fine)");
++  const systemMotion = matchMedia("(prefers-reduced-motion:reduce)");
++  let travelMode = "auto";
++  const crestEnabled = () => travelScreen.matches && (travelMode==="always" || !reducedUiEffects());
++  function syncTravel() {
++    const row=$("travel-effects-row");
++    if(!row)return;
++    row.hidden=!travelScreen.matches;
++    for(const b of row.querySelectorAll("[data-travel-mode]"))
++      b.setAttribute("aria-pressed",String(b.dataset.travelMode===travelMode));
++    $("travel-sample").disabled=!crestEnabled();
++    const message = travelMode==="always" ? "端末や演出量の設定に関わらず、移動の紋章だけを再生します。"
++      : uiEffects==="reduced" ? "演出量が「少なめ」のため停止中です。"
++      : systemMotion.matches ? "端末の設定で動きが抑えられています。「常に再生」で紋章を表示できます。"
++      : "街や施設へ移動するときに紋章を再生します。";
++    const status=$("travel-effects-status");
++    if(status.textContent!==message)status.textContent=message;
++    if(!crestEnabled())clear();
++  }
++  function setupTravel() {
++    const row=$("travel-effects-row");
++    if(!row)return;
++    // This visual preference belongs to the device, never the save slot.
++    try{if(localStorage.getItem("kotamaTravelCrest")==="always")travelMode="always";}catch{}
++    for(const b of row.querySelectorAll("[data-travel-mode]"))b.addEventListener("click",()=>{
++      travelMode=b.dataset.travelMode;
++      syncTravel();
++      try{localStorage.setItem("kotamaTravelCrest",travelMode);}
++      catch{$("travel-effects-status").textContent+=" この端末に設定を保存できません。";}
++    });
++    $("travel-sample").addEventListener("click",()=>{
++      if(state.screen==="settings" && !townTravelPending)begin(null,"guild");
++    });
++    travelScreen.addEventListener?.("change",syncTravel);
++    systemMotion.addEventListener?.("change",syncTravel);
++    syncTravel();
++  }
 +  const city = id => townScreens.has(id) || id==="opening" || id==="start-select";
 +  const devices = {
 +    home:["#ffe5a5","#f4b75936"],
@@ -4023,11 +4107,13 @@
 +  }
 +  function begin(curtain,name) {
 +    clear();
-+    if(!allowed() || !devices[name])return;
++    if(!crestEnabled() || !devices[name] || (curtain && townIntroPhase()))return;
 +    const [ink,halo] = devices[name];
 +    const node = document.createElement("div");
 +    node.className = "lm-passage";
 +    node.dataset.room = name;
++    node.dataset.play = travelMode;
++    if(innerWidth*innerHeight*devicePixelRatio**2>3400000)node.dataset.large="";
 +    node.setAttribute("aria-hidden","true");
 +    node.style.setProperty("--lm-halo",halo);
 +    // All geometry is internal and constant. The location name is text only.
@@ -4039,15 +4125,22 @@
 +      '<path d="M0 -72L72 0L0 72L-72 0Z" stroke-opacity=".6"/><path d="M0 -83L6 -66L0 -57L-6 -66ZM0 83L6 66L0 57L-6 66Z" fill="#112535"/>'+
 +      '<g class="lm-needle" opacity=".78">'+marks+'<circle r="49" stroke="'+ink+'" stroke-dasharray="47 30" stroke-width="1.6" transform="rotate(18)"/></g></g>'+
 +      '</svg><strong></strong></div>';
-+    node.querySelector("strong").textContent = curtain.textContent;
++    node.querySelector("strong").textContent = TOWN_LOCATION_NAMES[name];
 +    glassHouse(node,name);
 +    node.addEventListener("animationend",e=>{
 +      if(e.target===node && passage===node)clear();
 +    });
-+    curtain.classList.add("lm-etched");
++    node.addEventListener("animationstart",e=>{
++      if(e.target!==node || passage!==node)return;
++      clearTimeout(expiry);
++      expiry=setTimeout(clear,1500);
++    });
++    curtain?.classList.add("lm-etched");
 +    document.body.append(node);
 +    passage = node;
-+    expiry = setTimeout(clear,1250);
++    // First paint can take longer than the entire animation on software
++    // renderers. Only use this deadline if animationstart never arrives.
++    expiry = setTimeout(clear,5000);
 +  }
 +
 +  // Paint from the gutter toward the contents. The mask never changes hit
@@ -4207,11 +4300,12 @@
 +  // subtree, which also contains the clock, inventory and live counters.
 +  document.addEventListener("DOMContentLoaded",()=>{
 +    if(!desktop || typeof MutationObserver==="undefined")return;
++    setupTravel();
 +    // Yield the view to the first intentional input once the route is ready.
 +    const finishGlass=()=>{ if(passage && !townTravelPending)clear(); };
 +    document.addEventListener("pointerdown",finishGlass,true);
 +    document.addEventListener("keydown",finishGlass,true);
-+    desktop.addEventListener?.("change",()=>{if(!allowed()){clear();stop();}});
++    desktop.addEventListener?.("change",()=>{if(!allowed())stop();});
 +    const panels = new MutationObserver(changes=>{
 +      const changed = new Set(changes.filter(c=>c.oldValue!==c.target.getAttribute(c.attributeName)).map(c=>c.target));
 +      for(const el of changed){
@@ -4222,9 +4316,9 @@
 +    for(const el of document.querySelectorAll("#list-menu,#save-dialog,#load-dialog,#field-inventory-dialog,#event-gallery,#settings-credits-dialog,#audio-terms-dialog,#economy-guild-dialog,#story-town-notice,.guild-document-paper,#npc-talk-dialog,#training,[data-settings-panel]")){
 +      panels.observe(el,{attributeOldValue:true,attributeFilter:["open","hidden","data-menu-tab","data-salon-bench"]});
 +    }
-+    const reduce = new MutationObserver(()=>{if(!allowed()){clear();stop();}});
++    const reduce = new MutationObserver(()=>{syncTravel();if(!allowed())stop();});
 +    reduce.observe(document.body,{attributeFilter:["data-ui-effects"]});
-+    matchMedia("(prefers-reduced-motion:reduce)").addEventListener?.("change",()=>{if(!allowed()){clear();stop();}});
++    systemMotion.addEventListener?.("change",()=>{if(!allowed())stop();});
 +    let frame;
 +    document.addEventListener("click",event=>{
 +      const target=event.target.closest?.("[data-monster-category],[data-category],[data-shop-service=buy],[data-shop-service=sell],[data-forge-mode],[data-storage-mode]");
