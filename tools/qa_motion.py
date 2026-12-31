@@ -114,6 +114,57 @@ with sync_playwright() as pw:
         page.emulate_media(reduced_motion="no-preference")
         page.wait_for_timeout(370)
 
+        # Leave just before the automatic first-visit greeting. An outgoing
+        # screen must not act on a second click or keyboard command.
+        mark("fast-exit")
+        report["fast_exit"] = []
+        for scene in ["inn", "training", "guild", "shop", "town"]:
+            destination="home" if scene=="town" else "town"
+            result=page.evaluate("""async ([name,dest])=>{
+              economyLedger.firstStayed=economyLedger.workshopIntroduced=false;
+              showScreen(name);
+              await new Promise(resolve=>setTimeout(resolve,250));
+              const visible=s=>[...$(name).querySelectorAll(s)].find(el=>el.getClientRects().length);
+              const exit=visible('button[data-screen="'+dest+'"]');
+              const talk=visible('button[data-npc-talk]');
+              if(!exit||!talk)throw new Error("Missing actions for "+name);
+              exit.focus();
+              exit.click();
+              if(!townTravelPending)throw new Error("Travel did not start");
+              const blocked=!exit.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true,cancelable:true}));
+              talk.click();
+              await new Promise(resolve=>setTimeout(resolve,500));
+              return {scene:state.screen,blocked,ready:!townTravelPending,dialog:$('npc-talk-dialog').open};
+            }""",[scene,destination])
+            assert result==dict(scene=destination,blocked=True,ready=True,dialog=False),(scene,result)
+            report["fast_exit"].append(scene)
+        page.locator("#town-entry-button").click()
+        page.wait_for_function("()=>state.screen==='town' && !townTravelPending")
+        page.evaluate("showScreen('home')")
+
+        report["save_focus"]=[]
+        for action in ["save","load"]:
+            page.evaluate("""action=>{
+              showScreen("inn");
+              $("list-button").click();
+              $(action+"-button").click();
+            }""",action)
+            panel="#"+action+"-dialog"
+            page.locator(panel).wait_for()
+            page.wait_for_timeout(540)
+            assert not page.locator("#npc-talk-dialog[open]").count()
+            for key in ["Tab"]*5+["Shift+Tab"]*5:
+                page.keyboard.press(key)
+                assert page.locator(panel).evaluate("e=>e.contains(document.activeElement)")
+            page.keyboard.press("Escape")
+            page.locator(panel).wait_for(state="hidden")
+            page.locator("#npc-talk-dialog[open][data-actor=noel]").wait_for()
+            page.keyboard.press("Escape")
+            page.locator("#npc-talk-dialog").wait_for(state="hidden")
+            page.evaluate("showScreen('home')")
+            report["save_focus"].append(action)
+        read("fast-exit")
+        page.wait_for_timeout(400)
         # Check selector isolation in synthetic field/battle shells. No 3D
         # renderer, battle logic or real game navigation is started here.
         for shell in ["field","battle"]:

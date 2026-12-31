@@ -103,6 +103,37 @@ work=(base/'workshop-scene.js').read_text()
 # The first-visit tutorial is owned by facility-scene. Never synthesize a talk click on entry.
 work='/* The forge opens on request. Skill progression retains its own routes. */\n'+work[work.index('(() => {'):work.index('  let wasTraining')]+'})();\n'
 work=between(work,'    document.querySelectorAll(', '    const tab =', '')
+# Do not let a second action on the outgoing screen open a dialogue over the
+# destination. The next scene and its own greetings run after input is restored.
+script=sub(script,'  townTravelPending=true;curtain.textContent=TOWN_LOCATION_NAMES[name];curtain.hidden=false;', '''  townTravelPending=true;curtain.textContent=TOWN_LOCATION_NAMES[name];curtain.hidden=false;
+  const lock=new AbortController();
+  const swallow=e=>{
+    if(e.type==="keydown"&&(e.altKey||e.ctrlKey||e.metaKey))return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  for(const type of ["keydown","pointerdown","click"]){
+    window.addEventListener(type,swallow,{capture:true,signal:lock.signal});
+  }''')
+script=sub(script,'finally{curtain.hidden=true;townTravelPending=false;}','finally{lock.abort();curtain.hidden=true;townTravelPending=false;}')
+scene=sub(scene,'  const busy=()=>document.hidden||','''  const menuOpen=()=>document.querySelector("#list-menu:not([hidden]),#save-dialog:not([hidden]),#load-dialog:not([hidden])");
+  const busy=()=>townTravelPending||menuOpen()||document.hidden||''')
+scene=sub(scene,'  function greet(s){\n    greetTimer=0;', '''  let deferredGreeting=null;
+  const resumeGreeting=new MutationObserver(()=>{
+    if(!deferredGreeting||menuOpen())return;
+    const s=deferredGreeting;
+    deferredGreeting=null;
+    if(s===screen()&&!townTravelPending)greetTimer=setTimeout(()=>greet(s),180);
+  });
+  for(const el of document.querySelectorAll("#list-menu,#save-dialog,#load-dialog")){
+    resumeGreeting.observe(el,{attributes:true,attributeFilter:["hidden"]});
+  }
+  function greet(s){
+    greetTimer=0;
+    if(s===screen()&&!townTravelPending&&menuOpen()){deferredGreeting=s;return;}''')
+scene=sub(scene,'    clearTimeout(greetTimer);','    clearTimeout(greetTimer);deferredGreeting=null;')
+for resource in ['script.js','facility-scene.js']:
+    html=sub(html,resource+'?v=20270101-lumiere"',resource+'?v=20270101-lumiere2"')
 for name,s in [('shop-shelf.js',shelf),('workshop-scene.js',work),('script.js',script),('facility-scene.js',scene),('npc-portraits.js',npc),('index.html',html)]:
     (base/name).write_text(s,encoding="utf-8")
 image='assets/ui/inn-celestial.webp'
