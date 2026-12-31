@@ -178,7 +178,9 @@ with sync_playwright() as pw:
         matching = [item for item in records if norm(item["prompt"]) == question]
         assert len(matching)==1, (actor, question)
         if matching:
-            expected_label, expected_text = matching[0]["options"][index]
+            expected_label, expected_text, *poses = matching[0]["options"][index]
+            if poses:
+                assert dialog.locator(".npc-talk-face").get_attribute("src").endswith(f"miruka-P{poses[0]}.webp")
             assert norm(expected_label) in label and norm(expected_text) == reply, (actor, index, reply)
         report["conversations"].append(dict(actor=actor, number=index+1, question=question,
                                              answers=options, reply=reply, history=transcript,
