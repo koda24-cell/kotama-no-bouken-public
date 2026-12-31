@@ -1,0 +1,90 @@
+/* Desktop party board only. Keep the native scrolling rail available
+   for trackpads and keyboard focus, even with the page buttons. */
+@media (min-width:900px) and (min-height:540px) {
+  body.town-shell[data-screen="formation"] #formation.formation-gallery.active {
+    & img[data-appearance-character="assassin"] { --face-height:408%; --face-top:-13%; --face-x:46%; }
+    & img[data-appearance-character="gunner"] { --face-height:426%; --face-top:-8%; --face-x:49%; }
+    & img[data-appearance-character="highlander"] { --face-height:435%; --face-top:-42%; --face-x:48%; }
+    & img[data-appearance-character="princess"] { --face-height:420%; --face-top:-6%; --face-x:52%; }
+    & img[data-appearance-character="reaper"] { --face-height:415%; --face-top:-37%; --face-x:52%; }
+
+    & .fg-roster-heading { flex-wrap:nowrap; min-height:32px; }
+    & .folio-page:not([hidden]) { display:flex; align-items:center; gap:10px; }
+    & .folio-page[hidden] { display:none; }
+    & .folio-page span { white-space:nowrap; font-size:clamp(13px,.95vw,17px); color:#f4e7ce; font-variant-numeric:tabular-nums; }
+    & .fg-roster .folio-page button {
+      display:grid; place-items:center; width:40px; height:32px; min-height:32px; padding:0;
+      border:1px solid #cbb38d8c; border-radius:1px; color:#ffe1a3; background:var(--folio-action); box-shadow:none;
+    }
+    & .fg-roster .folio-page button::before {
+      content:""; position:static; width:8px; height:8px; border:solid currentColor; border-width:2px 2px 0 0;
+      background:none; transform:translateX(-2px) rotate(45deg);
+    }
+    & .fg-roster .folio-page button.folio-prev::before { transform:translateX(2px) rotate(-135deg); }
+    & .fg-roster .folio-page button[aria-disabled="true"] {
+      opacity:.38; box-shadow:none; filter:none; cursor:default; background:none;
+    }
+    & .fg-roster .folio-page button[aria-disabled="false"]:is(:hover,:focus-visible) {
+      color:#201811; background:#ffe1a3; border-color:#fff4c4;
+    }
+    & #character-roster {
+      grid-auto-columns:calc((100% + 8px) / var(--folio-columns,5) - 8px);
+      scroll-snap-type:x proximity;
+    }
+    & #character-roster .character-card {
+      display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(54px,1fr) auto auto;
+      gap:4px; padding:6px; position:relative;
+    }
+    & #character-roster .character-card .character-art {
+      height:100%; min-height:0; max-height:156px; align-self:center;
+      mask-image:linear-gradient(0deg,transparent,black 12%);
+    }
+    & #character-roster .character-card h3 {
+      display:flex; flex-direction:column; align-items:center; gap:4px;
+      font-size:clamp(13px,.96vw,16px); line-height:1.35; white-space:nowrap; letter-spacing:0;
+    }
+    & #character-roster .character-card .lv-badge {
+      font:500 clamp(12px,.88vw,15px)/1.25 Georgia,serif;
+      margin:0; padding:0; color:var(--fg-muted); border:0; background:none; box-shadow:none;
+    }
+    /* The button retains its accessible "編成済み・重複不可" description. */
+    & #character-roster .fg-roster-reason {
+      position:absolute; left:0; top:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+    }
+    & #character-roster .character-card button { min-height:36px; padding-inline:2px; font-size:clamp(13px,.94vw,16px); }
+    & #character-roster .character-card.selected:not(.fg-focused) { border-color:#dec79873; }
+    & #character-roster .character-card.selected button::before {
+      content:"編成中"; font-size:.86em; color:var(--folio-gold); border-right:1px solid #ffda9359;
+      margin-right:.36em; padding-right:.36em;
+    }
+
+    @media (max-width:1350px) {
+      /* Reserve six full-width glyphs on the narrow board. */
+      & #formation-gallery-rail button.fg-slot:not(.fg-slot-empty) {
+        grid-template-columns:minmax(28px,1fr) minmax(80px,52%);
+      }
+      & #formation-gallery-rail .fg-slot strong { font-size:13px; letter-spacing:0; }
+      & .fg-workspace #selected-party .character-art { container-type:inline-size; }
+      & .fg-workspace #selected-party .character-art .fg-art-name {
+        font-size:clamp(14px,13cqi,24px); letter-spacing:.03em; right:3%;
+      }
+      & #selected-party .character-art .fg-art-name .lv-badge {
+        display:block; width:fit-content; margin:5px 0 0;
+      }
+    }
+
+    & #formation-gallery-rail:has(.fg-move[aria-pressed=true]) {
+      & .fg-slot small { font-size:clamp(12px,.96vw,16px); white-space:nowrap; line-height:1.65; }
+      & .fg-slot[aria-pressed=true] small { color:#ffdc91; }
+      & .fg-slot.fg-slot-destination small { color:#abebdf; }
+      & .fg-slot.fg-slot-destination { border-color:#8cc9bc88; }
+      & .fg-slot.fg-slot-destination.fg-slot-empty {
+        border:1px dashed #96d4c5; background:#1b484b61;
+      }
+      & .fg-slot.fg-slot-destination:is(:hover,:focus-visible) {
+        background:linear-gradient(120deg,#256966b3,#21434392); border-color:#c0ffe9;
+        box-shadow:inset 0 -2px #98e7cd,0 0 15px #89e9ce31;
+      }
+    }
+  }
+}

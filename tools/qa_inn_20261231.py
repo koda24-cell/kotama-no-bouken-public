@@ -84,7 +84,9 @@ def play_sequence(p, max_steps=15, alternate=True):
             break
         finish_typing(p)
         lines.append(full_line(p))
-        if alternate and k % 2 == 0:
+        if p.locator(".reply-tray [data-answer]").count():
+            p.locator(".reply-tray [data-answer]").first.click()
+        elif alternate and k % 2 == 0:
             p.keyboard.press("Space")
         else:
             clicked(p, line_sel)
@@ -124,37 +126,35 @@ def is_visually_hidden(p, selector):
 
 
 def test_idle(p, actor, report_key, virtual=False):
-    # Wait on a regular NPC conversation. It is fully rendered first so
-    # an interruption/resume can be independently verified.
     wait_dialog(p)
     finish_typing(p)
     line = full_line(p)
     assert p.locator(dialog_sel).get_attribute("data-actor") == actor
-    # Interact now, resetting the inactivity timer, then ensure the
-    # event cannot occur before 18 seconds. No pointer/keyboard thereafter.
-    p.mouse.move(13, 13)
-    start = time.monotonic()
-    if virtual:
-        p.clock.fast_forward(17500)
-    else:
-        p.wait_for_timeout(17500)
-    assert full_line(p) == line, f"premature idle dialogue ({actor})"
-    if virtual:
-        p.clock.fast_forward(3500)
-    p.wait_for_function("(line)=>{const d=document.querySelector('#npc-talk-dialog');const l=d.querySelector('.npc-talk-line');return d.open&&(l.getAttribute('aria-label')||l.textContent)!==line}", arg=line, timeout=10000)
-    elapsed = time.monotonic() - start
-    assert virtual or 17 <= elapsed < 28, (actor, elapsed)
-    p.wait_for_function("()=>!document.querySelector('#npc-talk-dialog .dialogue-char-rest')", timeout=15000)
-    idle_line = full_line(p)
-    assert idle_line and idle_line != line
-    shot(p, f"{report_key}.png")
-    p.keyboard.press("Space")
-    p.wait_for_timeout(160)
-    assert p.locator(dialog_sel + "[open]").count(), "idle interrupted an unfinished regular conversation"
-    assert full_line(p) == line, "idle failed to restore the interrupted regular conversation"
-    report[report_key] = {"elapsed_s":21 if virtual else round(elapsed,2),"virtual_clock":virtual,"original":line,"extra":idle_line}
+    p.clock.fast_forward(21500)
+    assert full_line(p) == line and p.locator(dialog_sel+"[open]").count()==1
     play_sequence(p)
-
+    caption = p.locator("#inn .facility-greeting-line p" if actor=="noel" else "#training .workshop-greeting-line p")
+    assert caption.is_visible()
+    line=caption.inner_text()
+    p.mouse.move(13,13)
+    e=p.evaluate_handle("document.activeElement")
+    start=time.monotonic()
+    if virtual: p.clock.fast_forward(17500)
+    else: p.wait_for_timeout(17500)
+    assert caption.inner_text()==line
+    if virtual: p.clock.fast_forward(3500)
+    p.wait_for_function("([el,old])=>el.textContent!==old",arg=[caption.element_handle(),line],timeout=9000)
+    elapsed=time.monotonic()-start
+    assert virtual or 19 <= elapsed < 28, elapsed
+    p.wait_for_timeout(550)
+    assert not p.locator("dialog[open]").count()
+    assert p.evaluate("el=>el===document.activeElement",e)
+    idle_line=caption.inner_text()
+    assert idle_line and idle_line!=line
+    shot(p, f"{report_key}.png")
+    p.clock.fast_forward(21000)
+    assert caption.inner_text()==idle_line and not p.locator("dialog[open]").count()
+    report[report_key]={"elapsed_s":21 if virtual else round(elapsed,2),"virtual_clock":virtual,"original":line,"extra":idle_line,"focus_held":True}
 
 with sync_playwright() as play:
     executable = os.environ.get("CHROMIUM_EXECUTABLE")
@@ -287,6 +287,21 @@ with sync_playwright() as play:
         clicked(p,"#workshop-service-menu [data-npc-talk=smith]")
         test_idle(p,"smith","idle-workshop",virtual=True)
         shot(p,"workshop.png")
+        workbench = "#workshop-service-menu [data-workshop-view=gear]"
+        assert p.locator("#progression-panel").is_hidden()
+        assert p.locator(workbench).is_visible()
+        clicked(p,workbench)
+        assert p.locator("#progression-panel").is_visible()
+        clicked(p,"#workshop-service-menu [data-npc-talk=smith]")
+        wait_dialog(p)
+        finish_typing(p)
+        assert is_visually_hidden(p,"#progression-panel"), "opened workbench shows through manual dialogue"
+        play_sequence(p)
+        assert p.locator("#progression-panel").is_visible()
+        p.keyboard.press("Escape")
+        assert p.locator("#progression-panel").is_hidden()
+        assert p.locator(workbench+":focus").count()==1
+        clicked(p,workbench)
         # Main workshop content and essential menu must remain accessible
         # after the dialogue overlay closes, both desktop and landscape phone.
         assert p.locator("#progression-panel").is_visible()
@@ -308,6 +323,9 @@ with sync_playwright() as play:
         assert snapshot(p)["economy"]["workshopIntroduced"]
         assert snapshot(p)["economy"]["innStorage"]==stored["economy"]["innStorage"]
         visit(p,"inn")
+        p.wait_for_timeout(780)
+        assert not p.locator(dialog_sel+"[open]").count(), "return visit should be passive"
+        clicked(p,clicktalk)
         wait_dialog(p)
         repeated=play_sequence(p)
         assert not p.locator("#kotama-choice-dialog[open]").count(), "free-stay tutorial returned after reload"
@@ -342,6 +360,9 @@ with sync_playwright() as play:
         p.wait_for_timeout(700)
         shot(p,"town.png")
         visit(p,"guild")
+        p.wait_for_timeout(850)
+        assert not p.locator("#npc-talk-dialog[open]").count()
+        p.locator('#guild button[data-npc-talk="serina"]:visible').first.click()
         wait_dialog(p)
         finish_typing(p)
         shot(p,"guild-dialogue.png")

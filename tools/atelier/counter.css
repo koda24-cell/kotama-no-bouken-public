@@ -1,0 +1,51 @@
+/* The cost and balance always stay above the decision. Destructive save and
+   retreat prompts use the game's original red treatment outside this scope. */
+#kotama-choice-dialog[open][data-receipt] {
+  --warm:#e7c28b;
+  box-sizing:border-box;width:min(496px,90vw);max-height:90dvh;overflow:auto;
+  color:#fff5de;
+  padding:clamp(17px,2.9vh,29px) clamp(18px,2.5vw,32px);
+  background:linear-gradient(115deg,#142531f5 0%,#091723fc 64%,#0d1d29fc),
+             #0c151f;
+  border:1px solid #ceae75b8;border-radius:2px;
+  box-shadow:0 24px 96px #02070ec9,inset 0 0 0 4px #0c1822,inset 0 0 0 5px #bc9d6138;
+  text-shadow:0 1px 3px #020914;
+  &::backdrop {background:#02091483;backdrop-filter:blur(2px)}
+  &::before {content:"";height:2px;background:linear-gradient(90deg,transparent,#edcd94,transparent);
+    position:absolute;top:0;left:12%;width:76%}
+  & h2 {display:flex;align-items:center;gap:11px;letter-spacing:.09em;margin:0 0 .85em;
+    font:600 clamp(20px,2.3vh,24px)/1.45 "Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;color:#fff3d5}
+  & h2::before {content:"";display:inline-block;width:9px;height:9px;
+    transform:rotate(45deg);background:#ead4a0;box-shadow:inset 0 0 0 2px #182533;
+    border:1px solid #d7af6d;margin:0 2px}
+  & .receipt-owner {font-size:12px;letter-spacing:.1em;color:var(--warm);margin-left:auto}
+  & #kotama-choice-message {font-size:clamp(15px,1.85vh,17px);margin:0 0 1.1em;line-height:1.7;white-space:pre-line}
+  & .receipt-item {display:flex;align-items:center;gap:12px;color:#fff6e3;border-block:1px solid #d9b57b52;
+    padding:.6em .42em;min-height:3em;background:linear-gradient(90deg,#bd965219,#a0895607)}
+  & .receipt-item img{width:3.15em;height:3.15em;object-fit:contain;filter:drop-shadow(0 3px 5px #020813)}
+  & .receipt-balance {display:flex;align-items:baseline;gap:.9em;font-variant-numeric:tabular-nums;padding:.6em .32em}
+  & .receipt-label {margin-right:auto;letter-spacing:.18em;color:#e0cfb1;font-size:.88em}
+  & .receipt-current {color:#f0efe9}
+  & .receipt-final {font-size:1.22em;color:#ffe2a8;font-weight:600}
+  & .receipt-arrow {color:#c6ac7e}
+  & .receipt-words {display:block;line-height:1.55;margin-top:.35em;color:#f6e6ca;letter-spacing:.04em;
+    font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif}
+  & .receipt-account {display:block;font-size:.88em;padding:.35em .36em;color:#ffce96}
+  & .kotama-choice-actions {display:grid;grid-template-columns:1fr 1.22fr;gap:12px}
+  & .kotama-choice-actions button {width:100%;padding:7px;min-height:42px;font-size:clamp(15px,1.84vh,17px);
+    color:#f8efd9;letter-spacing:.08em;border:1px solid #958569be;
+    border-radius:1px;background:linear-gradient(0deg,#162634,#223440);text-shadow:0 1px 3px #0c1115;box-shadow:none}
+  & .kotama-choice-actions [data-choice-accept] {font-weight:700;color:#241915;
+    background:linear-gradient(115deg,#b98c4d,#ffe8b0 59%,#dab377);text-shadow:none;border-color:#fce0a2}
+  & .kotama-choice-actions button:is(:focus-visible,:hover) {outline:1px solid #ffe7af;outline-offset:3px;
+    filter:brightness(1.13);box-shadow:0 0 15px #e6b76845}
+  &[data-receipt=sell] .kotama-choice-actions [data-choice-accept] {background:linear-gradient(115deg,#6c3324,#8d4235);color:#fff2df;border-color:#e0977b}
+}
+@media(max-width:490px) {
+  #kotama-choice-dialog[open][data-receipt] {
+    & .receipt-balance{flex-wrap:wrap;gap:.3em .6em}
+    & .receipt-owner {display:none}
+    & .receipt-item img{max-width:2em}
+    & .kotama-choice-actions{grid-template-columns:1fr 1fr}
+  }
+}
