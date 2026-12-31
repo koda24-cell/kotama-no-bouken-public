@@ -1,11 +1,15 @@
 /* The two story sequences framing first registration, never the field narrator. */
 body[data-screen="home"]:is([data-town-intro="arrival"],[data-town-intro="preparation"]) #home {
+  --intro-mural:url("./assets/ui/home-steampunk-20261224.webp");
   & .home-title-block {display:none}
   &.active {position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0}
   & .home-poster-background {
     background:linear-gradient(0deg,#05111dde,transparent 35%),
-      var(--lumiere-background) center / cover no-repeat,#0d1e29;
+      var(--intro-mural) center / cover no-repeat,#0d1e29;
   }
+}
+body[data-screen="home"][data-town-intro="arrival"] #home {
+  --intro-mural:url("./assets/ui/arrival-steampunk-20261224.webp");
 }
 #story-event.story-event[data-town-intro-dialogue]:not([hidden]) {
   --intro-font:clamp(16px,1.32vw,24px);
