@@ -913,7 +913,7 @@
    <script src="./ui-choice.js?v=20261221-ui-final-integration" defer></script>
    <script src="./save-transfer.js?v=20261221-ui-final-integration" defer></script>
 -  <script src="./script.js?v=20270101-lumiere2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
-+  <script src="./script.js?v=20270101-sigil1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
++  <script src="./script.js?v=20270101-rose2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
    <script src="./guild-documents.js?v=20261222-guild-association-split" defer></script>
    <link rel="stylesheet" href="./css/15-formation-gallery.css?v=20261225-public">
    <script src="./formation-gallery.js?v=20261225-public" defer fetchpriority="low"></script>
@@ -924,7 +924,7 @@
    <script src="./shop-shelf.js?v=20270101-lumiere" defer></script>
    <script src="./tutorial.js?v=20261221-ui-final-integration" defer></script>
  
-@@ -644,8 +644,367 @@
+@@ -644,8 +644,361 @@
    <link rel="stylesheet" href="./css/35-association-unified.css?v=20261225-public">
    <link rel="stylesheet" href="./css/36-entrance-guard-story.css?v=20261222-floor-char-rise">
    <link rel="stylesheet" href="./css/37-inventory-current.css?v=20261222-inventory-current1">
@@ -1036,142 +1036,136 @@
 +}
 +</style>
 +<style id="lumiere-passage">
-+/* Lumiere • PC wayfinding. The status region still announces the destination;
-+   this non-interactive layer spans the 265 ms room change. */
-+#town-location-curtain.lm-etched { clip-path: inset(50%); }
-+/* A glimpse through engraved glass. Both leaves pivot about the jewel on
-+   departure, and separate over the new room. The opening is purely visual. */
++/* The live region stays in the DOM for announcements. The illustrated layer
++   settles on an opaque destination and opens only after the room renders. */
++#town-location-curtain.lm-etched {clip-path:inset(50%)}
 +.lm-passage {
-+  position:fixed; inset:0; z-index:1502; pointer-events:none; user-select:none;
-+  display:grid; place-items:center; isolation:isolate; overflow:hidden;
-+  color:#ffedc5; background:#081621;
-+  animation:lumiere-passage 0.86s linear both;
++  position:fixed;inset:0;z-index:1502;pointer-events:none;user-select:none;
++  display:grid;place-items:center;isolation:isolate;overflow:hidden;
++  color:#ffedc5;background:#081621;
++  animation:lm-close .27s cubic-bezier(.32,0,.34,1) backwards;
 +}
 +.lm-passage * {pointer-events:none}
 +.lm-scenery,.lm-wings {position:absolute;inset:0}
 +.lm-scenery {
-+  background:radial-gradient(ellipse 39% 62%,#071220ed 4%,#0b16239c 38%,#151d2c21 76%,#05121ba3),
-+             linear-gradient(0deg,#07142591,transparent 74%),var(--lm-view) center / cover no-repeat;
-+  animation:lm-traverse 0.86s cubic-bezier(.25,.74,.28,.95) both;
++  background:radial-gradient(ellipse 38% 59%,#071525ed 8%,#0a192cbf 42%,#13263742 77%,#04121dc4),
++             linear-gradient(0deg,#071425aa,transparent 74%),var(--lm-view) center / cover no-repeat;
++  animation:lm-traverse .98s cubic-bezier(.12,.61,.28,1) both;
 +}
 +.lm-passage[data-outward=true] .lm-scenery {animation-direction:reverse}
 +.lm-wings {display:flex;overflow:hidden}
-+.lm-wings svg {width:50%;height:100%;transform-origin:0 50%;overflow:visible;
-+  animation:lm-wing 0.86s linear both}
-+.lm-wings svg:first-child {scale:-1 1;transform-origin:0 50%;position:absolute;left:50%}
++.lm-wings svg {
++  width:50%;height:100%;transform-origin:0 50%;overflow:visible;
++  animation:lm-wing .32s cubic-bezier(.16,.66,.28,1) backwards;
++}
++.lm-wings svg:first-child {scale:-1 1;position:absolute;left:50%}
 +.lm-wings svg:last-child {margin-left:50%}
-+.lm-passage[data-outward=true] .lm-wings svg {animation-name:lm-return}
-+.lm-scribe {stroke-dasharray:1;animation:lm-cast 0.77s cubic-bezier(.16,.69,.31,1) both}
++.lm-passage[data-outward=true] .lm-wings {--wing-scale:.79}
++.lm-scribe {stroke-dasharray:1;animation:lm-cast .36s ease-out backwards}
++.lm-face {
++  text-align:center;position:relative;width:min(78vw,112vh,1360px);
++  background:radial-gradient(ellipse closest-side,var(--lm-halo),transparent);
++}
++.lm-face svg {width:100%;display:block;overflow:visible}
 +.lm-face .lm-relic {
 +  display:block;width:8.25%;aspect-ratio:1;position:absolute;left:45.875%;top:0;
 +  filter:url("#meridian-line-gilt") drop-shadow(0 0 4px var(--lm-halo));
 +  margin-top:5.987%;background:url("./assets/ui/meridian-marks.webp") var(--lm-crest)/415% 415% no-repeat;
-+  animation:lm-seat 0.76s ease-out both;
++  animation:lm-seat .35s cubic-bezier(.14,.81,.24,1) backwards;
 +}
-+@keyframes lm-traverse {from{transform:scale(1.22) translateY(1.4%)}to{transform:scale(1)}}
-+@keyframes lm-seat {
-+  from{opacity:.65;transform:scale(1.35) rotate(-18deg)}
-+  33%,55%{opacity:1;transform:none}
-+  83%,to{opacity:0;transform:scale(1.19)}
-+}
-+@keyframes lm-wing {
-+  from{transform:translateX(59%) scale(1.39);animation-timing-function:cubic-bezier(.12,.55,.18,1)}
-+  35%,48%{transform:none;animation-timing-function:cubic-bezier(.48,.06,.28,1)}
-+  to{transform:translateX(90%) scale(1.55)}
-+}
-+@keyframes lm-return {
-+  from{transform:translateX(38%) scale(1.8);animation-timing-function:cubic-bezier(.17,.69,.27,1)}
-+  34%,48%{transform:none;animation-timing-function:cubic-bezier(.38,.19,.31,.83)}
-+  to{transform:translateX(87%) scale(.8)}
-+}
-+@keyframes lm-cast {from{stroke-dashoffset:1}38%,51%{stroke-dashoffset:0}to{stroke-dashoffset:-1}}
-+
-+.lm-passage .lm-face strong {position:absolute;left:0;right:0;top:100%;margin-top:0}
-+.lm-passage .lm-face strong::after {width:min(12em,65%)}
-+.lm-passage[data-room=home] .lm-face strong {text-shadow:0 2px 4px #050e18,0 0 15px #030813}
-+.lm-passage .lm-bridge {opacity:.95}
-+.lm-face {
-+  text-align:center; position:relative;
-+  width:min(74vw,105vh,1220px);
-+  background:radial-gradient(ellipse closest-side,var(--lm-halo),transparent);
-+}
-+.lm-face svg {width:100%;display:block;overflow:visible;}
 +.lm-face strong {
-+  display:block; margin-top:-.18em; padding-left:.19em;
-+  font:500 clamp(23px,1.84vw,38px)/1.45 var(--font-heading);letter-spacing:.19em;
-+  text-shadow:0 3px 12px #02080b,0 0 20px #ffc57455;
-+  animation:lumiere-inscription 0.76s ease both;
++  position:absolute;left:0;right:0;top:119%;padding-left:.18em;
++  font:600 clamp(24px,2vw,44px)/1.45 var(--font-heading);letter-spacing:.18em;
++  color:#fff2d9;text-shadow:0 2px 4px #020713,0 0 12px #02080b,0 0 26px #060e1c;
++  animation:lm-inscription .26s .075s cubic-bezier(.19,.72,.31,1) backwards;
 +}
 +.lm-face strong::after {
-+  content:""; display:block; height:1px; width:13em; margin:.55em auto 0;
++  content:"";display:block;height:1px;width:min(13em,74%);margin:.55em auto 0;
 +  background:linear-gradient(90deg,transparent,#a78651,#ffe198,#a78651,transparent);
++  animation:lm-bridge .38s .08s ease-out backwards;
 +}
 +.lm-face strong::before {
-+  content:""; position:absolute; bottom:-.075em; left:50%; width:.2em;height:.2em;
-+  background:#ffe9b6; transform:translateX(-50%) rotate(45deg);
-+  outline:1px solid #c9a763; outline-offset:3px; box-shadow:0 0 12px 2px #fbc67699;
++  content:"";position:absolute;bottom:-.075em;left:50%;width:.2em;height:.2em;
++  background:#ffe9b6;transform:translateX(-50%) rotate(45deg);
++  outline:1px solid #c9a763;outline-offset:3px;box-shadow:0 0 12px 2px #fbc67699;
 +}
-+.lm-face .lm-constellation {
-+  animation:lumiere-constellation 0.70s cubic-bezier(.19,.76,.29,1) both;
-+  mask-image:linear-gradient(#000 29%,transparent 79%);
++.lm-constellation {
++  opacity:.42;animation:lm-constellation .48s cubic-bezier(.19,.76,.29,1) backwards;
++  mask-image:linear-gradient(#000 32%,transparent 73%);
 +}
-+.lm-face .lm-spark {
-+  animation:lumiere-spark 0.61s cubic-bezier(.13,.53,.2,1) both;
++.lm-rose {animation:lm-rose .54s cubic-bezier(.14,.7,.19,1) backwards}
++.lm-bezel {animation:lm-bezel .36s cubic-bezier(.14,.74,.29,1) backwards}
++.lm-needle {animation:lm-needle .56s cubic-bezier(.12,.72,.22,1) backwards}
++.lm-bridge {animation:lm-bridge .38s cubic-bezier(.12,.74,.36,1) backwards}
++.lm-spark {
++  opacity:0;animation:lm-spark .64s .12s cubic-bezier(.19,.55,.21,1) backwards;
 +  filter:drop-shadow(0 0 5px #ffcf70);
 +}
-+.lm-face .lm-bezel {animation:lumiere-bezel 0.75s cubic-bezier(.14,.74,.29,1) both}
-+.lm-face .lm-needle {animation:lumiere-needle 0.75s cubic-bezier(.17,.75,.29,1) both}
-+.lm-face .lm-bridge {animation:lumiere-bridge 0.71s cubic-bezier(.12,.74,.36,1) both}
-+@keyframes lumiere-passage {0%{opacity:.14}28%,51%{opacity:1}100%{opacity:0}}
-+@keyframes lumiere-bezel {
-+  0%{transform:rotate(-45deg) scale(.67)}
-+  39%,60%{transform:rotate(0) scale(1);opacity:1}
-+  to{transform:rotate(35deg) scale(1.36);opacity:0}
++.lm-passage.lm-open {animation:lm-unveil .44s ease-in-out both}
++.lm-open .lm-wings svg {animation:lm-part .46s cubic-bezier(.55,.03,.32,1) both}
++.lm-open .lm-face {animation:lm-rise .34s ease-in both}
++.lm-open[data-outward=true] .lm-face {--exit-scale:.86}
++@keyframes lm-close {from{opacity:.18}to{opacity:1}}
++@keyframes lm-unveil {from{opacity:1}to{opacity:0}}
++@keyframes lm-rise {to{opacity:0;transform:scale(var(--exit-scale,1.19))}}
++@keyframes lm-traverse {from{transform:scale(1.16) translateY(1.4%)}to{transform:scale(1)}}
++@keyframes lm-wing {from{transform:translateX(55%) scale(var(--wing-scale,1.32))}}
++@keyframes lm-part {to{transform:translateX(88%) scale(var(--wing-scale,1.42))}}
++@keyframes lm-cast {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
++@keyframes lm-seat {from{opacity:.35;transform:scale(1.55) rotate(-18deg)}72%{transform:scale(.94)}}
++@keyframes lm-bezel {from{transform:rotate(-45deg) scale(.67)}}
++@keyframes lm-needle {from{transform:rotate(145deg)}74%{transform:rotate(-5deg)}}
++@keyframes lm-bridge {from{transform:scaleX(.08);opacity:0}}
++@keyframes lm-spark {
++  from{transform:translateX(71px);opacity:0}
++  31%{opacity:1}
++  to{transform:translateX(358px);opacity:0}
 +}
-+@keyframes lumiere-needle {from{transform:rotate(132deg)}40%,55%{transform:rotate(0)}to{transform:rotate(-41deg)}}
-+@keyframes lumiere-bridge {from{transform:scaleX(.15);opacity:0}44%,60%{transform:scaleX(1);opacity:1}to{transform:scaleX(1.33);opacity:0}}
-+@keyframes lumiere-spark {
-+  0%,23%{transform:translateX(71px);opacity:0}
-+  44%{opacity:.95}
-+  to{transform:translateX(335px);opacity:0}
-+}
-+@keyframes lumiere-constellation {
-+  from{opacity:0;transform:rotate(-18deg) scale(.7)}
-+  36%,57%{opacity:.32;transform:rotate(0) scale(1)}
-+  to{opacity:0;transform:rotate(7deg) scale(1.23)}
-+}
-+@keyframes lumiere-inscription {from{opacity:0;translate:0 9px}32%,64%{opacity:1;translate:0 0}to{opacity:0;translate:0 -6px}}
-+/* A per-user override applies only to the travel crest. The battle sheet
-+   shortens every animation on reduced-motion systems, including SVGs. */
++@keyframes lm-rose {from{transform:rotate(-32deg) scale(.58);opacity:0}}
++@keyframes lm-constellation {from{opacity:0;transform:rotate(19deg) scale(.68)}}
++@keyframes lm-inscription {from{opacity:0;translate:0 12px;letter-spacing:.36em}}
++/* The battle stylesheet reduces all animations to .01ms. Restore motion
++   only inside an explicitly requested preview or an opted-in crest. */
 +@media (prefers-reduced-motion:reduce){
-+  .lm-passage:not([data-play=always]){display:none}
-+  .lm-passage[data-play=always] {
-+    &, & .lm-scenery, & .lm-wings svg {animation-duration:.86s!important}
-+    & .lm-scribe {animation-duration:.77s!important}
-+    & .lm-relic, & strong {animation-duration:.76s!important}
-+    & .lm-constellation {animation-duration:.70s!important}
-+    & .lm-spark {animation-duration:.61s!important}
-+    & .lm-bezel, & .lm-needle {animation-duration:.75s!important}
-+    & .lm-bridge {animation-duration:.71s!important}
-+  }
++  .lm-passage:not([data-play=always]) {display:none}
++  .lm-passage[data-play=always] {animation-duration:.27s!important}
++  .lm-passage[data-play=always].lm-open {animation-duration:.44s!important}
++  .lm-passage[data-play=always] * {animation-duration:.36s!important}
++  .lm-passage[data-play=always] .lm-scenery {animation-duration:.98s!important}
++  .lm-passage[data-play=always] .lm-spark {animation-duration:.64s!important}
 +}
-+body[data-ui-effects=reduced] .lm-passage:not([data-play=always]), body:not(.town-shell) .lm-passage {display:none}
++body[data-ui-effects=reduced] .lm-passage:not([data-play=always]),body:not(.town-shell) .lm-passage {display:none}
 +#settings #travel-effects-row[hidden]{display:none!important}
 +#settings #travel-sample::before{content:"▶";margin-right:.45em;font-size:.74em;color:#eccc8c}
-+#settings #travel-sample:disabled{opacity:.48}
 +#settings #travel-effects-row .settings-option-actions{display:flex;flex-wrap:wrap}
 +#settings #travel-effects-row .settings-option-actions button{white-space:nowrap}
 +@media (max-width:899px), (max-height:539px){
 +  .lm-face{width:min(94vw,118vh)}
 +  .lm-face strong{font-size:clamp(15px,4vh,22px)}
 +}
-+/* Limit the cost of compositing a large, zoomed image on high-DPI screens.
-+   The moving leaves and crest still use the same 860 ms timeline. */
 +.lm-passage[data-large] .lm-scenery{animation:none}
 +.lm-passage[data-large] .lm-spark{filter:none}
 +.lm-passage[data-large] .lm-wings{contain:paint}
 +.lm-passage[data-large] .lm-wings svg{will-change:transform}
 +.lm-passage[data-large] .lm-scribe{animation:none}
++
++/* A short engraved sweep for the book screens. Never covers native dialogs. */
++.lm-leaf {
++  position:fixed;inset:0;z-index:1498;pointer-events:none;overflow:hidden;
++  background:linear-gradient(100deg,#061521ee,#142e40aa 52%,transparent);
++  animation:lm-leaf .55s ease-out both;
++}
++.lm-leaf::before,.lm-leaf::after {
++  content:"";position:absolute;top:0;left:0;width:100%;height:100%;
++  background:linear-gradient(90deg,transparent 30%,#81c0e630 48%,#ffdd97 49.93%,#fff4d3 50%,transparent 50.1%),
++    radial-gradient(ellipse 2.3% 19% at center,#fff4ce,transparent 68%);
++  transform:skewX(-12deg);
++  animation:lm-edge .55s cubic-bezier(.22,.68,.32,1) both;
++}
++.lm-leaf::after {animation-delay:45ms;opacity:.45}
++.lm-leaf[data-return] {scale:-1 1}
++@keyframes lm-leaf {0%,23%{opacity:1}to{opacity:0}}
++@keyframes lm-edge {from{translate:-63% 0}to{translate:65% 0}}
 +/* A brief glint traces the new tab. Keep shortcut labels and disabled-state
 +   explanations untouched, including the UI effects preference itself. */
 +@media (min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference) {
@@ -1294,7 +1288,7 @@
  </head>
  <body data-screen="opening">
   <dialog id="opening-movie-dialog" aria-label="オープニング動画"><video id="opening-movie" src="./assets/title/opening.mp4" preload="none" playsinline></video><button id="opening-movie-close" type="button" data-silent-sound>スキップ・タイトルへ戻る</button></dialog>
-@@ -783,6 +1142,7 @@
+@@ -783,6 +1136,7 @@
            <h1 class="home-title-logo">コタマの冒険</h1>
            <span>Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール</span>
          </div>
@@ -1302,7 +1296,7 @@
          <nav id="home-service-menu" aria-label="ホームの行き先">
            <p class="facility-scene-name">ホーム</p>
            <button data-screen="guild" type="button">ギルド <small>仲間募集・編成</small></button>
-@@ -1063,6 +1423,15 @@
+@@ -1063,6 +1417,15 @@
              <h3>表示<span class="settings-heading-en">DISPLAY</span></h3>
              <div class="settings-row ui-size-setting"><div class="settings-row-label"><span id="ui-size-label">拠点の文字サイズ</span><small>街や施設画面の文字の大きさを切り替えます。</small></div><div class="settings-option-actions" role="group" aria-labelledby="ui-size-label"><button class="secondary-button" type="button" data-ui-text-size="small" aria-pressed="false">小</button><button class="secondary-button" type="button" data-ui-text-size="normal" aria-pressed="true">標準</button><button class="secondary-button" type="button" data-ui-text-size="large" aria-pressed="false">大</button></div></div>
              <div class="settings-row ui-size-setting"><div class="settings-row-label"><span id="ui-effects-label">演出量</span><small>少なめ：戦闘の装飾・画面切替・通知の動きを抑えます。</small></div><div class="settings-option-actions" role="group" aria-labelledby="ui-effects-label"><button class="secondary-button" type="button" data-ui-effects="normal" aria-pressed="true">標準</button><button class="secondary-button" type="button" data-ui-effects="reduced" aria-pressed="false">少なめ</button></div></div>
@@ -1318,7 +1312,7 @@
              <div class="settings-row"><div class="settings-row-label"><span>全画面</span><small>画面いっぱいに表示します。もう一度押すと戻ります。</small></div><button class="secondary-button settings-command" type="button" data-settings-command="adventure-fullscreen">全画面に切り替える</button></div>
            </section>
            <section id="settings-game" class="settings-section settings-options" data-settings-panel hidden>
-@@ -4553,6 +4922,1688 @@
+@@ -4553,6 +4916,1688 @@
  }
  
  </style>
@@ -3278,16 +3272,23 @@
    const lock=new AbortController();
    const swallow=e=>{
      if(e.type==="keydown"&&(e.altKey||e.ctrlKey||e.metaKey))return;
-@@ -1025,7 +1058,7 @@
+@@ -1024,8 +1057,13 @@
+   }
    setTimeout(()=>{
      try{if(state.screen===from&&!activeEvent&&!townIntroPhase())showScreen(name);}
-     finally{lock.abort();curtain.hidden=true;townTravelPending=false;}
+-    finally{lock.abort();curtain.hidden=true;townTravelPending=false;}
 -  },reducedUiEffects()?0:265);
++    finally{
++      lock.abort();
++      curtain.hidden=true;
++      townTravelPending=false;
++      lumierePassage.finishTravel(name);
++    }
 +  },curtain.classList.contains("lm-etched")?336:reducedUiEffects()?0:265);
  }
  
  // New adventures only. Existing saves without this opt-in flag are never rewound.
-@@ -1105,33 +1138,54 @@
+@@ -1105,33 +1143,54 @@
    const arrival=phase==="arrival";
    if(arrival&&townArrivalOpeningPending){townArrivalOpeningPending=false;playTownArrivalOpening(()=>townIntroResume());return;}
    const id=arrival?"town-arrival-intro":"town-arrival-preparation";
@@ -3359,7 +3360,7 @@
  function townIntroConfirmFormation(){
    if(townIntroPhase()!=="recruit")return false;
    if(!state.party.includes("kotama") || state.party.filter(Boolean).length<4){
-@@ -1154,19 +1208,186 @@
+@@ -1154,19 +1213,186 @@
  
  // Facility greetings rotate per visit and can be dismissed by tapping,
  // so the same line does not pin the screen on every entry.
@@ -3550,7 +3551,7 @@
   el.hidden=false;el.title="タップで閉じる";
   el.onclick=()=>{el.hidden=true;};
  }
-@@ -1346,9 +1567,10 @@
+@@ -1346,9 +1572,10 @@
    const canReport=rows.filter(q=>q.status==="completed").length;
    const hasReport=!!pending||!!town||economyLedger.pendingReports.length>0||canReport>0;
    const board=$("economy-guild-panel");
@@ -3563,7 +3564,7 @@
  }
  function renderCommand(){
    if($("command"))$("command").dataset.townLight=townLight();
-@@ -1395,7 +1617,99 @@
+@@ -1395,7 +1622,99 @@
    const storage=$("inn-storage-button");if(storage){storage.hidden=!KotamaReleaseScope.limited;storage.onclick=()=>window.KotamaInnScene?.openStorage();}
    if(quote){quote.hidden=!KotamaReleaseScope.limited;if(KotamaReleaseScope.limited){const q=economyInnQuote();quote.textContent="宿代 "+q.price+"G"+(q.reason?"（"+q.reason+"）":"")+" ｜ "+q.room;}}
  }
@@ -3663,7 +3664,7 @@
    const home = $("home");
    if (home) {
      home.dataset.townLight=townLight();
-@@ -1588,8 +1902,9 @@
+@@ -1588,8 +1907,9 @@
      // Automatic dialogue, with a per-page advance instead of skipping the whole introduction.
      // 元の自動進行のまま、文字だけ一文字ずつ流す。送り途中のクリックで全文、
      // 全文表示後のクリックで次ページへ。
@@ -3674,7 +3675,7 @@
        setStorySpeakerPortrait(page);
        const line=splitDialogueSpeaker(page);
        setDialogueNameTab($("story-event-name"),line.name);
-@@ -1646,6 +1961,7 @@
+@@ -1646,6 +1966,7 @@
    storyRun++;storySkip=false;storyTyping?.cancel();storyTyping=null;if(storyWake)storyWake();
    const id=activeEvent.id;if(markRead)eventRead[id]=true;activeEvent=null;
    setStorySeniorPortrait(null);setStorySpeakerPortrait(null);
@@ -3682,7 +3683,7 @@
    const modal=$("story-event");if(modal){modal.hidden=true;modal.classList.remove("story-visible");modal.removeAttribute("data-town-intro-dialogue");modal.removeAttribute("data-floor-entry-story");}if($("town-intro-next"))$("town-intro-next").hidden=true;
    const text=$("story-event-text");if(text){text.textContent="";text.classList.remove("story-text-fade","story-text-enter");}
    setDialogueNameTab($("story-event-name"),"");
-@@ -1669,6 +1985,20 @@
+@@ -1669,6 +1990,20 @@
  function playStageEvent(stage,done){const ids={1:"forest-intro",2:"goblin-intro",3:"wolf-intro",4:"dragon-intro",5:"maou-intro"};const ev=stageEvents.find(e=>e.id===ids[stage]&&!e.trigger);if(ev&&!eventRead[ev.id])openEvent(ev,done);else if(done)done();}
  function playStageClearEvent(stage,hiddenBoss,done){const ev=stageEvents.find(e=>e.trigger==="clear"&&(hiddenBoss?e.hiddenBoss===true:e.stage===stage));if(ev&&!eventRead[ev.id])openEvent(ev,done);else if(done)done();}
  function setupStoryEvents(){
@@ -3703,7 +3704,7 @@
    const skip=()=>{if(!activeEvent||activeEvent.nonSkippable)return;if(storyTyping?.isTyping()){storyTyping.finish();return;}if(activeEvent.townIntro){storyWake?.();return;}storySkip=true;if(storyWake)storyWake();};
    $("story-event")?.addEventListener("click",skip);
    $("town-intro-retry")?.addEventListener("click",()=>townIntroRetry?.());
-@@ -1759,8 +2089,27 @@
+@@ -1759,8 +2094,27 @@
    if(typeof levelApplyStats==="function")levelApplyStats(c,base);// [LEVEL]
    return base;
  }
@@ -3732,7 +3733,7 @@
    roster.innerHTML=characters.filter(extIsJobAvailable).map(c=>{const unlocked=extIsJobAvailable(c),chosen=state.party.includes(c.id),full=state.party.filter(Boolean).length>=PARTY_LIMIT,lockNote=!unlocked?extJobUnlockRequirement(c.id):"";return `<article class="character-card selectable ${chosen?"selected":""} ${!unlocked?"locked":""}"><div class="character-art">${getCharacterImage(c)}</div><h3>${esc(c.name)} ${typeof levelBadge==="function"?levelBadge(c):""}</h3><div class="character-stats"><span>HP ${effectiveStats(c).maxHp}</span><span>攻撃 ${effectiveStats(c).attack}</span><span>防御 ${effectiveStats(c).defense}</span><span>速さ ${effectiveStats(c).speed}</span></div>${lockNote?`<p class="job-unlock-note">${esc(lockNote)}</p>`:""}<button class="${chosen?"secondary-button":"primary-button"}" data-toggle-character="${c.id}" ${!unlocked||(!chosen&&full)?"disabled":""}>${!unlocked?"未解放":chosen?"選択中":"編成に加える"}</button></article>`;}).join("");
    selected.querySelectorAll("[data-remove-character]").forEach(b=>b.onclick=()=>removeCharacter(b.dataset.removeCharacter));selected.querySelectorAll("[data-select-slot]").forEach(b=>b.onclick=()=>{formationTargetSlot=Number(b.dataset.selectSlot);setSystemMessage(`空き枠${formationTargetSlot+1}を選択しました。仲間候補を選んでください。`);});roster.querySelectorAll("[data-toggle-character]").forEach(b=>b.onclick=()=>toggleCharacter(b.dataset.toggleCharacter));selected.querySelectorAll("[data-equip]").forEach(sel=>sel.onchange=()=>equipItem(sel.dataset.character,sel.dataset.equip,sel.value));}
  function equipmentSlots(c){return c.id==="samurai"?[["katana1","刀1"],["katana2","刀2"],["accessory1","装飾品1"],["accessory2","装飾品2"]]:[["weapon","武器"],["armor","防具"],["accessory1","装飾品1"],["accessory2","装飾品2"]];}
-@@ -1877,6 +2226,7 @@
+@@ -1877,6 +2231,7 @@
   return "neutral";
  }
  function skillIconMarkup(charId,entry){
@@ -3740,7 +3741,7 @@
   if(!entry)return "";
   const tree=skillTreeDefinitions[charId];
   const nodes=treeNodes(charId);
-@@ -1969,6 +2319,11 @@
+@@ -1969,6 +2324,11 @@
      if(charId==="knight")return [{label:"防御力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
      if(charId==="mage")return [{label:"SP攻撃力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
      if(charId==="warrior"||charId==="samurai")return [{label:"基礎能力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
@@ -3752,7 +3753,7 @@
    }
    if(charId==="kotama"&&node.id==="kotama-shock-spark")return [{label:"SP攻撃の基礎倍率",before:pct(.60+.10*level),after:pct(.60+.10*nextLevel)}];
    if(charId==="kotama"&&node.id==="kotama-shock-bolt")return [{label:"SP攻撃の基礎倍率",before:pct(.90+.10*level),after:pct(.90+.10*nextLevel)}];
-@@ -2136,6 +2491,8 @@
+@@ -2136,6 +2496,8 @@
    setTreeLevel(charId,nodeId,selected.level);
    unlockedSkills[charId]=treeNodes(charId).filter(n=>getTreeLevel(charId,n.id)>0).map(n=>n.id);
    selectedTrainingSkill=nodeId;renderAll();persistAutoSave();
@@ -3761,7 +3762,7 @@
    closeSkillUpgradeDialog({focusTarget:focusAfterRender});
    installSkillUpgradeCommitShield();
    setSystemMessage(c.name+"の「"+node.name+"」をLv."+selected.level+"まで"+(eligibility.level?"強化":"習得")+"しました（"+selected.cost+" 育成SP）。");
-@@ -2159,7 +2516,102 @@
+@@ -2159,7 +2521,102 @@
    setSystemMessage(c.name+"のスキルを振り直しました。育成SPを"+refund+"pt返還し、キャラクターレベルが"+level+"→"+(level-1)+"になりました。");
    return {ok:true,refund,level:level-1};
  }
@@ -3865,7 +3866,7 @@
   const nodes=[],links=[];
   const put=(node,x,y,icon)=>{const point={node,x,y,icon};nodes.push(point);return point;};
   const link=(from,to,requiredLevel=1)=>links.push({from,to,available:level(from.node)>=requiredLevel});
-@@ -2182,11 +2634,12 @@
+@@ -2182,11 +2639,12 @@
    const source=put(tree[route],11,50,route==="a"?"↯":"◇");
    roots(route).forEach((root,i,branch)=>{
     const band=84/branch.length,center=8+band*(i+.5),fork=put(root,40,center,"✦");
@@ -3879,7 +3880,7 @@
   return `<div class="training-ref-scroll"><div class="training-ref-graph" aria-label="スキルの前提関係">
    <div class="training-ref-rings" aria-hidden="true"></div>
    ${links.map(({from,to,available})=>{
-@@ -2215,13 +2668,15 @@
+@@ -2215,13 +2673,15 @@
   const conditionFor=node=>{const ex=(skillTreeExpansionDefinitions[c.id]||[]).find(n=>n.id===node.id);if(ex)return ex.kind==="root"?"派生元SPスキルLv.3・第4ステージ到達":ex.kind==="branch"?"前段階の派生スキルLv.3・第4ステージ到達":"基礎パッシブLv.1以上・第4ステージ到達";if(!isNewTree){if(node===passive)return "第1ステージ到達・キャラクターLv.1";if(node===a||node===b)return `基礎パッシブ取得後・第${stageForLevel(Math.max(getTreeLevel(c.id,node.id)+1,1))}ステージ到達・キャラクターLv.1以上`;return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";}if(node===passive)return "第1ステージ到達";if(node===a||node===b)return "基礎マスタリーLv.1以上・第2ステージ到達";return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";};
   const canUpgrade=node=>getTrainingUpgradeEligibility(c.id,node.id).allowed;
   const stateLabel=node=>{const lv=getTreeLevel(c.id,node.id),expansion=(skillTreeExpansionDefinitions[c.id]||[]).some(n=>n.id===node.id),max=expansion?(node.kind==="root"?3:1):(isNewTree?10:(node===a||node===b?5:1));if(lv>=max)return "最大レベル";return canUpgrade(node)?(lv>0?"強化可能":"取得可能"):"条件未達成";};
@@ -3896,7 +3897,7 @@
    }
    return `<button type="button" class="skill-node-select skill-${available?"available":lv>0?"opened":"locked"} ${selected?"selected":""}" data-select-skill="${node.id}" aria-pressed="${selected}" title="${esc(node.name)} Lv.${lv}/${max}"><span class="skill-node-name">${skillIconMarkup(c.id,node)}${esc(node.name)}</span><span class="skill-node-level"><span class="skill-level-current">${lv}</span><span class="skill-level-divider"> / </span>${max}</span></button>`;
   };
-@@ -2239,6 +2694,21 @@
+@@ -2239,6 +2699,21 @@
    // Inventory training uses the same skill-tree design as home; only the
    // roster (party members) and the gear workshop stay field-specific.
    const expansions=skillTreeExpansionDefinitions[c.id]||[];
@@ -3918,7 +3919,7 @@
    const routes=[["base","基本ルート"],...["a","b"].filter(side=>expansions.some(n=>n.kind==="root"&&n.sourceNode===side)).map(side=>[side,`SP ${side.toUpperCase()}`]),...(expansions.some(n=>n.kind==="solo")?[["solo","独立スキル"]]:[])];
    if(!routes.some(([route])=>route===trainingTownRoute))trainingTownRoute="base";
    const learned=treeNodes(c.id).filter(n=>getTreeLevel(c.id,n.id)>0);
-@@ -2246,7 +2716,9 @@
+@@ -2246,7 +2721,9 @@
    if(!fieldTraining){if(trainingContext==="skills"&&trainingTownView==="gear")trainingTownView="tree";if(trainingContext!=="skills")trainingTownView="gear";}
    const refView=fieldTraining?(trainingTownView==="learned"?"learned":"tree"):trainingTownView;
    const description=selectedNode.desc||selectedExpansion?.skill?.description||"";
@@ -3929,7 +3930,7 @@
      <div class="training-ref-roster">
       <div class="training-character-tabs" aria-label="強化する仲間">${characterTabs}</div>
       <span class="training-ref-points">育成SP <b>${points}</b></span>
-@@ -2261,18 +2733,19 @@
+@@ -2261,18 +2738,19 @@
       </aside>
       ${refView==="tree"?`<section class="training-ref-tree" aria-label="${esc(c.name)}のスキルツリー">
        <div class="training-ref-routes" aria-label="スキル系統">${routes.map(([route,label])=>`<button type="button" data-training-route="${route}" aria-pressed="${route===trainingTownRoute}">${label}</button>`).join("")}</div>
@@ -3954,7 +3955,7 @@
      </div>
     </div>`;
    const scroll=box.querySelector(".training-ref-scroll");
-@@ -2298,6 +2771,11 @@
+@@ -2298,6 +2776,11 @@
    selectedTrainingSkill=null;
    if(!fieldTraining)trainingTownRoute="base";
   }));
@@ -3966,7 +3967,7 @@
   box.querySelectorAll("[data-select-skill]").forEach(btn=>btn.onclick=()=>selectTrainingControl("select-skill",btn.dataset.selectSkill,()=>{
    selectedTrainingSkill=btn.dataset.selectSkill;
   }));
-@@ -2592,7 +3070,18 @@
+@@ -2592,7 +3075,18 @@
  });$("start-button")?.addEventListener("click",()=>{if(townIntroPhase()||state.screen!=="home")return;if(state.party.filter(Boolean).length<4){$("start-warning").textContent="戦闘を始めるには仲間を4〜5人編成してください。";sound("error");return;}if(typeof fieldStartFromHome==="function"){fieldStartFromHome();return;}// [FIELD] フィールドから冒険を始める
  if(!state.firstStageStarted){startBattle(1);return;}openStageSelectDialog();});setupAudioSettings();$("save-button")?.addEventListener("click",saveGame);$("load-button")?.addEventListener("click",openLoadDialog);$("skip-button")?.addEventListener("click",()=>{battleSpeed=battleSpeed===1?2:1;battleState.fast=battleSpeed===2;syncBattleSpeedUI();persistAudioSettings();setSystemMessage(battleSpeed===2?"戦闘速度を2.0倍にしました。":"戦闘速度を1.0倍に戻しました。");});$("list-button")?.addEventListener("click",()=>{const m=$("list-menu");m.hidden=!m.hidden;$("list-button").setAttribute("aria-expanded",String(!m.hidden));updateListMenuForScreen();});document.addEventListener("click",e=>{const m=$("list-menu"),b=$("list-button");if(!m||m.hidden)return;const target=e.target;if(m.contains(target)||b?.contains(target))return;m.hidden=true;b?.setAttribute("aria-expanded","false");});const openSkills=view=>{if(townIntroPhase()||!townScreens.has(state.screen))return;showScreen("training",view==="learned"?"learned":"tree");};
  $("skills-menu-button")?.addEventListener("click",()=>{openSkills("tree");$("list-menu").hidden=true;});
@@ -3986,7 +3987,7 @@
  document.querySelectorAll("[data-skills-view]").forEach(b=>b.addEventListener("click",()=>{trainingTownView=b.dataset.skillsView;document.querySelectorAll("[data-skills-view]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderProgressionPanel();}));
  $("compendium-menu-button")?.addEventListener("click",()=>{showScreen("compendium");$("list-menu").hidden=true;});$("achievements-menu-button")?.addEventListener("click",()=>{showScreen("achievements");$("list-menu").hidden=true;});$("save-dialog-close")?.addEventListener("click",()=>$("save-dialog").hidden=true);$("load-dialog-close")?.addEventListener("click",()=>$("load-dialog").hidden=true);$("new-game-button")?.addEventListener("click",startNewGameFromLoad);$("save-dialog")?.addEventListener("click",e=>{if(e.target===$("save-dialog"))$("save-dialog").hidden=true;});$("load-dialog")?.addEventListener("click",e=>{if(e.target===$("load-dialog"))$("load-dialog").hidden=true;});}
  
-@@ -4943,6 +5432,7 @@
+@@ -4943,6 +5437,7 @@
  function townMissionPurpose(areaNumber){
   if(story6fPendingReport())return "組合へ帰還を報告する";
   if(stageCleared[areaNumber])return "迷宮へ再出発する";
@@ -3994,7 +3995,7 @@
   return "迷宮へ出発する";
  }
  function missionSummaryHtml(summary){
-@@ -5325,3 +5815,588 @@
+@@ -5325,3 +5820,645 @@
    if(receipt.words)original.append(part("span","receipt-words",receipt.words));
    return choice;
  }
@@ -4007,23 +4008,24 @@
 +  // The crest is independent of the desktop layout. A zoomed or split
 +  // desktop browser can draw it even when the full panels cannot fit.
 +  const travelScreen = matchMedia("(min-width:900px) and (min-height:540px), (any-pointer:fine)");
++  // Remote desktops can report no pointer, even with a physical mouse.
++  const canShowTravel = () => travelScreen.matches || navigator.maxTouchPoints===0;
 +  const systemMotion = matchMedia("(prefers-reduced-motion:reduce)");
 +  let travelMode = "auto";
-+  const crestEnabled = () => travelScreen.matches && (travelMode==="always" || !reducedUiEffects());
++  const crestEnabled = () => canShowTravel() && (travelMode==="always" || !reducedUiEffects());
 +  function syncTravel() {
 +    const row=$("travel-effects-row");
 +    if(!row)return;
-+    row.hidden=!travelScreen.matches;
++    row.hidden=!canShowTravel();
 +    for(const b of row.querySelectorAll("[data-travel-mode]"))
 +      b.setAttribute("aria-pressed",String(b.dataset.travelMode===travelMode));
-+    $("travel-sample").disabled=!crestEnabled();
 +    const message = travelMode==="always" ? "端末や演出量の設定に関わらず、移動の紋章だけを再生します。"
-+      : uiEffects==="reduced" ? "演出量が「少なめ」のため停止中です。"
-+      : systemMotion.matches ? "端末の設定で動きが抑えられています。「常に再生」で紋章を表示できます。"
++      : uiEffects==="reduced" ? "演出量は「少なめ」です。「試す」で一度だけ再生できます。"
++      : systemMotion.matches ? "端末の設定で停止中です。「試す」で一度だけ再生できます。"
 +      : "街や施設へ移動するときに紋章を再生します。";
 +    const status=$("travel-effects-status");
 +    if(status.textContent!==message)status.textContent=message;
-+    if(!crestEnabled())clear();
++    if(!canShowTravel() || (!crestEnabled() && !passage?.hasAttribute("data-sample")))clear();
 +  }
 +  function setupTravel() {
 +    const row=$("travel-effects-row");
@@ -4098,21 +4100,63 @@
 +    node.insertAdjacentHTML("afterbegin",'<div class="lm-scenery"></div><div class="lm-wings">'+leaf+leaf+'</div>');
 +    node.querySelector(".lm-face").insertAdjacentHTML("beforeend",'<i class="lm-relic"></i>');
 +  }
-+  let passage, expiry;
++  // Twelve lancets turn against the minute scale. The title sits below the ring.
++  const rose = Array.from({length:12},(_,i)=>
++    '<g transform="rotate('+i*30+')">'+
++    '<path d="M-17 -65Q-18 -84 0 -106Q18 -84 17 -65M-11 -67Q-11 -80 0 -95Q11 -80 11 -67" opacity=".64"/>'+
++    '<path d="M0 -101L2 -93L0 -88L-2 -93Z" fill="#ffe7b4"/>'+
++    '<circle cy="-78" r="3" fill="#12364c"/></g>').join("");
++  let passage, expiry, releaseTimer, revealFrame, leaf;
++  function clearLeaf(){
++    leaf?.remove();
++    leaf=null;
++  }
++  function turnLeaf(back){
++    const sheet=document.createElement("div");
++    sheet.className="lm-leaf";
++    sheet.setAttribute("aria-hidden","true");
++    if(back)sheet.dataset.return="";
++    sheet.addEventListener("animationend",e=>{
++      if(e.target===sheet && sheet===leaf)clearLeaf();
++    });
++    leaf=sheet;
++    document.body.append(sheet);
++    setTimeout(()=>{if(leaf===sheet)clearLeaf();},850);
++  }
 +  function clear() {
 +    clearTimeout(expiry);
++    clearTimeout(releaseTimer);
++    cancelAnimationFrame(revealFrame);
 +    passage?.remove();
 +    passage = null;
 +    $("town-location-curtain")?.classList.remove("lm-etched");
 +  }
++  // Keep the crest at rest during a slow first paint or synchronous room
++  // render. The router releases input independently at the usual time.
++  function unveil(node) {
++    revealFrame=requestAnimationFrame(()=>{
++      revealFrame=requestAnimationFrame(()=>{
++        releaseTimer=setTimeout(()=>{
++          if(passage!==node)return;
++          node.classList.add("lm-open");
++          // Some user styles disable animation events entirely.
++          clearTimeout(expiry);
++          expiry=setTimeout(clear,600);
++        },180);
++      });
++    });
++  }
 +  function begin(curtain,name) {
 +    clear();
-+    if(!crestEnabled() || !devices[name] || (curtain && townIntroPhase()))return;
++    clearLeaf();
++    const sample=!curtain;
++    if(!devices[name] || (!sample && (!crestEnabled() || townIntroPhase())))return;
 +    const [ink,halo] = devices[name];
 +    const node = document.createElement("div");
 +    node.className = "lm-passage";
 +    node.dataset.room = name;
-+    node.dataset.play = travelMode;
++    node.dataset.play = sample ? "always" : travelMode;
++    if(sample)node.dataset.sample="";
 +    if(innerWidth*innerHeight*devicePixelRatio**2>3400000)node.dataset.large="";
 +    node.setAttribute("aria-hidden","true");
 +    node.style.setProperty("--lm-halo",halo);
@@ -4120,6 +4164,7 @@
 +    node.innerHTML = '<div class="lm-face"><svg viewBox="-450 -91 900 182" fill="none" stroke="#dcbb7d" stroke-width="1">'+
 +      '<defs><linearGradient id="lm-brass" gradientUnits="userSpaceOnUse" x1="73" x2="422"><stop stop-color="#e7c381"/><stop offset=".38" stop-color="#b48f53"/><stop offset="1" stop-color="#e2bd7a" stop-opacity="0"/></linearGradient></defs>'+
 +      '<g class="lm-constellation" stroke="'+ink+'" stroke-width=".75">'+constellations[name]+'</g>'+
++      '<g class="lm-rose" stroke="'+ink+'" stroke-width=".75"><circle r="68"/><circle r="86" stroke-dasharray="1 4" opacity=".6"/>'+rose+'</g>'+
 +      '<g class="lm-bridge">'+sides+'</g>'+
 +      '<g class="lm-bezel"><circle r="64" stroke-opacity=".66"/><circle r="53" stroke-opacity=".55"/><circle r="45" fill="#081824c9"/>'+
 +      '<path d="M0 -72L72 0L0 72L-72 0Z" stroke-opacity=".6"/><path d="M0 -83L6 -66L0 -57L-6 -66ZM0 83L6 66L0 57L-6 66Z" fill="#112535"/>'+
@@ -4128,19 +4173,13 @@
 +    node.querySelector("strong").textContent = TOWN_LOCATION_NAMES[name];
 +    glassHouse(node,name);
 +    node.addEventListener("animationend",e=>{
-+      if(e.target===node && passage===node)clear();
-+    });
-+    node.addEventListener("animationstart",e=>{
-+      if(e.target!==node || passage!==node)return;
-+      clearTimeout(expiry);
-+      expiry=setTimeout(clear,1500);
++      if(e.target===node && e.animationName==="lm-unveil" && passage===node)clear();
 +    });
 +    curtain?.classList.add("lm-etched");
 +    document.body.append(node);
-+    passage = node;
-+    // First paint can take longer than the entire animation on software
-+    // renderers. Only use this deadline if animationstart never arrives.
-+    expiry = setTimeout(clear,5000);
++    passage=node;
++    expiry=setTimeout(clear,5000);
++    if(sample)releaseTimer=setTimeout(()=>unveil(node),480);
 +  }
 +
 +  // Paint from the gutter toward the contents. The mask never changes hit
@@ -4165,6 +4204,7 @@
 +  function stop() {
 +    for(const a of running)a.cancel();
 +    running.clear();
++    clearLeaf();
 +  }
 +  function paint(root,selector,stroke,delay=0,step=17,duration=305) {
 +    let n=0;
@@ -4184,9 +4224,16 @@
 +  function arrive(root,from,to) {
 +    stop();
 +    if(passage?.dataset.room!==to)clear();
-+    if(from===to || !city(to) || !city(from) || !allowed() || !root.animate)return;
++    if(from===to || !city(to) || !city(from) || townIntroPhase() || reducedUiEffects())return;
 +    if(to==="training" && trainingContext==="skills")return;
-+    const draw=(...args)=>paint(root,...args);
++    const returning=townTravelScreens.has(to);
++    if(!passage && canShowTravel() && townScreens.has(from) && townScreens.has(to) &&
++       (!returning || !townTravelScreens.has(from)))turnLeaf(returning);
++    if(!desktop?.matches || !root.animate)return;
++    // Let the new room emerge behind the parting glass. Keep all hit
++    // targets stationary, and drop the delay immediately on user input.
++    const delay=passage?285:0;
++    const draw=(selector,stroke,start=0,...args)=>paint(root,selector,stroke,start+delay,...args);
 +    if(townTravelScreens.has(to)){
 +      const menu=to==="training"?"#workshop-service-menu":to==="association"?".town-room-actions":"#"+to+"-service-menu";
 +      draw(menu+" > button:not([hidden])","rule",55,20,290);
@@ -4302,7 +4349,13 @@
 +    if(!desktop || typeof MutationObserver==="undefined")return;
 +    setupTravel();
 +    // Yield the view to the first intentional input once the route is ready.
-+    const finishGlass=()=>{ if(passage && !townTravelPending)clear(); };
++    const finishGlass=e=>{
++      if(e.repeat || e.isComposing || townTravelPending)return;
++      if(passage || leaf){clear();stop();}
++    };
++    document.addEventListener("visibilitychange",()=>{
++      if(document.hidden){clear();stop();}
++    });
 +    document.addEventListener("pointerdown",finishGlass,true);
 +    document.addEventListener("keydown",finishGlass,true);
 +    desktop.addEventListener?.("change",()=>{if(!allowed())stop();});
@@ -4335,7 +4388,12 @@
 +      });
 +    },true);
 +  },{once:true});
-+  return {begin,arrive};
++  function finishTravel(name){
++    if(!passage)return;
++    if(state.screen!==name || passage.dataset.room!==name)clear();
++    else unveil(passage);
++  }
++  return {begin,arrive,finishTravel};
 +})();
 +
 +/* Nocturne • observatory */
