@@ -109,6 +109,32 @@ jobs:
           assert hashes('verified')==hashes('final-public')
           print('Only the three reviewed runtime files changed; released assets are unchanged.')
           PYVERIFY
+      - name: Apply reviewed inn workshop and scenic facility UI
+        run: |
+          set -euo pipefail
+          mv bundle-report.json prior-facility-report.json
+          mv final-public debug-public
+          python3 tools/approved_inn_20261231.py debug-public > facility-patch-report.json
+          node --check debug-public/script.js
+          node --check debug-public/npc-portraits.js
+          node --check debug-public/facility-scene.js
+          tar -C debug-public -czf approved-facility.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive approved-facility.tar.gz --out final-public --report bundle-report.json --source 6258102d45d872424e774f5e7167675d78fd65ad
+          python3 tools/validate_public_bundle.py final-public bundle-report.json
+          python3 - <<'PYVERIFY'
+          import json,pathlib,hashlib
+          before,after=[json.load(open(x)) for x in ('prior-facility-report.json','bundle-report.json')]
+          b,a=[{f['path']:f['sha256'] for f in r['files']} for r in (before,after)]
+          changes=json.load(open('facility-patch-report.json'))
+          assert b.keys()==a.keys() and len(a)==869
+          assert {p:a[p] for p in b if b[p]!=a[p]}=={v['file']:v['after'] for v in changes}
+          for v in changes: assert b[v['file']]==v['before']
+          assert after['source_revision']=='6258102d45d872424e774f5e7167675d78fd65ad'
+          def hashes(root):
+              return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
+          assert hashes('debug-public')==hashes('final-public')
+          print('Exact reviewed four-file update, all background art unchanged.')
+          PYVERIFY
       - name: Install browser verification tools
         run: |
           python3 -m pip install playwright
@@ -126,6 +152,18 @@ jobs:
             debug-patch-report.json
             bundle-report.json
             debug-server.log
+          retention-days: 3
+      - name: Verify inn and workshop and capture facility screens
+        run: |
+          python3 tools/qa_inn_20261231.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inn-workshop-facility-qa
+          path: |
+            inn-qa
+            facility-patch-report.json
+            bundle-report.json
           retention-days: 3
       - name: Configure Pages
         uses: actions/configure-pages@v5
