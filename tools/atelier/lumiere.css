@@ -1,0 +1,80 @@
+/* Replacing the two-layer vignette with a single illustration used to leave
+   the image on the first layer's auto/repeat defaults. Keep one optical centre. */
+body.town-shell:not([data-town-intro]):has(#npc-talk-dialog[open])
+  :is(#guild,#inn,#command,#training,#shop.shop-shelf-ui).active::before,
+body.town-shell #town.active .town-street-backdrop,
+body.town-shell #association.active .town-room-scene {
+  background-repeat:no-repeat!important;
+  background-position:50% 50%!important;
+  background-size:cover!important;
+}
+body.town-shell:not([data-town-intro]):has(#npc-talk-dialog[open]) #npc-talk-dialog[open] {
+  & .npc-talk-body>div {
+    background:linear-gradient(90deg,transparent,#e0b06c 4%,#ffedbd 18%,#c0975d80 58%,transparent 96%) top left/100% 1px no-repeat,
+      linear-gradient(90deg,#06111bc2,#091520ed 16%,#0a1822dc 52%,#0a1a24ad 79%,#08151c5c)!important;
+    box-shadow:0 -10px 30px #050e1929!important;
+    padding-left:clamp(23px,3vw,64px)!important;
+    scrollbar-width:thin;
+  }
+  & .npc-talk-name {
+    color:#ffe4ad!important;letter-spacing:.1em;
+    font-family:var(--room-serif)!important;
+    border:0!important;background:none!important;
+    &::after {content:"";display:inline-block;width:85px;height:10px;vertical-align:middle;margin-inline-start:15px;
+      background:radial-gradient(closest-side,#fff1ce 65%,#d1ac6d 77%,transparent) left center/6px 6px no-repeat,
+        linear-gradient(90deg,#e3ba73,transparent) right center/74px 1px no-repeat}
+  }
+  & .npc-talk-line {font:600 clamp(16px,1.32vw,24px)/1.55 var(--room-serif)!important;
+    color:#fff7e9!important;letter-spacing:.034em;text-shadow:0 1px 5px #000}
+  & [data-npc-next]::after {color:#ffe2a2;filter:drop-shadow(0 0 6px #d9b1676b)}
+}
+/* The stills share a pivot and one image request, so sunrise never waits
+   for a second decode. Keep the inn clock and lamplight in the falloff. */
+body #inn-rest-dialog[open] {
+  & .rest-scene {
+    isolation:isolate;
+    background:radial-gradient(ellipse at 50% 42%,#1a3046eb 0%,#091a2dd6 46%,#050c18f7 100%);
+    font-family:var(--room-serif,serif);
+    place-items:center;
+    &::before,&::after {
+      content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    }
+    &::before {
+      background:radial-gradient(ellipse at 50% 32%,#ffdf9cb8,#85502d90 44%,#111722df 85%),
+        linear-gradient(0deg,#191a28aa,#6a422c50);
+      opacity:0;transition:opacity .68s ease;
+    }
+    &::after {
+      opacity:.56;mask-image:radial-gradient(ellipse 46% 50% at 50% 36%,#000,transparent);
+      background:radial-gradient(circle,#ffe8ae 0 1px,transparent 1.7px) 0 0/127px 131px,
+        radial-gradient(circle,#ffeed6 0 .8px,transparent 1.5px) 12px 40px/91px 109px;
+    }
+  }
+  & .rest-symbol {
+    display:block;position:relative;width:min(26dvh,32vw,270px);aspect-ratio:1;
+    background:radial-gradient(closest-side,#7da8c65c,#6f9cc126 76%,transparent);
+    &::before,&::after {
+      content:"";position:absolute;inset:0;
+      background:url("./assets/ui/inn-celestial.webp") left center/200% 100% no-repeat;
+      filter:drop-shadow(0 3px 6px #100e1b8c);
+      transition:opacity .4s ease,transform .68s cubic-bezier(.21,.7,.32,1);
+    }
+    &::after {background-position:right center;opacity:0;transform:translateY(9%) rotate(-12deg) scale(.91)}
+  }
+  & .rest-rule {position:relative;width:min(28vw,380px);margin:clamp(10px,2.2vh,25px) 0;
+    &::after {content:"";position:absolute;inset:0 auto auto 50%;width:7px;height:7px;transform:translate(-50%,-50%) rotate(45deg);background:#fff0bc;outline:1px solid #d5ab6e;outline-offset:3px;box-shadow:0 0 12px #ffe391}
+  }
+  & .rest-title {font-family:var(--room-serif,serif);font-size:clamp(21px,4.4dvh,46px);color:#fff3d1;text-shadow:0 2px 18px #110c0b,0 1px 3px #120e0a}
+  & .rest-detail {min-height:3.6em;color:#fff1da;font-size:clamp(13px,2.35dvh,22px);text-shadow:0 1px 4px #190e06}
+  &:is([data-stage=morning],[data-stage=out]) {
+    & .rest-scene::before {opacity:1}
+    & .rest-symbol::before {opacity:0;transform:translateY(-8%) rotate(9deg)}
+    & .rest-symbol::after {opacity:1;transform:none;filter:drop-shadow(0 2px 2px #5a311cbb) drop-shadow(0 0 18px #ffdf8961)}
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  #inn-rest-dialog[open] :is(.rest-symbol,.rest-scene)::before,
+  #inn-rest-dialog[open] .rest-symbol::after {transition:none!important}
+}
+#home .city-trail {display:none}
+#home .city-purpose::before {content:" ／ "}

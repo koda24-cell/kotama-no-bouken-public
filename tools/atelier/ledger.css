@@ -1,0 +1,324 @@
+/* Lumière · desktop records. Scope each shared in-game component to its town
+   entry point. No global button rules, or changes to the field/battle HUD. */
+@media (min-width:900px) and (min-height:540px) {
+  body:not([data-screen="field"],[data-screen="battle"]) {
+    --folio-gold:#edca8d;
+    --folio-light:#fff4d9;
+    --folio-muted:#c0cfd2;
+    --folio-rule:#e7c18a54;
+    --folio-serif:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP","Noto Serif JP",serif;
+    --folio-ink:linear-gradient(112deg,#071420f5,#112435e8 52%,#071421e6);
+    --folio-tint:linear-gradient(105deg,#071621db,#0d1e2dba);
+    --folio-glint:radial-gradient(ellipse at 50% 110%,#feb75049,transparent 70%),linear-gradient(100deg,#76502f30,#a6763d42,#76502f18);
+    --folio-action:linear-gradient(165deg,#1c3140e6,#071725eb 74%);
+    --folio-focus:linear-gradient(160deg,#825b35,#392e28 78%);
+  }
+  /* The painted city remains sharp on the far side of the save ledger. */
+  body[data-screen="start-select"] #start-select.active {
+    justify-items:start; padding:4dvh 6vw; height:100dvh; overflow:auto;
+    background:linear-gradient(90deg,#071321fb,#071321d9 33%,#0713212e 77%),
+      linear-gradient(0deg,#0b1725ae,transparent 50%),
+      #0d1927 url("./assets/ui/arrival-steampunk-20261224.webp") center / cover no-repeat !important;
+  }
+  #start-select.active .opening-select-panel {
+    width:clamp(600px,52vw,890px); min-width:0; padding-block:1dvh; gap:clamp(10px,1.8dvh,24px);
+    color:#f8f3df; text-shadow:0 2px 4px #0009;
+  }
+  #start-select.active .opening-select-panel header {
+    border-bottom:1px solid var(--folio-rule); padding-bottom:clamp(10px,1.9dvh,25px);
+  }
+  #start-select.active .opening-select-panel p { color:#e8e8df; line-height:1.65; font-size:clamp(14px,1.1vw,18px); }
+  #start-select.active #opening-status { color:#ffd5a0; }
+  #start-select.active #opening-status:empty { display:none; }
+  #start-select.active #opening-save-list { grid-template-columns:minmax(0,1fr); gap:clamp(7px,1.3dvh,15px); }
+  #start-select.active #opening-save-list .opening-save-card {
+    position:relative; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+    align-content:center; gap:4px 12px; padding:clamp(10px,1.9dvh,22px) 3% clamp(10px,1.9dvh,22px) 6%;
+    min-height:clamp(78px,12dvh,140px); border:1px solid #d5b27c68; border-left:2px solid var(--folio-gold);
+    border-radius:1px; background:linear-gradient(102deg,#142838dc,#0b1e2fc9 80%,#0b1e2f99);
+    box-shadow:inset 0 1px #fce5af18,0 6px 20px #0209122b; color:#eff4f5; text-align:left;
+  }
+  #start-select.active #opening-save-list .opening-save-card strong {
+    grid-column:1/-1; color:var(--folio-gold); font:600 clamp(17px,1.32vw,25px)/1.45 var(--folio-serif);
+    letter-spacing:.1em;
+  }
+  #start-select.active #opening-save-list .opening-save-card strong::before,
+  body.town-shell .topbar #list-menu button::before,
+  body.town-shell .page-heading h2::before,
+  body[data-screen="home"] #field-status-detail h4::before {
+    content:""; display:inline-block; box-sizing:border-box; width:.52em; height:.52em; margin:0 .79em .13em .14em;
+    transform:rotate(45deg); border:1px solid var(--folio-gold); box-shadow:0 0 6px #de9e4555;
+  }
+  #start-select.active #opening-save-list .opening-save-card strong::before {
+    position:absolute; left:2.25%; top:calc(50% - .26em); background:#ffd48e; box-shadow:inset 0 0 0 2px #253042,0 0 8px #e8aa47;
+  }
+  #start-select.active #opening-save-list .opening-save-card span {
+    font-size:clamp(13px,1vw,16px); font-variant-numeric:tabular-nums; line-height:1.45; color:#e4e8e9;
+  }
+  #start-select.active #opening-save-list .opening-save-card .save-slot-reason {
+    grid-column:1/-1; color:#d5dbdc; font-size:clamp(13px,.98vw,16px);
+  }
+  #start-select.active #opening-save-list .opening-save-card:disabled {
+    background:linear-gradient(95deg,#0a1723bd,#07142177); border-color:#c4d3d033; opacity:1; filter:none; box-shadow:none;
+  }
+  #start-select.active #opening-save-list .opening-save-card:disabled strong { color:#b3c0c6; }
+  #start-select.active #opening-save-list .opening-save-card:disabled strong::before {
+    background:transparent; border-color:#b3c0c6; box-shadow:none;
+  }
+  #start-select.active #opening-save-list .opening-save-card:enabled:is(:hover,:focus-visible) {
+    background:var(--folio-glint),#122130dc; border-color:#f4cd8a; box-shadow:0 0 17px #fcc0603d,inset 2px 0 9px #f7bd6e47;
+  }
+  #start-select.active .opening-save-actions { display:flex; align-items:center; justify-content:space-between; }
+  #start-select.active #opening-new { font-size:clamp(16px,1.1vw,21px); }
+  /* Dialogs use the same inset brass seam, with explicit destructive
+     confirmation colors left to the save/transfer subsystem. */
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#save-dialog,#load-dialog) {
+    background:#030b14a6; backdrop-filter:blur(4px);
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(
+    #save-dialog .game-dialog-panel,#load-dialog .game-dialog-panel,#save-confirm-dialog,#save-transfer-dialog,
+    #settings-credits-dialog,#audio-terms-dialog,#event-gallery:not([hidden])
+  ) {
+    color:#f7f2e3; background:radial-gradient(ellipse at 20% 0%,#5f829824,transparent 65%),var(--folio-ink);
+    border:1px solid #c9ad79ad; border-radius:2px; box-shadow:0 18px 75px #0009,inset 0 0 0 4px #04101a66,inset 0 0 0 5px #dfbc752b;
+    padding:clamp(21px,2.35vw,42px); max-height:92dvh; overflow:auto; scrollbar-color:#b99862 #08152180;
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#save-dialog,#load-dialog) .game-dialog-panel {
+    width:min(790px,88vw); text-align:left;
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#save-confirm-dialog,#save-transfer-dialog,#settings-credits-dialog,#audio-terms-dialog)::backdrop {
+    background:#030b14b3; backdrop-filter:blur(5px);
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(
+    #start-select,#save-dialog,#load-dialog,#save-confirm-dialog,#save-transfer-dialog,#event-gallery,#settings-credits-dialog,#audio-terms-dialog
+  ) h2 {
+    margin:0; font:600 clamp(24px,2.15vw,38px)/1.4 var(--folio-serif); letter-spacing:.11em;
+    color:var(--folio-light); text-shadow:0 2px 12px #0009;
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#save-dialog,#load-dialog,#save-confirm-dialog,#save-transfer-dialog) p {
+    font-size:clamp(14px,1.02vw,18px); color:#dfebed; line-height:1.72;
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#save-dialog,#load-dialog,#save-transfer-dialog,#save-confirm-dialog)
+    :is(.save-slot,.save-transfer-slot,.save-confirm-details section) {
+    padding:clamp(12px,1.15vw,20px); background:linear-gradient(110deg,#49687923,#00000013);
+    border:0; border-left:2px solid var(--folio-rule); border-bottom:1px solid #dec2932b; border-radius:0;
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#save-dialog,#load-dialog,#save-transfer-dialog,#save-confirm-dialog)
+    :is(.save-slot,.save-transfer-slot):has(button:enabled:is(:hover,:focus-visible)) {
+    border-left-color:var(--folio-gold); background:linear-gradient(100deg,#cd974632,transparent);
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#save-dialog,#load-dialog,#save-transfer-dialog,#save-confirm-dialog)
+    :is(.save-slot-summary,.save-confirm-details) {
+    font-size:clamp(14px,1vw,17px); font-variant-numeric:tabular-nums; line-height:1.5; gap:4px; color:#d0dcdf;
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#save-dialog,#load-dialog,#save-transfer-dialog,#save-confirm-dialog)
+    :is(.save-slot-summary strong,.save-confirm-details h3) {
+    color:var(--folio-gold); font:600 clamp(17px,1.22vw,23px)/1.5 var(--folio-serif); letter-spacing:.045em;
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#start-select,#load-dialog,#save-dialog,#save-confirm-dialog,#save-transfer-dialog,
+    #event-gallery,#settings-credits-dialog,#audio-terms-dialog) button:not(.opening-save-card,[data-save-confirm],#new-game-button) {
+    color:var(--folio-light); background:var(--folio-action); border:1px solid #e6c58e7a; font-family:var(--folio-serif);
+    font-size:clamp(14px,1.08vw,19px); letter-spacing:.04em; padding:9px 20px; border-radius:2px;
+  }
+  body:not([data-screen="field"],[data-screen="battle"]) :is(#start-select,#load-dialog,#save-dialog,#save-confirm-dialog,#save-transfer-dialog,
+    #event-gallery,#settings-credits-dialog,#audio-terms-dialog) button:enabled:not(.opening-save-card,[data-save-confirm],#new-game-button):is(:hover,:focus-visible) {
+    color:#fff7e5; border-color:#ffd691; background:var(--folio-focus); box-shadow:0 0 16px #f8c46640,inset 0 0 12px #efb95530;
+  }
+  /* A single vertical menu. Keep extension/debug items in the same scrollport. */
+  body.town-shell .topbar #list-menu:not([hidden]) {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:0; top:calc(100% + 5px); right:0;
+    padding:13px 17px 17px; width:clamp(225px,17.5vw,320px); max-height:calc(100dvh - 110px); overflow:auto;
+    color:var(--folio-light); background:var(--folio-ink); border:1px solid #d5ad6987; border-radius:1px;
+    box-shadow:0 12px 36px #0008,inset 0 0 0 3px #05111a,inset 0 0 0 4px #ebcf8d24; backdrop-filter:blur(12px);
+    scrollbar-width:thin; scrollbar-color:#b99862 #08152180; overscroll-behavior:contain; pointer-events:auto;
+  }
+  body.town-shell .topbar #list-menu .list-menu-heading {
+    color:var(--folio-gold); letter-spacing:.12em; text-align:center; font:600 clamp(13px,1vw,17px)/2 var(--folio-serif);
+    border-bottom:1px solid var(--folio-rule); padding:2px 2px 9px;
+  }
+  body.town-shell .topbar #list-menu button {
+    width:100%; text-align:left; padding:8px 12px; min-height:clamp(40px,5dvh,57px) !important;
+    font:500 clamp(15px,1.11vw,20px)/1.45 var(--folio-serif); letter-spacing:.049em; color:#f4ebd9;
+    background:transparent; box-shadow:none; border:0; border-radius:0; border-bottom:1px solid #e5bf8033;
+  }
+  body.town-shell .topbar #list-menu button::before { width:.44em; height:.44em; }
+  body.town-shell .topbar #list-menu button:enabled:is(:hover,:focus-visible) {
+    color:#fff9df; text-shadow:0 0 10px #f8b65b80; border-bottom-color:var(--folio-gold);
+    background:linear-gradient(90deg,#d79e4344,#c47d1b0a); box-shadow:inset 2px 0 #edce94;
+  }
+  body.town-shell .topbar #list-menu button:enabled:is(:hover,:focus-visible)::before {
+    background:var(--folio-light); box-shadow:0 0 9px #ffb337;
+  }
+  body.town-shell #home #event-gallery:not([hidden]) {
+    inset:12% auto auto 6%; width:min(47vw,790px); max-height:76%; min-height:0; height:auto; z-index:24; text-align:left;
+  }
+  body.town-shell #event-gallery .folio-records-heading { display:flex; align-items:center; justify-content:space-between; margin:0 0 1em; }
+  body.town-shell #event-gallery article { padding:.9em 0; background:transparent; border:0; border-top:1px solid var(--folio-rule); }
+  body.town-shell #event-gallery article strong { color:var(--folio-gold); font:600 19px/1.5 var(--folio-serif); }
+  body.town-shell #event-gallery p { color:#d7e4e9; font-size:clamp(14px,1.05vw,18px); line-height:1.65; }
+  /* A common tab rail across the seven home inventory views. The same
+     dialog in the labyrinth intentionally retains its separate field UI. */
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab] {
+    --profile-accent:var(--folio-gold);
+    --folio-view:url("./assets/ui/home-steampunk-20261224.webp");
+    --folio-shade:linear-gradient(95deg,#061320f7 3%,#071627e0 36%,#0716273d 78%);
+    display:grid; grid-template-columns:minmax(0,1fr) !important;
+    grid-template-rows:auto minmax(0,1fr) auto !important; gap:clamp(9px,1.9dvh,22px) !important;
+    padding:clamp(12px,2.6dvh,36px) clamp(24px,4vw,110px) !important;
+    border:0 !important; border-radius:0 !important; color:#f1f4ee !important;
+    background:linear-gradient(0deg,#03101bd6,transparent 27%,transparent 74%,#03101bf5),
+      var(--folio-shade),#07141e var(--folio-view) 50% 52% / cover no-repeat !important;
+    font-size:clamp(15px,1.12vw,19px); line-height:1.55;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab="field-inventory-training-tab"] {
+    --folio-view:url("./assets/ui/lumiere-game-20261221/night.webp");
+    --folio-shade:linear-gradient(110deg,#061320bb,#0613206e);
+  }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab="field-inventory-formation-tab"] {
+    --folio-view:url("./assets/ui/guild-steampunk-20261224.webp");
+    --folio-shade:linear-gradient(100deg,#071628df,#07162885 62%,#07162863);
+  }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab]>nav {
+    position:relative; z-index:5; display:flex; flex-flow:row nowrap; grid-column:1; grid-row:1;
+    padding:0; gap:0; margin:0; min-width:0; border:0; border-bottom:1px solid var(--folio-rule); overflow:visible;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab]>nav button {
+    display:flex; justify-content:center; align-items:center; flex:1 1 0; gap:.56em; min-width:0;
+    padding:.48em .35em; min-height:clamp(42px,6.4dvh,70px) !important;
+    font:600 clamp(14px,1.26vw,23px)/1.5 var(--folio-serif); text-align:center; letter-spacing:.09em;
+    color:#dce7e5 !important; background:transparent !important; border:0 !important; border-radius:0 !important;
+    text-shadow:0 2px 7px #000c; box-shadow:none;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab]>nav button[aria-current="true"] {
+    color:var(--folio-light) !important; text-shadow:0 2px 6px #020914,0 0 12px #edb45e90;
+    background:var(--folio-glint) !important; box-shadow:inset 0 -2px #ffd58e,0 4px 12px -7px #ffbf56;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab]>h2 {
+    position:relative; z-index:5; grid-column:1; grid-row:3; align-self:center; justify-self:start; gap:1.4em;
+    border:0; font:500 clamp(16px,1.28vw,22px)/1.4 var(--folio-serif); letter-spacing:.11em; color:var(--folio-gold);
+    padding:0; margin:0;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab] #field-return-to-exploration {
+    position:relative; z-index:5; grid-column:1; grid-row:3; justify-self:end; width:auto; min-height:44px;
+    padding:8px 30px; font:600 clamp(15px,1.2vw,20px)/1.5 var(--folio-serif); letter-spacing:.09em;
+    border:1px solid #f4d49ead !important; border-radius:1px !important; color:var(--folio-light) !important;
+    box-shadow:inset 0 0 0 3px #0b1823,inset 0 0 0 4px #dfc89538; background:var(--folio-action) !important;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab] #field-inventory-list {
+    grid-column:1; grid-row:2; min-width:0; padding:0 !important; border:0 !important; border-radius:0;
+    background:transparent !important; scrollbar-width:thin; scrollbar-color:#dcb46f #08141b80;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open] :is(button,select) {
+    border-radius:1px; border:1px solid #e7c89277; color:#f3ebda; background:var(--folio-action);
+    font-size:clamp(14px,1.05vw,19px); line-height:1.5;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open] select { background-color:#0d2031; padding:6px 12px; }
+  body[data-screen="home"] #field-inventory-dialog[open] :is(button,select):focus-visible {
+    outline:2px solid #ffe1a3; outline-offset:-2px;
+  }
+  body[data-screen="home"] #field-inventory-dialog[open] button:hover:not(:focus-visible) { outline:none; }
+  /* Home items have description disclosure. Discard and travel are
+     field-only handlers in openFieldInventory and would be inert here. */
+  body[data-screen="home"] #field-inventory-dialog[data-menu-tab="field-inventory-items-tab"] #field-inventory-list>button:first-child,
+  body[data-screen="home"] #field-inventory-dialog[data-menu-tab="field-inventory-items-tab"] button[data-discard] { display:none; }
+  body[data-screen="home"] #field-inventory-dialog[open]:is(
+    [data-menu-tab="field-inventory-items-tab"],[data-menu-tab="field-inventory-skills-tab"],
+    [data-menu-tab="field-inventory-mission-tab"],[data-menu-tab="field-inventory-settings-tab"]
+  ) #field-inventory-list {
+    width:clamp(520px,49vw,880px); align-self:start; margin-top:clamp(2px,2dvh,24px); max-height:calc(100% - 3dvh) !important;
+    padding:clamp(14px,2vw,38px) !important; border-top:1px solid #ebc89289 !important; border-bottom:1px solid var(--folio-rule) !important;
+    background:linear-gradient(100deg,#0a1a2a9c,#0c1c2da8) !important; backdrop-filter:blur(8px);
+    text-shadow:0 1px 3px #020a13;
+  }
+  body[data-screen="home"] #field-inventory-dialog[data-menu-tab="field-inventory-items-tab"] #field-inventory-list>div {
+    padding:0 10px; gap:9px; min-height:clamp(44px,6.1dvh,66px); border-bottom:1px solid #e1cf9f36;
+  }
+  body[data-screen="home"] #field-inventory-dialog #field-inventory-list button[data-item-detail] {
+    flex:auto; display:flex; align-items:center; gap:.75em; background:none; padding:.55em .2em;
+    color:#f8f1df; font:600 clamp(16px,1.22vw,23px)/1.55 var(--folio-serif); letter-spacing:.06em;
+    border:0; box-shadow:none; text-align:left;
+  }
+  body[data-screen="home"] #field-inventory-list button[data-item-detail]+span {
+    font-variant-numeric:tabular-nums; color:var(--folio-gold); font-weight:600;
+  }
+  body[data-screen="home"] #field-inventory-dialog #field-inventory-list>div:has(button[data-item-detail]:hover,.field-item-inline-detail) {
+    box-shadow:inset 2px 0 var(--folio-gold); background:linear-gradient(90deg,#c6975247,transparent);
+  }
+  body[data-screen="home"] #field-inventory-dialog #field-inventory-list .field-item-inline-detail {
+    color:#c9d8df; background:none; border:0; margin:-.45em 0 .9em; padding:0 .6em;
+  }
+  body[data-screen="home"] #field-inventory-dialog #field-inventory-list :is(.field-audio-settings,.field-formation-board)>h3,
+  body[data-screen="home"] #field-inventory-dialog #field-inventory-list>h3 {
+    margin:0; font:600 clamp(21px,1.65vw,31px)/1.35 var(--folio-serif); letter-spacing:.09em; color:var(--folio-light);
+  }
+  body[data-screen="home"] #field-inventory-dialog #field-inventory-list>h4 {
+    font:600 clamp(17px,1.35vw,24px)/1.6 var(--folio-serif); color:var(--folio-gold); letter-spacing:.08em;
+    margin:1.4em 0 .4em; padding:.5em 0 0; border-top:1px solid var(--folio-rule);
+  }
+  body[data-screen="home"] #field-inventory-dialog[data-menu-tab="field-inventory-mission-tab"] #field-inventory-list>h4:last-child::after {
+    content:"まだ攻略していない"; display:block; margin-top:7px; font-size:.79em; letter-spacing:.025em; color:var(--folio-muted);
+  }
+  body[data-screen="home"] #field-inventory-dialog #field-inventory-list>:is(p,label) { font-size:clamp(15px,1.14vw,21px); line-height:1.9; }
+  body[data-screen="home"] #field-inventory-dialog #field-skill-actor { margin-left:1em; min-width:10em; }
+  body[data-screen="home"] #field-inventory-dialog #field-skill-options {
+    padding:.85em 0 0; margin-top:1em; border:0; border-top:1px solid var(--folio-rule);
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-audio-settings { gap:clamp(8px,1.3dvh,20px); }
+  body[data-screen="home"] #field-inventory-dialog .field-audio-card {
+    display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; border:0; background:none;
+    padding:clamp(9px,1.5dvh,22px) 0 0; border-top:1px solid var(--folio-rule); font-size:clamp(15px,1.05vw,18px);
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-audio-card h4 { color:var(--folio-gold); font-size:clamp(17px,1.4vw,25px); }
+  body[data-screen="home"] #field-inventory-dialog .field-audio-volume { grid-column:1/-1; gap:3px; }
+  body[data-screen="home"] #field-inventory-dialog .field-audio-volume output { color:#f2d294; font-size:1.25em; }
+  body[data-screen="home"] #field-inventory-dialog .field-audio-settings input { accent-color:#e8bc74; cursor:pointer; }
+  /* Battle arrangement, edited from the city. Keep both rows under the tabs. */
+  body[data-screen="home"] #field-inventory-dialog .field-formation-board {
+    width:min(87%,1250px); padding:0; gap:clamp(6px,1.3dvh,15px); border:0;
+    text-shadow:0 2px 8px #010511,0 0 4px #071320;
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-board :is(p,h3 small) {
+    color:#e4eeef; font-size:clamp(14px,1.06vw,18px); line-height:1.5;
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-row h4 {
+    color:var(--folio-gold); font:600 clamp(15px,1.06vw,19px)/1.5 var(--folio-serif); margin-bottom:4px;
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-slots button {
+    min-height:0; padding:6px 8px; gap:2px; border-color:#d8c79a80;
+    background:linear-gradient(180deg,#05111c85,#132636b8 68%,#081725f5);
+    box-shadow:0 8px 18px #030a1340; text-shadow:0 2px 4px #0008;
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-slots button[aria-pressed="true"] {
+    border:1px solid var(--folio-light); background:var(--folio-glint),#0c1d2be8;
+    box-shadow:inset 0 -3px #f0bf6d,0 0 16px #ffbd5b6b;
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-slots button strong {
+    font:600 clamp(16px,1.25vw,23px)/1.35 var(--folio-serif); letter-spacing:.08em; color:var(--folio-light);
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-art { height:clamp(60px,calc(31dvh - 116px),250px); }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-art img { filter:drop-shadow(0 5px 10px #0108109c); }
+  /* Fine-line icons stay outside button text so translated labels and aria
+     names continue to be owned by the existing handlers. */
+  body[data-screen="home"] #field-inventory-items-tab { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 8L6 4H18L21 8V20H3ZM3 8H21M10 8V12H14V8M3 16H21'/%3E%3C/svg%3E"); }
+  body[data-screen="home"] #field-inventory-status-tab { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M5 2H17L20 5V22H5ZM9 8H16M9 12H16M9 16H14M3 6H6M3 12H6M3 18H6'/%3E%3C/svg%3E"); }
+  body[data-screen="home"] #field-inventory-skills-tab { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 1L14.8 9.2L23 12L14.8 14.8L12 23L9.2 14.8L1 12L9.2 9.2ZM4 4L6 6M18 18L20 20M4 20L6 18M18 6L20 4'/%3E%3C/svg%3E"); }
+  body[data-screen="home"] #field-inventory-formation-tab { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 2L16 6L12 10L8 6ZM6 12L10 16L6 20L2 16ZM18 12L22 16L18 20L14 16ZM6 9V6H8M16 6H18V9M10 16H14'/%3E%3C/svg%3E"); }
+  body[data-screen="home"] #field-inventory-training-tab,
+  body.town-shell .topbar #list-menu #skills-menu-button { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 21V10M8 6L12 2L16 6L12 10ZM12 17L4 10M12 17L20 10M4 10H8M4 10V14M20 10H16M20 10V14M8 21H16'/%3E%3C/svg%3E"); }
+  body[data-screen="home"] #field-inventory-mission-tab { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M5 22V4M3 3H21L17 8L21 13H5M9 18H14M9 21H17'/%3E%3C/svg%3E"); }
+  body[data-screen="home"] #field-inventory-settings-tab,
+  body.town-shell .topbar #list-menu #settings-menu-button { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 6H9M13 6H21M3 12H15M19 12H21M3 18H5M9 18H21M13 6A2 2 0 1 0 9 6A2 2 0 1 0 13 6M19 12A2 2 0 1 0 15 12A2 2 0 1 0 19 12M9 18A2 2 0 1 0 5 18A2 2 0 1 0 9 18'/%3E%3C/svg%3E"); }
+  body.town-shell .topbar #list-menu #save-button { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 2V15M7 10L12 15L17 10M3 13V20H21V13'/%3E%3C/svg%3E"); }
+  body.town-shell .topbar #list-menu #load-button { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 15V2M7 7L12 2L17 7M3 13V20H21V13'/%3E%3C/svg%3E"); }
+  body.town-shell .topbar #list-menu #skip-button { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 4L13 12L3 20ZM12 5L21 12L12 19'/%3E%3C/svg%3E"); }
+  body.town-shell .topbar #list-menu #compendium-menu-button { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 6L7 4H2V19H7L12 21L17 19H22V4H17ZM12 6V21M5 8L9 9M15 9L19 8M5 12L9 13M15 13L19 12'/%3E%3C/svg%3E"); }
+  body.town-shell .topbar #list-menu #achievements-menu-button { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M6 3H18V9A6 6 0 1 1 6 9ZM6 6H2Q2 12 7 12M18 6H22Q22 12 17 12M12 15V20M8 21H16'/%3E%3C/svg%3E"); }
+  body.town-shell .topbar #list-menu #event-gallery-button { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 7V2M4 7H9M4 7A9 9 0 1 1 3 15M12 6V12L16 14'/%3E%3C/svg%3E"); }
+  body.town-shell .topbar #list-menu button:is(#save-button,#load-button,#skip-button,#skills-menu-button,#compendium-menu-button,#achievements-menu-button,#event-gallery-button,#settings-menu-button)::before,
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab]>nav button::before {
+    content:""; display:inline-block; vertical-align:middle; width:1.22em; height:1.22em; flex:none; transform:none; border:0;
+    background-color:var(--folio-gold); mask:var(--folio-icon) center / contain no-repeat; box-shadow:none;
+  }
+  body.town-shell .topbar #list-menu button::before { margin-bottom:.21em; }
+  body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab]>nav button[aria-current=true]::before { background-color:#ffdf9d; }
+

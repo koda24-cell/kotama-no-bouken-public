@@ -36,7 +36,7 @@ with sync_playwright() as p:
    page.wait_for_timeout(600)
    key=f'{s}-{w}'
    result[key]=page.evaluate("""s=>{
-    const scene=document.querySelector('#'+s+(s==='association'?' .town-room-scene':''));
+    const scene=document.querySelector('#'+s+(s==='association'?' .town-room-scene':s==='town'?' .town-street-backdrop':''));
     const layers=[getComputedStyle(scene),getComputedStyle(scene,'::before'),getComputedStyle(scene,'::after'),getComputedStyle(document.querySelector('#npc-talk-dialog'))];
     return layers.filter(style=>style.backgroundImage.includes('url(')).map(st=>[st.backgroundImage.slice(-85),st.backgroundSize,st.backgroundRepeat,st.backgroundPosition,st.width,st.height])
    }""",s)
@@ -47,3 +47,5 @@ with sync_playwright() as p:
  (out/'frames.json').write_text(json.dumps({'errors':errors,'layers':result},indent=2,ensure_ascii=False))
  b.close()
  assert not errors,errors
+ for key,layers in result.items():
+  assert layers and all(all(v.strip()=="no-repeat" for v in r[2].split(',')) and "cover" in r[1] for r in layers), (key,layers)

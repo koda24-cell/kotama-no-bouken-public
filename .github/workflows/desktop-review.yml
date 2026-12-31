@@ -122,6 +122,26 @@ jobs:
           assert hashes('debug-public')==hashes('final-public')
           print('Exact reviewed four-file update, all background art unchanged.')
           PYVERIFY
+      - name: Verify the Lumiere city UI and celestial artwork
+        run: |
+          set -euo pipefail
+          mv final-public previous-city
+          mv bundle-report.json previous-city.json
+          python3 tools/atelier/apply.py previous-city > atelier-report.json
+          for f in script.js facility-scene.js npc-portraits.js; do node --check previous-city/$f; done
+          tar -C previous-city -czf city.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive city.tar.gz --out final-public --report bundle-report.json --source 6258102d45d872424e774f5e7167675d78fd65ad
+          python3 tools/validate_public_bundle.py final-public bundle-report.json
+          python3 - <<'PYVERIFY'
+          import json,pathlib,hashlib
+          before,after,patch=[json.load(open(x)) for x in ('previous-city.json','bundle-report.json','atelier-report.json')]
+          b,a=[{f['path']:f['sha256'] for f in r['files']} for r in (before,after)]
+          assert set(a)==set(b)|{'assets/ui/inn-celestial.webp'} and len(a)==870
+          assert {p:a[p] for p in a if b.get(p)!=a[p]}==patch['after']
+          assert all(b[p]==h for p,h in patch['before'].items())
+          assert after['source_revision']=='6258102d45d872424e774f5e7167675d78fd65ad'
+          assert a=={str(p.relative_to('final-public')):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path('final-public').rglob('*') if p.is_file()}
+          PYVERIFY
       - name: Install browser verification tools
         run: |
           python3 -m pip install playwright
@@ -129,8 +149,12 @@ jobs:
       - name: Desktop scenes
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory final-public >/dev/null 2>&1 &
-          python3 tools/qa_desktop.py
-          python3 tools/qa_ledger.py
+          ret=0
+          python3 tools/qa_desktop.py || ret=1
+          python3 tools/qa_salon.py || ret=1
+          python3 tools/qa_ledger.py || ret=1
+          python3 tools/qa_inn_20261231.py --out atelier-qa/inn || ret=1
+          exit "$ret"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
