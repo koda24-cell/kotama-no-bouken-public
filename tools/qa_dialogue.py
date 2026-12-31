@@ -11,7 +11,38 @@ out.mkdir(exist_ok=True)
 report = {"errors": [], "conversations": [], "introductions": {}, "auto": {}}
 source = Path(__file__).parent / "atelier" / "choices.json"
 if not source.exists(): source = Path(__file__).with_name("choices.json")
-stories = json.loads(source.read_text(encoding="utf-8")) if source.exists() else {}
+stories = json.loads(source.read_text(encoding="utf-8"))
+
+# The one-time forest topic is offered before the ordinary four-story cycle.
+# Keep its expected script independent of the running game and its results
+# separate, so the original 24 scripted branches still have to pass.
+forest_stories = {
+    "miruka": {
+        "lead": "森の泥はな、乾くと靴の紐がちぎれやすい。で、わらわは紐を二色仕入れたのじゃ。",
+        "prompt": "お主なら、どちらを結ぶ？",
+        "options": [
+            ["泥が目立たない茶色", "堅実じゃの。じゃが、泥が見えぬのと、泥がついておらぬのは違うぞ。……ほれ、そこもじゃ。", 1],
+            ["森でも目立つ赤", "よいな。仲間が先を歩くお主を見失わずに済む。……ふむ、これはよい売り文句じゃ！", 2],
+        ],
+    },
+    "smith": {
+        "lead": "宿のトキがな、泥だらけの靴べらを一つ、ここへ運んできたんだ。",
+        "prompt": "新しいのを打ってやるんだが、柄に何を彫ろうか。森帰りのあんた、ひとつ知恵を貸してくれ！",
+        "options": [
+            ["トキの顔", "よし来た！　目ん玉は真鍮の鋲で……ははっ、靴を履くたび見張られそうだな！"],
+            ["「おかえり」", "……いいな、それ。よし、靴箱の横に掛けたとき、ちょうど読める向きに彫るぞ！"],
+        ],
+    },
+    "noel": {
+        "lead": "森から帰ってきた靴、トキが一足ずつ揃えてるの。……向きがばらばらに見えるでしょ。",
+        "prompt": "チリ、って。……『ちゃんと理由があります』。わかる？",
+        "options": [
+            ["持ち主の部屋を向いてる？", "……正解。迷宮から帰って、宿でまた迷わないように、だって。……わたし、一度だけだよぉ。"],
+            ["明日行くほう？", "……ううん。今夜帰る、お部屋のほう。ほら、きみたちの靴は、ちゃんと並んでる。"],
+        ],
+    },
+}
+report["forest"] = []
 
 
 def norm(s):
@@ -93,8 +124,8 @@ with sync_playwright() as pw:
           return value && value!==previous;
         }""", arg=previous)
 
-    def answer(screen, actor, index, keyboard):
-        save_shot = sum(r["actor"]==actor for r in report["conversations"])<2
+    def answer(screen, actor, index, keyboard, *, forest=False):
+        save_shot = not forest and sum(r["actor"]==actor for r in report["conversations"])<2
         before = speak(screen, actor)
         assert arrow.evaluate("(el) => el === document.activeElement"), ("unexpected focus", actor)
         greeting = finish()
@@ -174,7 +205,11 @@ with sync_playwright() as pw:
         transcript = log()
         label = re.sub(r"^(?:[12１２][.．、:：)]?|[①②])", "", options[index])
         assert label in transcript and question in transcript, (actor, label, question, transcript)
-        records = stories[actor]
+        if forest:
+            record = forest_stories[actor]
+            assert greeting == norm(record["lead"]), (actor, greeting)
+            assert options == [norm(pair[0]) for pair in record["options"]], (actor, options)
+        records = [forest_stories[actor]] if forest else stories[actor]
         matching = [item for item in records if norm(item["prompt"]) == question]
         assert len(matching)==1, (actor, question)
         if matching:
@@ -182,7 +217,7 @@ with sync_playwright() as pw:
             if poses:
                 assert dialog.locator(".npc-talk-face").get_attribute("src").endswith(f"miruka-P{poses[0]}.webp")
             assert norm(expected_label) in label and norm(expected_text) == reply, (actor, index, reply)
-        report["conversations"].append(dict(actor=actor, number=index+1, question=question,
+        report["forest" if forest else "conversations"].append(dict(actor=actor, number=index+1, question=question,
                                              answers=options, reply=reply, history=transcript,
                                              checked_script=bool(matching)))
         if save_shot: shot(actor + "-answer-" + str(index + 1))
@@ -201,7 +236,7 @@ with sync_playwright() as pw:
             &&typeof fieldState!=='undefined'&&document.body.dataset.screen==='home'""", timeout=30000)
         p.evaluate("""()=>{
           state.party=['kotama','warrior','knight','mage','healer']; state.gold=120;
-          state.firstStageStarted=true; economyRestore(null);
+          state.firstStageStarted=true; fieldState.flags['floor:1-0']=true; economyRestore(null);
           fieldState.flags[TOWN_INTRO.complete]=true; fieldState.flags['story-6f-inn-greeting']=true;
           inventory.potion=3; materials.slime_jelly=2;
           economyLedger.workshopIntroduced=true; economyLedger.firstStayed=true;
@@ -210,9 +245,15 @@ with sync_playwright() as pw:
         }""")
         for scene, npc in [("shop", "miruka"), ("training", "smith"), ("inn", "noel")]:
             show(scene)
+            if p.evaluate("()=>KotamaReleaseScope.limited"):
+                answer(scene, npc, 1, False, forest=True)
             for n,choice in enumerate((0,1,0,1,1,0,1,0)):
                 answer(scene, npc, choice, n>=4)
             assert len({(r["question"],r["number"]) for r in report["conversations"] if r["actor"]==npc}) == 8
+
+        assert len(report["conversations"]) == 24
+        if p.evaluate("()=>KotamaReleaseScope.limited"):
+            assert {r["actor"] for r in report["forest"]} == set(forest_stories)
 
         # Ordinary linear dialogue still retains past lines with the standard ▼.
         show("guild")

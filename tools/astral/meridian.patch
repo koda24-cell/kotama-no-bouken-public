@@ -1,0 +1,2246 @@
+diff --git a/facility-scene.js b/facility-scene.js
+index 9ee5a7c..ae57f33 100644
+--- a/facility-scene.js
++++ b/facility-scene.js
+@@ -3,6 +3,7 @@
+   "use strict";
+ 
+   const idleLines={
++    shop:["……ふむ。そろばんが一玉足りぬ。お主、そこで足を動かすでないぞ。","あの子、また店先で寝ておる。……猫の手は、借りられそうにないのう。","お主、急かしてはおらんぞ。わらわは茶をもう一杯、淹れてくるだけじゃ。"],
+     inn:["ふぁ……。トキ、お客さんが来たら起こし……あ、いた。","……毛布が一枚増えてる。わたし、ここで寝ないってば。","チリン、って一回ならお茶。二回なら……わたしへのお説教。"],
+     training:["おっ、湯が沸いた。鉄は熱いうちに、お茶はちょいと冷ましてな！","……あったあった！　頭に乗っけたゴーグルを、また探しちまったよ。","足、疲れたろ？　そこの丸椅子、こっちに引いといたぞ。"]
+   };
+@@ -14,11 +15,13 @@
+   ];
+   const screen=()=>document.body.dataset.screen;
+   const workshop=()=>screen()==="training"&&typeof trainingContext!=="undefined"&&trainingContext==="workshop";
+-  const eligible=()=>screen()==="inn"||workshop();
++  const idleCaptions={inn:"#inn .facility-greeting-line p", training:"#training .workshop-greeting-line p", shop:"#shop .shop-greeting-line p"};
++  const eligible=()=>screen()==="inn"||workshop()||
++    (screen()==="shop"&&document.getElementById("shop")?.dataset.service==="welcome");
+   const menuOpen=()=>document.querySelector("#list-menu:not([hidden]),#save-dialog:not([hidden]),#load-dialog:not([hidden])");
+   const busy=()=>townTravelPending||menuOpen()||document.hidden||!!document.querySelector("dialog[open]:not(#npc-talk-dialog)")||!!townIntroPhase()||!!activeEvent;
+   const talk=()=>window.KotamaNpcTalk;
+-  let previous=screen(),greetTimer=0,idleTimer=0,idleCount=0,idleFired=false,resting=false;
++  let previous=screen(),greetTimer=0,idleTimer=0,idleCount={},idleFired=false,resting=false;
+   let deferredGreeting=null;
+   const resumeGreeting=new MutationObserver(()=>{
+     if(!deferredGreeting||menuOpen())return;
+@@ -55,7 +58,7 @@
+   function onIdle(){
+     if(!eligible()||idleFired||busy()||resting||document.querySelector("dialog[open]"))return;
+     const kind=screen(), lines=idleLines[kind];
+-    const line=document.querySelector(kind==="inn"?"#inn .facility-greeting-line p":"#training .workshop-greeting-line p");
++    const line=document.querySelector(idleCaptions[kind]);
+     const visible=()=>screen()===kind&&eligible()&&!busy()&&!resting&&!document.querySelector("dialog[open]")&&
+       line&&!line.closest("[hidden]")&&line.getClientRects().length&&getComputedStyle(line).visibility==="visible";
+     if(!visible())return;
+@@ -64,7 +67,10 @@
+     const reveal=()=>{
+       if(!visible()||line.textContent!==original)return;
+       idleFired=true;
+-      line.textContent=lines[idleCount++%lines.length];
++      const aside=window.KotamaCounterVoices?.aside(kind);
++      const index=idleCount[kind]||0;
++      line.textContent=aside ?? lines[index];
++      if (!aside) idleCount[kind]=(index+1)%lines.length;
+       if(motion)line.animate([{opacity:0},{opacity:1}],{duration:430,easing:"ease-out"});
+     };
+     line.setAttribute("aria-live","polite");
+@@ -261,6 +267,13 @@
+     if (!nav || !name || !note) return;
+     const street = [name.textContent, note.textContent];
+     let current = null;
++    function streetLine(){
++      if(!KotamaReleaseScope.limited||!fieldState.flags[TOWN_INTRO.complete])return street;
++      if(story6fPendingReport())return ["組合の使い","「お帰りなさい！　ゲンさんが、帰還の報告を待ってますよ。」"];
++      if(!fieldState.flags["floor:1-0"]&&!stageCleared[1])return ["駅前の号外","二度目の鐘は迷宮の奥から。探索本部が先遣隊を増募、商店も朝から大忙しだ。"];
++      if(economyDirectiveRows().some(q=>q.status==="available")&&!economyDirectiveRows().some(q=>["completed","accepted"].includes(q.status)))return ["掲示板の張り紙","探索隊が持ち帰った情報をもとに、組合から新しい依頼が出ている。"];
++      return street;
++    }
+     function describe(destination) {
+       switch (destination) {
+         case "guild": {
+@@ -285,7 +298,7 @@
+     function preview(button) {
+       if (current === button) return;
+       current = button;
+-      [name.textContent, note.textContent] = button ? describe(button.dataset.screen) : street;
++      [name.textContent, note.textContent] = button ? describe(button.dataset.screen) : streetLine();
+       reveal(note, "translateY(3px)", 145);
+     }
+     function point(event) {
+@@ -300,6 +313,7 @@
+     desktop.addEventListener("change", () => preview(null));
+     new MutationObserver(() => {
+       if (document.body.dataset.screen !== "town") preview(null);
++      else if(!current&&desktop.matches)[name.textContent,note.textContent]=streetLine();
+     }).observe(document.body, {attributes: true, attributeFilter: ["data-screen"]});
+   }
+ 
+@@ -809,3 +823,278 @@
+   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',install,{once:true});
+   else install();
+ })();
++
++/* city-atmosphere */
++// One transparent, capped-resolution surface follows the active illustration.
++// Coordinates are measured on the seven 16:9 paintings at 720 x 405, before
++// the centre/cover crop. No repaint of the original artwork or the controls.
++(() => {
++  'use strict';
++  const motion = matchMedia('(min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference)');
++  const {sin, cos, PI} = Math;
++  const phase = x => x - Math.floor(x);
++  const seed = n => phase(43758.5453 * sin(n * 31.725 + 9.4));
++  const gold = '#ffcc72', amber = '#ff9336', pearl = '#ffefd0', ice = '#cef0ff';
++  const canvas = document.createElement('canvas');
++  canvas.className = 'city-atmosphere';
++  canvas.setAttribute('aria-hidden', 'true');
++  const ctx = canvas.getContext('2d');
++  if (!ctx) return;
++
++  // Bake the soft brushes once. Uneven lobes let the tips of a plume break
++  // apart as separate puffs drift on a curved path and dissipate.
++  const brushes = new Map();
++  function brush(color) {
++    if (brushes.has(color)) return brushes.get(color);
++    const tile = document.createElement('canvas');
++    tile.width = tile.height = 128;
++    const g = tile.getContext('2d');
++    const fog = color === 'steam';
++    for (let i = 0; i < (fog ? 14 : 1); i++) {
++      const x = 64 + (fog ? (seed(i)-.5)*70 : 0);
++      const y = 64 + (fog ? (seed(i+51)-.5)*57 : 0);
++      const r = fog ? 18 + seed(i+39)*14 : 64;
++      const tint = fog ? '#e3eff8' : color;
++      const grad = g.createRadialGradient(x,y,0,x,y,r);
++      grad.addColorStop(0, tint);
++      grad.addColorStop(.43, tint + '70');
++      grad.addColorStop(1, tint + '00');
++      g.fillStyle = grad;
++      g.globalAlpha = fog ? .52 : 1;
++      g.fillRect(x-r,y-r,r*2,r*2);
++    }
++    brushes.set(color,tile);
++    return tile;
++  }
++  function bloom(x,y,r,tint,alpha,h=r) {
++    ctx.globalAlpha = alpha;
++    ctx.drawImage(brush(tint),x-r,y-h,r*2,h*2);
++  }
++  function glint(x,y,r,a,tint=pearl) {
++    bloom(x,y,r,tint,a*.48);
++    bloom(x,y,r,tint,a,.62);
++    bloom(x,y,.62,tint,a,r*.78);
++    bloom(x,y,1.25,'#ffffff',a);
++  }
++  function lamp(x,y,r,t,i=0) {
++    const f = .5 + .22*sin(3.7*t+i) + .14*sin(8.71*t+i*3) + .12*sin(13*t+i);
++    bloom(x,y,r*(.84+.33*f),gold,.16+.25*f);
++    bloom(x,y-.6*f,r*.17,pearl,.26+.47*f,r*.26);
++  }
++  function plume(t,x,y,dx,dy,r,alpha) {
++    for (let i=0;i<14;i++) {
++      const u = phase(t+i/14);
++      const px = x + dx*u*(.2+.8*u) + u*r*(.18*sin(8*u-t*5)+.36*(seed(i)-.5));
++      const py = y + dy*u + r*u*.3*(seed(i+30)-.5);
++      const size = r*(.18+.94*u)*(.74+.43*seed(i+20));
++      const a = alpha*sin(PI*u)**.82*(.63+.37*seed(i+42));
++      bloom(px,py,size,'steam',a,size*(.88+.28*sin(t*8+i)));
++    }
++  }
++  // A rake of soft rays falls from a window onto the lit area of floor.
++  // The ray groups drift out of phase so that only their edges seem to move.
++  function rays(t,x,y,dx,dy,width,tint,intensity) {
++    const half = Math.hypot(dx,dy)*.52;
++    ctx.save();
++    ctx.translate(x+dx*.5,y+dy*.5);
++    ctx.rotate(-Math.atan2(dx,dy));
++    for (let i=-1;i<=1;i++) {
++      const phase = t*.89+i*2.14;
++      const spread = i*width*.67+sin(phase)*width*.16;
++      bloom(spread,0,width*(i ? .46 : 1),tint,intensity*(.61+.37*sin(phase)),half);
++    }
++    ctx.restore();
++  }
++  function dust(t,x,y,dx,dy,width,tint,count=26) {
++    for (let i=0;i<count;i++) {
++      const u = phase(seed(i)+t*(.04+.07*seed(i+100)));
++      const px = x+width*(seed(i+12)-.5)+u*dx+5*sin(i+t*.9);
++      const py = y+u*dy+4*cos(t+i*7);
++      const a = (.46+.29*sin(t*2.6+i)+.13*cos(t*4.3+i*9))*sin(PI*u);
++      const r = .51+.68*seed(i+333);
++      bloom(px,py,r,tint,a);
++      if (r>.9) bloom(px,py,r*3.8,tint,a*.3);
++    }
++  }
++  function fire(t,x,y,k) {
++    const f = .51 + .18*sin(6.3*t)+.13*cos(15*t)+.09*sin(22.1*t)+.07*cos(3.3*t);
++    bloom(x,y-10*k,(74+22*f)*k,amber,.08+.19*f);
++    bloom(x,y-5*k,(18+18*f)*k,'#ffe665',.12+.36*f);
++    for(let i=0;i<13;i++) {
++      const u = phase(i*.28+t*(.92+.83*seed(i)));
++      const px = x+k*(41*(seed(i+70)-.5)+3*sin(i+6*u));
++      const py = y-k*u*(10+19*seed(i+46));
++      bloom(px,py,k*(2+3*seed(i)),pearl,sin(PI*u)*.52,9*k);
++    }
++    for(let i=0;i<36;i++) {
++      const u = phase(seed(i+76)+t*(.27+.56*seed(i)));
++      const px = x+k*(55*(seed(i+11)-.5)+u*(12*sin(6*u+i)+10));
++      const py = y-k*u*(52+106*seed(i+9));
++      const a = sin(PI*u)**.52*(.72+.27*cos(9*t+i));
++      bloom(px,py,k*3.8,amber,a*.67);
++      ctx.save();
++      ctx.translate(px,py);
++      ctx.rotate(.28*cos(6*u+i));
++      bloom(0,0,k*.81,pearl,a,k*(1.2+1.36*seed(i+2)));
++      ctx.restore();
++    }
++  }
++
++  const scenes = {
++    training(t) {
++      fire(t,293,231,1);
++      bloom(318,353,41,amber,.12+.06*sin(7.2*t),18);
++      bloom(221,281,26,'#ffb430',.27+.14*cos(5.8*t),6);
++      plume(t*.41,389,264,9,-70,23,.19);
++      lamp(595,240,14,t);
++    },
++    town(t) {
++      plume(t*.31,451,203,112,-87,52,.22);
++      plume(t*.43+.4,451,203,47,-77,28,.25);
++      plume(t*.23,456,294,-77,-9,31,.17);
++      lamp(444,221,26,t);
++      const light = .5+.5*sin(t*1.74);
++      bloom(393,70,58,pearl,.08+.17*light);
++      bloom(336,327,46,ice,.04+.13*light,4.6);
++      rays(t,538,37,-213,221,41,ice,.11);
++      dust(t,425,55,-164,204,256,ice,41);
++    },
++    inn(t) {
++      // Afternoon light through the clock, with dust confined to its beam.
++      const light = .5+.5*sin(t*1.23);
++      bloom(215,146,100,pearl,.08+.12*light);
++      bloom(313,308,76,pearl,.04+.13*light,17);
++      rays(t,226,121,96,197,23,pearl,.24);
++      const a = t*.53;
++      glint(218+85*cos(a),154+83*sin(a),7,.5*(.5+.5*cos(a*5))**3);
++      dust(t,218,122,101,190,85,pearl,45);
++      plume(t*.39,456,208,25,-62,15,.22);
++      glint(276,55,6,(.5+.5*cos(t*1.6))**8);
++      glint(322,67,5,(.5+.5*cos(t*1.6-2.1))**8);
++      lamp(320,210,15,t);
++      lamp(401,201,11,t,1);
++    },
++    shop(t) {
++      const a = t*.8;
++      bloom(366,188,58+6*cos(a),gold,.19+.13*sin(a*2));
++      bloom(366,188,16,pearl,.45+.33*cos(a*2));
++      // Traveling glints on the brass rings of the armillary.
++      for(let i=1;i<8;i++) {
++        const tail = a-i*.037;
++        bloom(367+56*cos(tail),183+38*sin(tail),1.86,gold,.46-i*.052);
++      }
++      glint(367+56*cos(a),183+38*sin(a),8,.63+.33*cos(a*3));
++      glint(367+24*cos(a*1.6),188+22*sin(a*1.6),4,.46+.39*sin(a*4));
++      rays(t,253,75,103,212,23,pearl,.16);
++      dust(t,260,82,91,206,94,pearl);
++      lamp(377,87,18,t);
++      lamp(454,125,13,t,4);
++      lamp(370,272,14,t,2);
++    },
++    guild(t) {
++      lamp(316,244,21,t);
++      lamp(359,241,19,t,2);
++      lamp(341,41,29,t,4);
++      bloom(321,264,25,gold,.15+.12*sin(t*5),4);
++      bloom(384,102,28,pearl,.1+.16*(.5+.5*cos(t*2)));
++      rays(t,282,131,175,186,37,ice,.115);
++      bloom(443+8*sin(t*.6),321,72,pearl,.07+.055*cos(t*1.08),9);
++      const a = t*.69;
++      glint(383+13*cos(a),103+23*sin(a),5,.57*(.5+.5*cos(a*4))**2);
++      dust(t,309,93,54,180,112,pearl);
++      dust(t*.86,451,153,47,176,71,ice,18);
++    },
++    association(t) {
++      [[383,45],[401,35],[436,32],[462,33],[483,48],[425,63],[265,137],[464,168],[236,252],[514,269]]
++        .forEach(([x,y],i)=>lamp(x,y,i<6?12:16,t,i*2));
++      bloom(419,56,82,gold,.09+.05*cos(t*2.1),53);
++      glint(415,69,5,(.5+.5*cos(t*1.8))**7);
++      glint(450,61,5,(.5+.5*cos(t*1.8-2.8))**7);
++      bloom(293,293,78,gold,.06+.055*cos(1.7*t),19);
++      rays(t,464,77,-55,184,24,ice,.12);
++      fire(t,582,248,.31);
++      dust(t,434,105,-37,157,134,pearl);
++      plume(t*.34,636,259,-13,-61,17,.14);
++    },
++    home(t) {
++      plume(t*.32,510,144,62,-43,20,.058);
++      plume(t*.22,295,192,31,-88,29,.17);
++      bloom(454,39,25,gold,.14+.14*cos(t*1.53));
++      bloom(174+23*sin(t*.42),295,114,pearl,.065+.052*sin(t*.81),56);
++      rays(t*.71,362,8,-189,307,64,pearl,.084);
++      dust(t*.78,233,163,-57,143,137,pearl,21);
++      // A small distant flock crosses the strip of sky between towers.
++      const u=phase(t/24+.18)*2.2;
++      if (u>=1) return;
++      ctx.fillStyle='#193344';
++      for(let i=0;i<5;i++) {
++        const x=169+208*u+34*(seed(i)-.5);
++        const y=86-u*41+15*(seed(i+15)-.5)+3*sin(8*u+i);
++        const r=2.03+seed(i+51);
++        const flap=r*(.3+.56*sin(t*13+i*8));
++        ctx.globalAlpha=.69*sin(PI*u);
++        ctx.beginPath();
++        ctx.moveTo(x-r,y-flap);
++        ctx.quadraticCurveTo(x-.56*r,y-flap*.83,x,y);
++        ctx.quadraticCurveTo(x+.56*r,y-flap*.83,x+r,y-flap);
++        ctx.lineTo(x,y+.33*r);
++        ctx.fill();
++      }
++    }
++  };
++
++  const backgrounds = {home:'.home-poster-background', town:'.town-street-backdrop', association:'.town-room-scene'};
++  let host, paint, request, last=0, time=0;
++  function resize() {
++    if (!host) return;
++    const w=host.clientWidth, h=host.clientHeight;
++    const ratio=Math.min(1,1440/w,900/h);
++    if (canvas.width===Math.round(w*ratio) && canvas.height===Math.round(h*ratio)) return;
++    canvas.width=Math.round(w*ratio);
++    canvas.height=Math.round(h*ratio);
++    const scale=Math.max(w/720,h/405);
++    ctx.setTransform(scale*ratio,0,0,scale*ratio,(w-720*scale)*ratio/2,(h-405*scale)*ratio/2);
++  }
++  const sizeObserver = new ResizeObserver(resize);
++  function tick(now) {
++    request=requestAnimationFrame(tick);
++    if (now-last<1000/24 || !canvas.width || !canvas.height) return;
++    time += Math.min(.1,(now-last)/1000);
++    last=now;
++    ctx.clearRect(0,0,720,405);
++    paint(time);
++  }
++  function sync() {
++    const {screen,uiEffects,trainingContext,townIntro} = document.body.dataset;
++    const enabled = motion.matches && !document.hidden && uiEffects!=='reduced' &&
++      townIntro===undefined && (screen!=='training'||trainingContext==='workshop') &&
++      Object.hasOwn(scenes,screen) && !document.querySelector('#field-inventory-dialog[open]');
++    const room = enabled && document.getElementById(screen);
++    const target = room && (backgrounds[screen] ? room.querySelector(backgrounds[screen]) : room);
++    if (target===host) return;
++    cancelAnimationFrame(request);
++    sizeObserver.disconnect();
++    canvas.remove();
++    host=target;
++    if (!host) return;
++    host.append(canvas);
++    paint=scenes[screen];
++    sizeObserver.observe(host);
++    resize();
++    last=0;
++    request=requestAnimationFrame(tick);
++  }
++  function start() {
++    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:[
++      'data-screen','data-town-intro','data-training-context','data-ui-effects'
++    ]});
++    const inventory = document.getElementById('field-inventory-dialog');
++    if (inventory) new MutationObserver(sync).observe(inventory,{attributeFilter:['open']});
++    motion.addEventListener('change',sync);
++    document.addEventListener('visibilitychange',sync);
++    sync();
++  }
++  if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
++  else start();
++})();
++/* end city-atmosphere */
+diff --git a/index.html b/index.html
+index 449b343..9bfef95 100644
+--- a/index.html
++++ b/index.html
+@@ -65,13 +65,13 @@
+   <link rel="stylesheet" href="./css/24-choice-panel.css?v=20261221-ui-final-integration">
+   <script src="./ui-choice.js?v=20261221-ui-final-integration" defer></script>
+   <script src="./save-transfer.js?v=20261221-ui-final-integration" defer></script>
+-  <script src="./script.js?v=20270101-lumiere2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
++  <script src="./script.js?v=20270101-meridian1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
+   <script src="./guild-documents.js?v=20261222-guild-association-split" defer></script>
+   <link rel="stylesheet" href="./css/15-formation-gallery.css?v=20261225-public">
+   <script src="./formation-gallery.js?v=20261225-public" defer fetchpriority="low"></script>
+   <link rel="stylesheet" href="./css/18-shop-shelf.css?v=20261225-public">
+   <link rel="stylesheet" href="./css/24-npc-portraits.css?v=20261221-integration6f">
+-  <script src="./npc-portraits.js?v=20270101-lumiere" defer></script>
++  <script src="./npc-portraits.js?v=20270101-meridian1" defer></script>
+   <script src="./shop-shelf.js?v=20270101-lumiere" defer></script>
+   <script src="./tutorial.js?v=20261221-ui-final-integration" defer></script>
+ 
+@@ -644,8 +644,296 @@ body[data-screen="field"] #field-inventory-open,body[data-screen="field"] #field
+   <link rel="stylesheet" href="./css/35-association-unified.css?v=20261225-public">
+   <link rel="stylesheet" href="./css/36-entrance-guard-story.css?v=20261222-floor-char-rise">
+   <link rel="stylesheet" href="./css/37-inventory-current.css?v=20261222-inventory-current1">
+-  <script src="./facility-scene.js?v=20270101-lumiere2" defer></script>
+-  <script src="./workshop-scene.js?v=20270101-lumiere" defer></script>
++  <script src="./facility-scene.js?v=20270101-meridian1" defer></script>
++  <script src="./workshop-scene.js?v=20270101-meridian1" defer></script>
++<style id="forge-strike-style">
++/* Keep all controls and the smith visible throughout the strike. */
++#training > .forge-strike {
++  --diameter: min(39vw, 45dvh, 492px);
++  position: absolute;
++  top: 58.5%;
++  left: min(21vw, calc(40vw - 214px));
++  transform: translate(-50%, -50%);
++  width: var(--diameter);
++  height: var(--diameter);
++  font: 600 calc(var(--diameter) * .05)/1.32 var(--room-serif, "Yu Mincho", serif);
++  color: #ffeac4;
++  text-align: center;
++  z-index: 7;
++  pointer-events: none;
++  user-select: none;
++  isolation: isolate;
++  &::before {
++    content: "";
++    position: absolute;
++    inset: -21% -24% -24%;
++    background: radial-gradient(ellipse, #0c1017ed 5%,#140f0bd9 35%,#140f0ba0 47%,transparent 70%);
++    z-index: -1;
++  }
++  & .strike-face, & .strike-item, & .strike-spark, & .strike-blaze { position: absolute; }
++  & .strike-face { inset: 0; width: 100%; height: 100%; overflow: visible; }
++  & .strike-item {
++    inset: 16.5% auto auto 31%;
++    width: 38%;
++    height: 38%;
++    object-fit: contain;
++    filter: drop-shadow(0 2px 4px #0009) drop-shadow(0 0 .32em #f8d18b6e);
++  }
++  & .strike-spark {
++    background: linear-gradient(to right,transparent,#ff8839 35%,#fff6c0);
++    box-shadow: 0 0 5px #ff7629;
++    height: .09em;
++    left: 50%;
++    top: 35.5%;
++    transform-origin: 100% center;
++  }
++  & .strike-blaze {
++    inset: 1.5% 16% auto;
++    height: 68%;
++    background: radial-gradient(closest-side, #fff 2%,#ffdf8ec9 13%,#ff8a25b3 24%,#cc48004d 55%,transparent);
++    mix-blend-mode: screen;
++  }
++  & .strike-copy {
++    position: absolute;
++    top: 72%;
++    left: -3%;
++    width: 106%;
++    letter-spacing: .1em;
++    text-shadow: 0 2px 4px #080604,0 0 .5em #100b07,0 0 1em #100b07;
++  }
++  & .strike-title {
++    position: relative;
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    gap: .55em;
++    color: #ffda90;
++    font-size: .9em;
++    font-weight: 600;
++    letter-spacing: .3em;
++    padding-left: .3em;
++    text-shadow: 0 0 .6em #ffad4a7a;
++    &::before, &::after {
++      content: "";
++      width: 19%;
++      height: .36em;
++      background: linear-gradient(90deg,transparent,#ffdaa0);
++      clip-path: polygon(0 42%,90% 42%,95% 0,100% 50%,95% 100%,90% 58%,0 58%);
++    }
++    &::after { transform: scaleX(-1); }
++  }
++  & .strike-name { margin: .14em auto .18em; font-size: 1.4em; letter-spacing: .06em; color: #fff7df; }
++  & .strike-level { display: inline-block; color: #ffdf9f; text-shadow: 0 0 .4em #ffb13e82; }
++  & .strike-values { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; font: 500 max(13px,.87em)/1.35 var(--room-body,sans-serif); letter-spacing: .04em; }
++  & .strike-values > :last-child { color: #cdffe6; }
++  & .strike-values > :only-child { color: #fff0d0; }
++  @media (max-height:695px) {
++    top: 60%;
++    --diameter: min(34vw, 40dvh);
++    & .strike-name { font-size: max(16px, 1.35em); }
++    & .strike-title { font-size: max(13px,.92em); }
++  }
++}
++</style>
++<style id="city-atmosphere">
++/* Just above the painted room or ::before, below all interactable content. */
++body .game .screen.active canvas.city-atmosphere {
++  position:absolute; inset:0; width:100%; height:100%; display:block;
++  z-index:-1; max-width:none; max-height:none; pointer-events:none;
++  border:0; border-radius:0; margin:0; padding:0; background:none; box-shadow:none;
++}
++</style>
++<style id="lumiere-passage">
++/* Lumiere • PC wayfinding. The status region still announces the destination;
++   this non-interactive layer spans the 265 ms room change. */
++#town-location-curtain.lm-etched { clip-path: inset(50%); }
++.lm-passage {
++  position:fixed; inset:0; z-index:1502; pointer-events:none; user-select:none;
++  display:grid; place-items:center; isolation:isolate; overflow:hidden;
++  color:#ffedc5; background:radial-gradient(ellipse at center,#122633f0,#06101be8 65%,#050d16f5);
++  animation:lumiere-passage .59s ease both;
++}
++.lm-passage * {pointer-events:none}
++.lm-passage::before,.lm-passage::after {
++  content:""; position:absolute; width:80%; inset-block:-10%; right:50%; z-index:-1;
++  background:linear-gradient(270deg,#142937cc,#09152008 55%,#09131988);
++  border-inline-end:1px solid #d8ae6355; box-shadow:inset -8px 0 #09151b61,inset -9px 0 #d4b27333;
++  mask-image:linear-gradient(#000 18%,transparent 34%,transparent 66%,#000 82%);
++  animation:lumiere-vane .59s cubic-bezier(.15,.72,.3,1) both;
++}
++.lm-passage::after {rotate:180deg; transform-origin:100% 50%}
++.lm-face {
++  text-align:center; position:relative;
++  width:min(74vw,105vh,1220px);
++  background:radial-gradient(ellipse closest-side,var(--lm-halo),transparent);
++}
++.lm-face svg {width:100%;display:block;overflow:visible;}
++.lm-face strong {
++  display:block; margin-top:-.18em; padding-left:.19em;
++  font:500 clamp(23px,1.84vw,38px)/1.45 var(--font-heading);letter-spacing:.19em;
++  text-shadow:0 3px 12px #02080b,0 0 20px #ffc57455;
++  animation:lumiere-inscription .53s ease both;
++}
++.lm-face strong::after {
++  content:""; display:block; height:1px; width:13em; margin:.55em auto 0;
++  background:linear-gradient(90deg,transparent,#a78651,#ffe198,#a78651,transparent);
++}
++.lm-face strong::before {
++  content:""; position:absolute; bottom:-.075em; left:50%; width:.2em;height:.2em;
++  background:#ffe9b6; transform:translateX(-50%) rotate(45deg);
++  outline:1px solid #c9a763; outline-offset:3px; box-shadow:0 0 12px 2px #fbc67699;
++}
++.lm-face .lm-constellation {
++  animation:lumiere-constellation .55s cubic-bezier(.19,.76,.29,1) both;
++  mask-image:linear-gradient(#000 29%,transparent 79%);
++}
++.lm-face .lm-spark {
++  animation:lumiere-spark .48s cubic-bezier(.13,.53,.2,1) both;
++  filter:drop-shadow(0 0 5px #ffcf70);
++}
++.lm-face .lm-bezel {animation:lumiere-bezel .59s cubic-bezier(.14,.74,.29,1) both}
++.lm-face .lm-needle {animation:lumiere-needle .59s cubic-bezier(.17,.75,.29,1) both}
++.lm-face .lm-bridge {animation:lumiere-bridge .56s cubic-bezier(.12,.74,.36,1) both}
++.lm-face .lm-device {animation:lumiere-device .59s cubic-bezier(.17,.75,.29,1) both;filter:drop-shadow(0 0 6px var(--lm-halo))}
++@keyframes lumiere-passage {0%,100%{opacity:0}31%,53%{opacity:1}}
++@keyframes lumiere-vane {
++  0%{transform:skewX(-22deg) translateX(-59%)}
++  35%,50%{transform:skewX(-22deg)}
++  100%{transform:skewX(-22deg) translateX(-72%)}
++}
++@keyframes lumiere-bezel {
++  0%{transform:rotate(-45deg) scale(.67)}
++  39%,60%{transform:rotate(0) scale(1);opacity:1}
++  to{transform:rotate(35deg) scale(1.36);opacity:0}
++}
++@keyframes lumiere-needle {from{transform:rotate(132deg)}40%,55%{transform:rotate(0)}to{transform:rotate(-41deg)}}
++@keyframes lumiere-bridge {from{transform:scaleX(.15);opacity:0}44%,60%{transform:scaleX(1);opacity:1}to{transform:scaleX(1.33);opacity:0}}
++@keyframes lumiere-device {from{transform:scale(.6);opacity:0}29%,54%{transform:scale(1);opacity:1}to{transform:scale(1.08);opacity:0}}
++@keyframes lumiere-spark {
++  0%,23%{transform:translateX(71px);opacity:0}
++  44%{opacity:.95}
++  to{transform:translateX(335px);opacity:0}
++}
++@keyframes lumiere-constellation {
++  from{opacity:0;transform:rotate(-18deg) scale(.7)}
++  36%,57%{opacity:.32;transform:rotate(0) scale(1)}
++  to{opacity:0;transform:rotate(7deg) scale(1.23)}
++}
++@keyframes lumiere-inscription {from{opacity:0;translate:0 9px}32%,64%{opacity:1;translate:0 0}to{opacity:0;translate:0 -6px}}
++@media (prefers-reduced-motion:reduce){.lm-passage{display:none}}
++body[data-ui-effects=reduced] .lm-passage, body:not(.town-shell) .lm-passage {display:none}
++/* A brief glint traces the new tab. Keep shortcut labels and disabled-state
++   explanations untouched, including the UI effects preference itself. */
++@media (min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference) {
++  body.town-shell:not([data-ui-effects=reduced]):not([data-town-intro]) :is(
++    #settings .settings-rail [aria-pressed=true],
++    #field-inventory-dialog[open] > nav [aria-current=true],
++    #inn-storage-dialog[open] .storage-tabs [aria-pressed=true],
++    #shop-category-tabs [aria-pressed=true],
++    #compendium-categories [aria-pressed=true],
++    #training[data-salon-bench] .salon-forge-tabs [aria-pressed=true]
++  ):enabled:not([aria-disabled=true]) {
++    position:relative;
++    &::after {
++      content:"";pointer-events:none;position:absolute;inset:auto 0 0;height:2px;
++      background:linear-gradient(90deg,transparent,#e8b969 30%,#fffad0,#e8b969 70%,transparent);
++      opacity:0;filter:drop-shadow(0 0 4px #f6c572);
++      animation:lumiere-tab-rule .4s ease-out;
++    }
++  }
++}
++@keyframes lumiere-tab-rule {
++  from {transform:scaleX(0);opacity:0}
++  45% {transform:scaleX(.78);opacity:.95}
++  to {transform:scaleX(1);opacity:0}
++}
++/* Circulation of documents, from ink on paper to the wax impression.
++   Paint only. No added element, changed tab stop or replacement control. */
++@keyframes lumiere-imprint {
++  from{opacity:0; transform:rotate(-20deg) scale(1.67)}
++  52%{opacity:1; transform:rotate(3deg) scale(.91)}
++  76%{transform:rotate(-1deg) scale(1.03)}
++  to{transform:rotate(0) scale(1)}
++}
++@keyframes lumiere-bind {
++  from{opacity:0;transform:scaleX(.08)}
++  52%{opacity:.97}
++  to{opacity:0;transform:scaleX(1)}
++}
++@keyframes lumiere-scribe {
++  from{background-size:0 1px,0 1px,0 1px,0 1px;opacity:.32}
++  62%{background-size:50% 1px,50% 1px,100% 1px,100% 1px;opacity:1}
++  to{background-size:50% 1px,50% 1px,100% 1px,100% 1px;opacity:0}
++}
++@keyframes lumiere-folio {
++  from,to{mask-image:linear-gradient(172deg,#000 38%,transparent 62%);mask-size:100% 300%}
++  from{opacity:.23;mask-position:0 100%}
++  to{opacity:1;mask-position:0 0}
++}
++@keyframes lumiere-focus {
++  from,to{mask-image:radial-gradient(ellipse,#000 50%,transparent 71%);mask-position:center;mask-repeat:no-repeat}
++  from{mask-size:25% 25%;opacity:.25}
++  to{mask-size:220% 220%;opacity:1}
++}
++@keyframes lumiere-gauge {
++  from{transform:scaleX(.1);opacity:.5}
++  to{transform:scaleX(1);opacity:1}
++}
++@media (min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference) {
++  body:not([data-ui-effects=reduced]):is(.town-shell,[data-screen=opening],[data-screen=start-select]) {
++    /* Join the halves of the archive rule at the binding. Reverse its
++       direction on load, as the selected record opens back out again. */
++    & :is(#save-dialog,#load-dialog):not([hidden]) .save-slot,
++    & #save-transfer-dialog[open] .save-transfer-slot,
++    & #economy-guild-dialog[open] .guild-quest-detail {
++      position:relative;
++      &::after {
++        content:"";position:absolute;pointer-events:none;inset:0;
++        background:
++          linear-gradient(90deg,transparent,#ecc375,#fff3bd) left top,
++          linear-gradient(90deg,#fff3bd,#ecc375,transparent) right top,
++          linear-gradient(90deg,transparent,#ffebae 38%,#ffcc7a,transparent) left bottom,
++          linear-gradient(90deg,transparent,#ffcb72,#ffebae 62%,transparent) right bottom;
++        background-repeat:no-repeat;opacity:0;filter:drop-shadow(0 0 3px #e8ac53);
++        animation:lumiere-scribe .48s cubic-bezier(.34,.58,.32,1) both;
++      }
++      &:nth-child(2)::after {animation-delay:.056s}
++    }
++    & #load-dialog:not([hidden]) .save-slot::after {
++      background:linear-gradient(90deg,transparent,#ffdc95,transparent) top/100% 1px no-repeat,
++                 linear-gradient(90deg,transparent,#ecb360,transparent) bottom/100% 1px no-repeat;
++      animation-name:lumiere-bind;
++    }
++    & .guild-document-paper[open] .guild-document-heading::before {
++      animation:lumiere-gauge .24s cubic-bezier(.18,.81,.29,1) both;
++    }
++    & .guild-document-paper[open] .guild-document-heading::after,
++    & #story-town-notice[open] h2::after {
++      animation:lumiere-imprint .27s .12s cubic-bezier(.3,.57,.4,1) both;
++    }
++    & :is(#economy-guild-dialog[open] .guild-quest-detail,
++          #inn-storage-dialog[open] .storage-grid,
++          #save-transfer-dialog[open] .save-slot-summary,
++          #opening-save-list .opening-save-card,
++          #formation.active .fg-registration-dialog[open]:is(.fg-look-step,.fg-color-step) .fg-recruit-body,
++          #formation.active .fg-registration-dialog[open] .fg-personality-list,
++          #compendium.active .compendium-stats) {
++      animation:lumiere-folio .29s cubic-bezier(.19,.65,.33,1);
++    }
++    & :is(#formation.active .fg-registration-dialog[open] :is(.fg-face-frame,.fg-color-preview),
++          #compendium.active .compendium-feature .compendium-art) {
++      animation:lumiere-focus .32s cubic-bezier(.24,.75,.31,1);
++    }
++    & :is(#achievements.active .achievement-card progress,
++          #formation.active #selected-party .fg-meter,
++          #field-inventory-dialog[open] #field-status-detail progress,
++          #compendium.active #compendium-meter) {
++      transform-origin:left;
++      animation:lumiere-gauge .35s .04s cubic-bezier(.19,.75,.27,1) backwards;
++    }
++  }
++}
++</style>
+ </head>
+ <body data-screen="opening">
+  <dialog id="opening-movie-dialog" aria-label="オープニング動画"><video id="opening-movie" src="./assets/title/opening.mp4" preload="none" playsinline></video><button id="opening-movie-close" type="button" data-silent-sound>スキップ・タイトルへ戻る</button></dialog>
+@@ -783,6 +1071,7 @@ body[data-screen="field"] #field-inventory-open,body[data-screen="field"] #field
+           <h1 class="home-title-logo">コタマの冒険</h1>
+           <span>Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール</span>
+         </div>
++        <button type="button" id="lumiere-journal-button" aria-haspopup="dialog" aria-controls="lumiere-journal" hidden><i aria-hidden="true"></i><small></small><b></b></button>
+         <nav id="home-service-menu" aria-label="ホームの行き先">
+           <p class="facility-scene-name">ホーム</p>
+           <button data-screen="guild" type="button">ギルド <small>仲間募集・編成</small></button>
+@@ -4552,6 +4841,458 @@ body[data-screen="home"][data-town-intro="arrival"] #home {
+   & #story-event-speaker[alt="コタマ"] {transform:translateY(min(5.4dvh,2.68vw,47px))}
+ }
+ 
++</style>
++<style id="salon-dialogue-frame">
++/* Panorama dialogue rail. Preserve the illustration's 3:1 aspect for each
++   separate brass inlay. The centre lines are always one CSS pixel wide. */
++@media (min-width:900px) and (min-height:541px) {
++  body.town-shell:not([data-town-intro]):is([data-screen=town],[data-screen=guild],
++    [data-screen=association],[data-screen=shop],[data-screen=inn],
++    [data-screen=training]:not([data-training-context=skills])) {
++    --dialogue-inlay-image:url("./assets/ui/meridian-frame.webp");
++    --salon-bevel:linear-gradient(90deg,#e7c789,#9e8a5e7d 19%,#e5cf9785 48%,#e5cf9773 52%,#9e8a5e7d 81%,#e7c789);
++    --salon-edge:#e5bd77b5;
++    --salon-cut:transparent 49.2%,var(--salon-edge) 50%,var(--salon-edge) 54%,transparent 55%;
++    --salon-sides:linear-gradient(0deg,#ead59eb8,#dab67947 22%,#dab67947 78%,#ead59eb8);
++    & :is(main > :is(#town,#guild,#shop,#inn,#training).screen.active
++          :is(.facility-greeting-line,.town-street-line,.workshop-greeting-line,.shop-greeting-line),
++          #npc-talk-dialog[open] .npc-talk-body>div) {
++      --inlay:clamp(32px,2.5vw,48px);
++      --glass:linear-gradient(95deg,#091823e6,#0b1d2ace 47%,#09172379 84%,#081620c2);
++      --tint:.67;
++      isolation:isolate;
++      background:none!important;box-shadow:none!important;
++      padding-inline:calc(var(--inlay) + 15px)!important;
++      &::before,&::after {
++        content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
++      }
++      &::before {
++        background:
++          var(--salon-bevel) center top/calc(100% - 32px) 1px,
++          var(--salon-bevel) center bottom/calc(100% - 32px) 1px,
++          var(--salon-sides) left center/1px calc(100% - 32px),
++          var(--salon-sides) right center/1px calc(100% - 32px),
++          linear-gradient(135deg,var(--salon-cut)) left top/16px 16px,
++          linear-gradient(-135deg,var(--salon-cut)) right top/16px 16px,
++          linear-gradient(45deg,var(--salon-cut)) left bottom/16px 16px,
++          linear-gradient(-45deg,var(--salon-cut)) right bottom/16px 16px,
++          radial-gradient(ellipse 27% 60% at 18% 0%,#84d1e118,transparent),
++          var(--glass);
++        background-repeat:no-repeat;
++        clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 16px,100% calc(100% - 16px),
++          calc(100% - 16px) 100%,16px 100%,0 calc(100% - 16px),0 16px);
++      }
++      &::after {
++        --run:calc(var(--inlay) * 8.2);
++        background:var(--dialogue-inlay-image) left 3px center/var(--run) auto no-repeat,
++                   var(--dialogue-inlay-image) right 3px center/var(--run) auto no-repeat;
++        mask-image:linear-gradient(90deg,#000, #000a calc(var(--inlay)*.7),transparent calc(var(--inlay) + 5px),
++          transparent calc(100% - var(--inlay) - 5px), #000a calc(100% - var(--inlay)*.7),#000);
++        opacity:var(--tint);
++      }
++    }
++    &:has(#npc-talk-dialog[open]) #npc-talk-dialog[open] {
++      --crest:clamp(84px,6.5vw,126px);
++      & .npc-talk-body>div {
++        --inlay:clamp(38px,3.05vw,60px);
++        --glass:linear-gradient(102deg,#041320ed,#0d202fed 38%,#0c1e2bde 67%,#091622ac 86%,#071521ed);
++        --tint:.9;
++        margin-inline:clamp(56px,6.28vw,146px)!important;
++        background:none!important;box-shadow:none!important;
++        overflow:visible!important;
++        padding-inline:calc(var(--inlay) + 19px) calc(var(--inlay) + 149px)!important;
++      }
++      & .npc-talk-line {
++        margin-block-start:4px!important;
++        max-height:25dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#e8c0797a transparent;
++        line-break:strict;text-wrap:balance;
++      }
++      & .npc-talk-facility {
++        color:#d5cfbb;letter-spacing:.075em;font-family:var(--room-serif);
++        &::before {
++          content:"";position:absolute;left:50%;transform:translateX(-50%);
++          width:var(--crest);height:calc(var(--crest)*.53);
++          top:calc(var(--crest)*-.346);pointer-events:none;
++          background:var(--dialogue-inlay-image) center 13.4%/570% auto no-repeat;
++          mask-image:linear-gradient(90deg,transparent,#000 29%,#000 71%,transparent);
++          filter:drop-shadow(0 1px 5px #0a0a0d);
++        }
++      }
++      /* Keep earlier lines legible over the forge and the clock window. */
++      & .talk-history li {
++        background:linear-gradient(90deg,#edd19a75,transparent 63%) left top/100% 1px no-repeat,
++          linear-gradient(105deg,#06131df6,#0e1a26ed 72%,#0a1420e5);
++        &:nth-last-child(n+3) {opacity:.91}
++        &.from-player {
++          background:linear-gradient(270deg,#ffe7a799,transparent 73%) right top/100% 1px no-repeat,
++            linear-gradient(105deg,#392817e6,#4f351bf5);
++        }
++      }
++      & .npc-talk-controls {
++        right:calc(var(--inlay) + 14px)!important;
++        bottom:clamp(7px,1vw,15px)!important;
++      }
++      & .npc-talk-name {padding:0!important}
++      & [data-npc-next]:is(:hover,:focus-visible)::after {color:#fffbea;filter:drop-shadow(0 0 8px #ffd685)}
++    }
++    @media (max-width:1720px) {
++      &:has(#npc-talk-dialog[open]) #npc-talk-dialog[open] .npc-talk-body>div {
++        margin-bottom:42px!important;
++        margin-inline:3.4vw!important;
++        padding-right:calc(var(--inlay) + 130px)!important;
++      }
++    }
++    @media (prefers-reduced-motion:no-preference) {
++      &:not([data-ui-effects=reduced]) #npc-talk-dialog[open] {
++        & .npc-talk-body>div::before {animation:salon-draw-bar .32s cubic-bezier(.21,.73,.19,1) both}
++        & .npc-talk-body>div::after {animation:salon-unseal .38s .11s ease-out backwards}
++        & .npc-talk-facility::before {animation:salon-inlay .44s cubic-bezier(.18,.7,.2,1) backwards}
++      }
++    }
++  }
++}
++@keyframes salon-draw-bar {from {clip-path:polygon(50% 0,50% 0,50% 16px,50% calc(100% - 16px),50% 100%,50% 100%,50% calc(100% - 16px),50% 16px)}}
++@keyframes salon-unseal {from {opacity:0;translate:0 4px}65% {filter:brightness(1.46)}}
++@keyframes salon-inlay {from {opacity:0;translate:0 10px}70% {filter:drop-shadow(0 1px 6px #fbd78199) brightness(1.4)}}
++</style>
++<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none">
++  <defs>
++    <filter id="meridian-line-gilt" color-interpolation-filters="sRGB">
++      <feColorMatrix values="0 0 0 0 1
++                             0 .28 0 0 .72
++                             0 0 .52 0 .36
++                             .49 1.63 .18 0 0"/>
++    </filter>
++  </defs>
++</svg>
++<style id="meridian-emblems">
++/* The existing ::before already reserves room on every rail. Replace the
++   mask in that slot, including the legacy hover and focus masks. */
++@layer meridian-emblems {
++  @media (min-width:1000px) and (min-height:601px) {
++    body:not([data-town-intro]) {
++      & :is(#home-service-menu, #town-service-menu, #guild-service-menu, #inn-service-menu,
++            #workshop-service-menu, #shop-service-menu, #command-service-menu, #association .town-room-actions) > button {
++        --emblem: 2.942% 1.681%;
++        &[data-screen=association] { --emblem: 34.250% 1.681%; }
++        &#town-entry-button { --emblem: 66.083% 1.996%; }
++        &:not([data-screen])[onclick*="openFieldInventory"], &#economy-loan-button { --emblem: 97.391% 2.311%; }
++        &:is([data-screen=shop],[data-shop-service=buy],[data-shop-service=sell]) { --emblem: 1.891% 33.514%; }
++        &:is([data-screen=inn],#economy-inn-button) { --emblem: 33.304% 33.199%; }
++        &[data-screen=training] { --emblem: 65.348% 33.304%; }
++        &:is([data-npc-talk],#story-inn-greeting) { --emblem: 97.181% 33.304%; }
++        &[data-screen=formation], &:is(#economy-guild-panel,#command-board-button) { --emblem: 1.891% 63.772%; }
++        &[data-screen=formation] + [data-screen=formation] { --emblem: 33.619% 63.142%; }
++        &:is([data-guild-document],#story-notice-button,#command-notice-button,#story-report-button,
++             #command-report-button,#command-economy-report-button,#economy-report-button) { --emblem: 65.558% 63.562%; }
++        &:is([data-screen=home],[data-screen=town]):not(#town-entry-button) { --emblem: 97.496% 63.247%; }
++        &#inn-storage-button { --emblem: 33.619% 94.555%; }
++        &[data-workshop-view] { --emblem: 65.558% 94.765%; }
++        &[data-shop-service=enhance] { --emblem: 97.496% 94.555%; }
++      }
++
++      & #formation #formation-skills {
++        --emblem: 1.891% 94.555%;
++        &::before { content:""; display:inline-block !important; vertical-align:middle; margin-right:.52em; }
++      }
++      & #npc-talk-dialog[open] .reply-tray button[data-answer] {
++        --emblem: 97.181% 33.304%;
++        padding-inline: 2.85em !important;
++        &::after {
++          left: 1.02em !important;
++          transform: translateY(-50%) !important;
++          box-shadow: none !important;
++          border: none !important;
++        }
++      }
++
++      & :is(#home-service-menu > button, .salon-sign, #formation #formation-skills)::before,
++      & #npc-talk-dialog .reply-tray button[data-answer]::after {
++        /* Face centres measured on the original 1254px plate. Trim only
++           the small gutter between rows so adjacent stars never bleed. */
++        background: url("./assets/ui/meridian-marks.webp") var(--emblem) / 415% 415% no-repeat !important;
++        mask: none !important;
++        width: 1.58em !important;
++        height: 1.58em !important;
++        pointer-events: none;
++        clip-path: inset(1.7% 1.2%) !important;
++        filter: url("#meridian-line-gilt") !important;
++      }
++      & :is(#home-service-menu > button, .salon-sign, #formation #formation-skills):enabled:is(:hover,:focus-visible,[aria-pressed=true])::before,
++      & #npc-talk-dialog .reply-tray button[data-answer]:is(:hover,:focus-visible)::after {
++        filter: url("#meridian-line-gilt") brightness(1.35) drop-shadow(0 0 4px #ffd58585) !important;
++      }
++    }
++  }
++}
++</style>
++<style id="meridian-skill-style">
++/* The celestial workshop • only city skill training and the home party inventory */
++body.town-shell[data-screen="training"][data-training-context="skills"] {
++ & > .game {
++   background:linear-gradient(180deg,#020914b8,transparent 24%,#020c1f1f 76%,#000c1878),url("./assets/ui/skills-sky.webp") center / cover no-repeat #061426 !important;
++ }
++ & .topbar .logo { visibility:hidden }
++ & #training.active::before { content:none!important }
++ & #skills-service-menu .facility-scene-name { display:flex;align-items:center;gap:.52em;letter-spacing:.16em;color:#fff2ce;text-shadow:0 2px 7px #000 }
++ & #skills-service-menu .facility-scene-name::before { content:"";width:.82em;height:.82em;border:1px solid #f4d294;transform:rotate(45deg);background:radial-gradient(circle,#fff4cf 12%,transparent 15% 45%,#ebc788 50%,transparent 54%); box-shadow:0 0 16px #ffc67344,inset 0 0 10px #ecae4c55; margin-left:.2em }
++}
++body[data-screen="home"] #field-inventory-dialog #progression-panel:has(>[data-chart]){
++ background:linear-gradient(#040d1e50,#02091966),url("./assets/ui/skills-sky.webp") center/cover!important;
++}
++:is(body.town-shell[data-training-context="skills"] #training,body[data-screen="home"] #field-inventory-dialog) #progression-panel .training-reference[data-chart]{
++ --aureate:#f2d59a;--halo:rgba(255,212,124,.46);--ice:#a4deea;
++ --dial:clamp(45px,min(4.2vw,7.6dvh),78px);--face:1.45;--fx:50%;--fy:40%;
++ & .training-ref-roster {padding:0 .72em;background:linear-gradient(90deg,#040d1ba8,transparent 85%,#09102070);border-block:1px solid #ffe1a22c}
++ & .training-ref-points {background:none;border:none;display:flex;align-items:center;gap:.6em;white-space:nowrap}
++ & .training-ref-points::before{content:"";width:.64em;height:.64em;transform:rotate(45deg);border:1px solid var(--ice);background:#71d3e85c;box-shadow:0 0 9px #92edfd80,inset 0 0 0 2px #112636}
++ & .training-ref-points b{color:#bcf3ff;font-size:1.66em}
++ & .training-ref-profile, & .training-ref-detail, & .training-ref-content{
++   border:0;border-block:1px solid #e5c581a3;box-shadow:0 6px 26px #0003;
++   background:linear-gradient(125deg,#13273ac7,#020f1ced 65%,#0e1b2eb3);backdrop-filter:blur(5px);
++ }
++ & .training-ref-profile {align-self:center;padding:clamp(10px,1.35vw,30px);gap:clamp(4px,.95dvh,14px);background:linear-gradient(180deg,#0712220f,#05121edb 42%,#071727d9 83%,#06172538);border:0;backdrop-filter:none;box-shadow:none}
++ & .training-ref-profile>strong{font:600 clamp(18px,1.68vw,32px)/1.32 var(--folio-serif,serif);letter-spacing:.17em;color:#fff3d6;text-shadow:0 1px 5px #000}
++ & .training-ref-profile>small {color:var(--aureate);font:500 clamp(14px,1vw,20px)/1 Georgia}
++ & .training-ref-portrait {width:min(10.8vw,22dvh);height:auto;aspect-ratio:1;margin:1.15em auto .95em;background:radial-gradient(ellipse at 50% 33%,#81989a,#142b40 64%,#061221);border:1px solid #e7bb72;box-shadow:0 0 0 4px #061527bf,0 0 0 5px #f6d39099,0 0 0 10px #04122444,0 0 0 11px #e3cc9844,0 6px 24px #01091466}
++ &[data-hero="healer"] {--face:3.14;--fx:49%;--fy:11%}
++ &[data-hero="knight"] {--face:2.99;--fx:47%;--fy:6%}
++ &[data-hero="warrior"] {--face:2.47;--fx:45%;--fy:-7%}
++ &[data-hero="kotama"] {--face:1.84;--fx:54%;--fy:2%}
++ &[data-hero="mage"] {--face:1.55;--fx:40%;--fy:-4%}
++ &[data-hero="samurai"] {--face:2.03;--fx:62%;--fy:7%}
++ & .training-ref-portrait img {left:0!important;width:100%!important;height:100%!important;object-fit:contain!important;transform-origin:var(--fx) var(--fy)!important;transform:scale(var(--face))!important;}
++ & .training-ref-stats {gap:3px 6px}
++ & .training-ref-stats>div {background:none;padding:.45em 0}
++ & .training-ref-stats dd{font:normal clamp(16px,1.36vw,27px)/1.05 Georgia;color:#ffedc9}
++ & .training-ref-tree {border-top:0;backdrop-filter:none;background:transparent;isolation:isolate}
++ & .training-ref-routes{justify-content:center;gap:1.1vw;background:linear-gradient(90deg,transparent,#06182ebf,transparent);border-bottom:0}
++ & .training-ref-routes button{padding:.4em .9em;border:0;font-size:clamp(14px,1.05vw,20px)}
++ & .training-ref-routes button[aria-pressed=true]{color:#ffdfa4;background:linear-gradient(0deg,#c69b562e,transparent);box-shadow:inset 0 -1px var(--aureate)}
++ & .training-ref-routes button[aria-pressed=true]::before{content:"✦";font-size:.8em;margin-right:.42em}
++ & .training-ref-graph{background:radial-gradient(ellipse,#163c543b,transparent 75%);min-width:540px;min-height:340px;overflow:hidden}
++ & .training-ref-graph::before {content:"";position:absolute;inset:0;pointer-events:none;
++    background:radial-gradient(ellipse at 50% 48%,#73e8f327 0%,transparent 35%),radial-gradient(circle at 84% 60%,#ffa9481a,transparent 33%);
++ }
++ & .meridian-dial {position:absolute;pointer-events:none;inset:2% 0 auto;margin:auto;width:94%;height:92%;opacity:.52;color:#d6b171;overflow:visible}
++ & .meridian-scale, & .meridian-iris {transform-origin:0 0}
++ & .meridian-iris {color:#b5d6d6;opacity:.6}
++ & .meridian-wires {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
++ & .meridian-track{stroke:#a4c5d69c;stroke-width:1.45}
++ & .meridian-track.lit{stroke:#f4cb82;stroke-width:2.25;filter:drop-shadow(0 0 4px #ffb63186)}
++ & .meridian-pulse{stroke:#ccf3ff;stroke-width:2;stroke-dasharray:2 98;opacity:.7}
++ & .lit .meridian-pulse{stroke:#fffbd1;stroke-width:3.7;opacity:1}
++ & .training-ref-point {width:var(--dial);height:var(--dial)}
++ & .training-ref-point:has(.selected,:hover,:focus-visible){z-index:4}
++ & .training-ref-node.skill-node-select {width:100%;height:100%;border-radius:50%;border:1px solid #c5ad7e;overflow:visible;box-shadow:0 0 0 3px #06142a,0 0 0 4px #f2cc8088,0 4px 18px #0008;
++   background:radial-gradient(ellipse at 50% 32%,#324c66,#071a31 70%);color:#d8eef6;transition:box-shadow .2s,background-color .2s}
++ & .training-ref-node.skill-node-select.is-locked {border-color:#8aa4b1;box-shadow:0 0 0 3px #06142a,0 0 0 4px #9ab9c648,0 4px 18px #0008;color:#b5d0d9}
++ & .training-ref-node.skill-node-select:is(.is-opened,.is-available){color:#cdffff;background:radial-gradient(circle at 40% 30%,#337a83,#082c40 70%);border-color:#b3f4ec;box-shadow:0 0 0 3px #0b2134,0 0 0 4px #73d9dc95,0 0 24px #5dfff955}
++ & .training-ref-node.skill-node-select:is(.selected,:hover,:focus-visible){background:radial-gradient(ellipse at 50% 12%,#ae8850,#4f3823 76%);border:1px solid #fff6c2;color:#fff8da;box-shadow:0 0 0 3px #342516,0 0 0 4px #ffe4a1,0 0 28px #ffbc5da8,inset 0 0 14px #f9c36592;transform:none}
++ & .training-ref-node.skill-node-select::before{content:"";display:block;position:absolute;pointer-events:none;inset:5%;width:auto;height:auto;background:none;opacity:.43;border:1px solid currentColor;transform:rotate(45deg);border-radius:2px}
++ & .training-ref-node.skill-node-select.selected::before{inset:-3%;border-color:#ffe7b0;opacity:.95}
++ & .training-ref-node-name{width:max-content;max-width:clamp(103px,10.2vw,207px);padding:2px 4px;top:calc(100% + 11px);color:#eff9fc;line-height:1.3;font-size:clamp(12px,.93vw,18px);text-shadow:0 1px 3px #000,0 1px 6px #000;letter-spacing:.035em;text-wrap:balance;overflow:visible;white-space:normal}
++ & .selected .training-ref-node-name{color:#ffe7a9;text-shadow:0 0 8px #d9983e6b,0 2px 4px #000}
++ & .training-ref-node-icon {inset:0;overflow:visible}
++ & .training-ref-node-icon::after{display:none!important}
++ & .is-locked .training-ref-node-icon::after {content:"";display:block!important;position:absolute;left:auto;top:auto;right:-3px;bottom:0;width:30%;height:30%;border:1px solid #9ab3be;border-radius:50%;background:#0e2132 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3' fill='none' stroke='%23cce2ee' stroke-width='1.7'/%3E%3C/svg%3E") center/83% no-repeat;box-shadow:none}
++ & .meridian-mark{width:62%;height:62%;color:inherit;overflow:visible}
++ & .meridian-rank{position:absolute;right:-5px;bottom:-4px;display:grid;place-items:center;height:1.55em;min-width:1.55em;background:#0c2c37;border:1px solid #98eae6;border-radius:100%;font:600 clamp(11px,.82vw,16px)/1 Georgia;color:#d2fff7}
++ & .training-ref-detail {align-self:center;padding:clamp(16px,1.38vw,30px);gap:clamp(10px,1.9dvh,22px);max-height:100%;border-top:1px solid #ffde98;border-bottom:1px solid #ad835a9e;box-shadow:inset 0 10px 35px #92e4ff07,0 8px 35px #0003}
++ & .meridian-state {font-size:clamp(12px,.84vw,16px);letter-spacing:.16em;color:#ffdc9d;display:flex;align-items:center;gap:.6em}
++ & .meridian-state::before{content:"";width:.5em;height:.5em;transform:rotate(45deg);background:#efcf9d;box-shadow:0 0 8px #ffd987}
++ & .meridian-state::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#c8aa7769,transparent)}
++ & .training-ref-detail header {padding:0 0 .8em;gap:.5em;flex-wrap:wrap}
++ & .training-ref-detail header h3 {display:flex;align-items:center;gap:.42em;font-size:clamp(17px,1.27vw,27px);line-height:1.3;letter-spacing:.03em;color:#ffedc5}
++ & .training-ref-detail header span {font:normal clamp(14px,1vw,21px)/1 Georgia;color:var(--aureate)}
++ & :is(header h3,li strong) .meridian-mark{width:1.42em;height:1.42em;flex-shrink:0;color:#ffdc9a}
++ & .training-ref-detail-scroll {padding-right:5px}
++ & .training-ref-detail-scroll>p, & .training-ref-effects {line-height:1.7;font-size:clamp(14px,1.04vw,22px)}
++ & .training-ref-effects dd{font:normal 1.26em/1.4 Georgia,serif}
++ & .training-ref-effects dd b {color:#96f0df}
++ & [data-upgrade-skill]{white-space:normal;line-height:1.35;padding:.72em .42em;border:1px solid #ffdc95;border-radius:0;background:linear-gradient(105deg,#9b6b36,#f5d497 25%,#fff2cd 45%,#d9a561 78%,#f6d694);color:#291d13;font-weight:bold;font-size:clamp(13px,1vw,21px);box-shadow:inset 0 0 0 3px #f3c783,inset 0 0 0 4px #755339}
++ & [data-upgrade-skill]:disabled {opacity:1;color:#cad3d6;background:#28364691;box-shadow:none;border-color:#aab4b96b}
++ & [data-upgrade-skill]:enabled:is(:hover,:focus-visible){filter:brightness(1.14);box-shadow:0 0 26px #ffcf727a}
++ & .training-ref-content {align-self:center;width:min(100%,810px);max-height:100%;margin:auto}
++ & .training-ref-content ul {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:.65em}
++ & .training-ref-content li {display:flex;justify-content:space-between;align-items:center;padding:.72em;border-bottom:1px solid #e1bf804a}
++ & .training-ref-content li strong {display:flex;gap:.48em;align-items:center}
++}
++/* Optical indexing. Motion runs only in the visible town UI. */
++:is(body[data-training-context="skills"][data-screen="training"],body[data-screen="home"]) #skill-upgrade-dialog {
++ & .skill-upgrade-dialog-panel{
++   width:min(92%,580px);max-height:90dvh;overflow:auto;padding:clamp(20px,3.3dvh,40px);
++   border:1px solid #b19058;border-radius:0;background:linear-gradient(116deg,#091723eb,#081c2ef2 70%,#1f3b4aef),url("./assets/ui/skills-sky.webp") center/cover;
++   box-shadow:inset 0 0 0 4px #071225,inset 0 0 0 5px #e5c38d55,0 0 75px #000a
++ }
++ & .skill-upgrade-eyebrow{display:flex;align-items:center;gap:1em;color:#e6c892;font:500 12px/1.45 Georgia;letter-spacing:.24em}
++ & .skill-upgrade-eyebrow::before{content:"✦";font-size:1.5em}
++ & .skill-upgrade-eyebrow::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#e9c684,transparent)}
++ & :is(.skill-upgrade-name,.skill-upgrade-cost,.skill-upgrade-level,.skill-upgrade-effects [data-upgrade-effects] > div) {
++  background:none;border:none;border-bottom:1px solid #c8ab8045;border-radius:0;padding-inline:0
++ }
++ & .skill-upgrade-name {color:#fff1cb;font:500 clamp(17px,1.38vw,24px)/1.4 var(--folio-serif,serif);letter-spacing:.08em}
++ & .skill-upgrade-dialog-panel :is(button,select){border-radius:0;border:1px solid #c6ac77a1;background:#0d2135;color:#ffe8b6}
++ & [data-upgrade-confirm]:enabled{background:linear-gradient(112deg,#c69d62,#ffe8b5,#d9ac6a);color:#251811}
++ & .skill-upgrade-dialog-panel button:is(:hover,:focus-visible){box-shadow:0 0 14px #ffc67065}
++}
++@keyframes meridian-revolve {to{transform:rotate(360deg)}}
++@keyframes meridian-trace {from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
++@keyframes meridian-insert {from{opacity:0;scale:.48;rotate:-28deg}65%{scale:1.09}to{opacity:1;scale:1;rotate:0deg}}
++@keyframes meridian-assemble {from{opacity:0;transform:scale(.71) rotate(-19deg)}}
++@keyframes meridian-polish {from{opacity:.2;translate:12px 0}}
++@keyframes meridian-radiate {from{scale:.75;opacity:1}to{scale:3.5;opacity:0}}
++@keyframes meridian-night {from{translate:-.6% 0;opacity:.25}to{translate:1.5% -3%;opacity:.88}}
++@keyframes meridian-beacon {0%,100%{opacity:.6}50%{opacity:1;filter:drop-shadow(0 0 7px #ffe8a1)}}
++@media(prefers-reduced-motion:no-preference) {
++ body.town-shell[data-screen="training"][data-training-context="skills"]:not([data-ui-effects="reduced"]) #training.active::after {
++  content:"";position:absolute;pointer-events:none;inset:0;opacity:.55;z-index:-1;
++  background-image:radial-gradient(1.2px 1.2px at 25% 65%,#fff2c8,transparent),radial-gradient(1.5px 1.5px at 62% 22%,#aadfff,transparent),radial-gradient(2px 2px at 86% 80%,#ffd372,transparent);
++  background-size:99px 137px,173px 147px,203px 188px;animation:meridian-night 10s ease-in-out infinite alternate
++ }
++ body:not([data-ui-effects="reduced"]) #progression-panel [data-chart] {
++  & .meridian-scale {animation:meridian-revolve 140s linear infinite}
++  & .meridian-iris {animation:meridian-revolve 94s linear infinite reverse}
++  & .meridian-pulse {animation:meridian-trace 5.3s linear infinite;animation-delay:calc(-15 * var(--strand))}
++  &[data-assemble] .meridian-dial {animation:meridian-assemble .6s cubic-bezier(.2,.8,.1,1)}
++  &[data-assemble] .meridian-track path:first-child {stroke-dasharray:100;animation:meridian-trace .46s ease-out var(--strand) backwards}
++  &[data-assemble] .training-ref-point button {animation:meridian-insert .35s var(--step) backwards}
++  & .training-ref-node.selected::before {animation:meridian-beacon 3s ease-in-out infinite}
++  & .training-ref-detail header h3,& .training-ref-content {animation:meridian-polish .28s ease-out}
++  & .training-ref-node.meridian-awaken::after{content:"";position:absolute;inset:-7px;pointer-events:none;border:1px solid #fff2b1;border-radius:50%;box-shadow:0 0 12px #feeca9,inset 0 0 12px #fbd081;animation:meridian-radiate .86s ease-out both}
++ }
++}
++#progression-panel .training-reference[data-chart] {
++ & .meridian-mark {display:inline-block;flex-shrink:0;background-image:url('./assets/ui/skill-sigils.webp');background-size:400% 400%;background-repeat:no-repeat;mix-blend-mode:screen;pointer-events:none}
++ & .training-ref-node-icon .meridian-mark {width:85%;height:85%}
++ & .training-ref-node:not(.selected,:hover,:focus-visible).is-locked .meridian-mark {filter:grayscale(.94) sepia(.1) hue-rotate(146deg) brightness(.92)}
++ & div.meridian-dial {width:auto;aspect-ratio:1;max-width:99%;height:92%;mix-blend-mode:screen;opacity:.58;display:grid;place-items:center}
++ & div.meridian-scale {height:100%;width:100%;background:url("./assets/ui/skills-orrery.webp") center/contain no-repeat;transform-origin:center}
++ & .meridian-track {stroke:#adc8d38a}
++ & .meridian-track.traced {stroke:#f3d6a2;stroke-width:2}
++ & .meridian-track.traced .meridian-pulse {stroke:#fffbcf;stroke-width:3.2}
++ & .meridian-track.lit {stroke:#79f9ec;stroke-width:2.6}
++}
++#progression-panel .training-reference[data-chart] div.meridian-dial {
++ mix-blend-mode:normal;filter:url(#meridian-line-gilt);opacity:.24;
++}
++#progression-panel .training-reference[data-chart] .training-ref-node-icon .meridian-mark{width:97%;height:97%}
++#progression-panel .training-reference[data-chart] .training-ref-node.skill-node-select::before{opacity:.31}
++#progression-panel .training-reference[data-chart] .training-ref-node.skill-node-select.selected::before{opacity:1}
++#progression-panel .training-reference[data-chart] div.meridian-dial {filter:none;opacity:.26}
++#progression-panel .training-reference[data-chart] div.meridian-scale{filter:url(#meridian-line-gilt)}
++#progression-panel .training-reference[data-chart] .meridian-track.traced path:first-child {stroke-width:2.15;filter:drop-shadow(0 0 2px #efd29174)}
++#progression-panel .training-reference[data-chart] .training-ref-node-name{background:radial-gradient(ellipse,#051227df 18%,transparent 74%);text-shadow:0 0 3px #040919,0 1px 6px #040919}
++#progression-panel .training-reference[data-chart] .training-ref-detail .meridian-mark{width:1.8em;height:1.8em}
++body[data-screen="home"] #field-inventory-dialog .meridian-mark{display:inline-block;vertical-align:middle;width:1.8em;height:1.8em;background:url('./assets/ui/skill-sigils.webp') no-repeat;background-size:400% 400%;mix-blend-mode:screen;margin-right:.42em}
++body[data-screen="home"] #field-inventory-dialog [data-chart] .meridian-mark{margin:0}
++body[data-screen="home"] #field-inventory-dialog [data-chart] .training-ref-tabs{display:grid;grid-template-columns:minmax(0,1fr);gap:.25em}
++body[data-screen="home"] #field-inventory-dialog [data-chart] .training-ref-tabs button{white-space:nowrap;font-size:clamp(12px,.92vw,18px);padding:.52em .1em}
++#progression-panel .training-reference[data-chart] div.meridian-scale{opacity:.58}
++#progression-panel .training-reference[data-chart] .training-ref-node-icon .meridian-mark{width:91%;height:91%}
++#progression-panel .training-reference[data-chart] .meridian-track.traced{stroke:#ffdb8f}
++#progression-panel .training-reference[data-chart] .meridian-track.traced .meridian-pulse{filter:drop-shadow(0 0 5px #ffe689);stroke-width:4}
++</style>
++<dialog id="lumiere-journal" aria-labelledby="lumiere-entry">
++  <small></small><h2 id="lumiere-entry"></h2><p></p>
++  <strong></strong>
++  <nav aria-label="街での準備"><button type="button" data-visit="association">冒険者組合へ</button><button type="button" data-visit="town">街で備える</button></nav>
++  <form method="dialog"><button autofocus>手帳を閉じる</button></form>
++</dialog>
++<style id="town-notes">
++#lumiere-journal-button{display:none}
++@media(min-width:900px) and (min-height:540px) {
++ body[data-screen="home"]:not([data-town-intro]) #home #lumiere-journal-button:not([hidden]){
++   position:absolute;left:3.3%;bottom:9.6%;z-index:6;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:1.1em;
++   padding:.72em 2.6em .72em .5em;text-align:left;line-height:1.5;letter-spacing:.09em;
++   font-family:var(--folio-serif,serif);font-size:clamp(13px,1.14vw,23px);
++   border:0;border-radius:0;background:linear-gradient(95deg,#061523dc,#09192888 65%,transparent);box-shadow:none;color:#fff3d5;text-shadow:0 1px 6px #000
++ }
++ #home #lumiere-journal-button i{grid-row:1/3;width:2.45em;height:2.45em;background:url('./assets/ui/meridian-marks.webp') 1.7% 65.8%/400% 400% no-repeat;filter:url(#meridian-line-gilt)}
++ #home #lumiere-journal-button small {font-size:clamp(11px,.8vw,16px);color:#f7da9f;font-weight:500}
++ #home #lumiere-journal-button b{font-size:1.03em}
++ #home #lumiere-journal-button b::after{content:"　›";color:#ffd389}
++ #home #lumiere-journal-button::after{content:"";position:absolute;left:0;bottom:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#cea866 25%,transparent);transition:filter .2s}
++ #home #lumiere-journal-button:is(:hover,:focus-visible){filter:brightness(1.28) drop-shadow(0 0 7px #deb76345)}
++}
++#lumiere-journal {
++ width:min(570px,90vw);max-height:88dvh;overflow:auto;margin:auto;padding:clamp(24px,4vw,54px);
++ background:linear-gradient(120deg,#051124a3,#091827ed 34%,#07121fe6),url("./assets/ui/skills-sky.webp") center /cover;
++ color:#ffedc7;border:1px solid #d1b27c;border-radius:0;box-shadow:0 16px 80px #000b,inset 0 0 0 5px #091526,inset 0 0 0 6px #c7ac7250;
++ font:normal clamp(16px,1.18vw,20px)/1.92 var(--folio-serif,serif);
++ &::backdrop {background:#010b14a1;backdrop-filter:blur(4px)}
++ & small{letter-spacing:.18em;color:#efcd92}
++ & h2 {font-size:1.65em;letter-spacing:.14em;margin:.2em 0 .45em;border-bottom:1px solid #cfb37c6b}
++ & p {margin:0;color:#f2f5f5}
++ & strong {display:block;font-size:.9em;margin:1em 0;letter-spacing:.08em}
++ & strong::before {content:"◇　";color:#ffc16c}
++ & nav {display:grid;grid-template-columns:1fr 1fr;gap:1em}
++ & button{width:100%;font:inherit;letter-spacing:.08em;font-size:.9em;padding:.52em;color:#f7da9b;background:#091725a1;border:1px solid #e5c07a80;border-radius:0;box-shadow:none}
++ & form button{margin-top:.68em;border:none;color:#e3ecec;background:transparent}
++ & button:is(:hover,:focus-visible){color:white;box-shadow:inset 0 -2px #ffde9f;background:linear-gradient(0deg,#c4975438,transparent)}
++}
++@media(prefers-reduced-motion:no-preference){
++ body:not([data-ui-effects="reduced"]) #lumiere-journal[open]{animation:meridian-polish .34s ease-out}
++ body:not([data-ui-effects="reduced"]) #lumiere-journal[open] h2 {animation:folio-open-page .48s ease-out}
++ @keyframes folio-open-page {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
++}
++#lumiere-journal[open]{isolation:isolate}
++#lumiere-journal[open]::before{position:absolute;content:"";width:51%;aspect-ratio:1;top:-10%;right:-11%;background:url("./assets/ui/skills-orrery.webp") center/contain no-repeat;mix-blend-mode:screen;opacity:.17;z-index:-1;pointer-events:none}
++#lumiere-journal[open]{overflow-x:hidden}
++@media(min-width:960px) and (min-height:570px) {
++ body[data-screen="home"]:has(#public-dev-button:not([hidden])) .footer-controls #system-message {box-sizing:border-box;padding-inline-start:140px!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++}
++</style>
++<style id="survey-prologue">
++#story-event > :is(.survey-caption,.magi-owl) {display:none}
++@media (min-width: 900px) and (min-height: 541px) {
++  /* Restrict the illustrated stops to the two automatic arrival scenes. */
++  body[data-screen=home][data-town-intro] #story-event[data-town-intro-dialogue][data-survey-place]:not([hidden]) {
++    --survey-art:url("./assets/ui/arrival-steampunk-20261224.webp");
++    &[data-survey-place=guild] { --survey-art:url("./assets/ui/guild-steampunk-20261224.webp"); }
++    &[data-survey-place=association] { --survey-art:url("./assets/ui/union-steampunk-20261224.webp"); }
++    &[data-survey-place=inn] { --survey-art:url("./assets/ui/inn-steampunk-20261224.webp"); }
++    &[data-survey-place=home] { --survey-art:url("./assets/ui/home-steampunk-20261224.webp"); }
++    background: linear-gradient(0deg,#061018c4,transparent 32%),
++      radial-gradient(ellipse at 3% 0%,#081522a8,transparent 38%),
++      var(--survey-art) center / cover no-repeat, #101e2c !important;
++    & > .magi-owl {
++      display:block;right:32%;bottom:21%;width:min(12vw,19dvh,205px);
++    }
++    & > .survey-caption {
++      display:block;
++      position:absolute;top:clamp(20px,4.4dvh,62px);left:0;
++      padding:.65em 3.4em .7em clamp(32px,3.6vw,72px);
++      background:linear-gradient(90deg,#081520db,#101e27a3 57%,transparent);
++      font:600 clamp(20px,1.65vw,34px)/1.15 var(--font-heading,serif);
++      letter-spacing:.13em;color:#fff2d3;text-shadow:0 2px 6px #010609;
++      pointer-events:none;
++      &::before {content:"";position:absolute;left:.64em;top:50%;width:.42em;height:.42em;
++        border:1px solid #ffde94;box-shadow:0 0 9px #ffcc715e,inset 0 0 6px #ffd87c6b;
++        transform:translateY(-50%) rotate(45deg);}
++      &::after {content:"";position:absolute;bottom:0;left:0;width:100%;height:1px;
++        background:linear-gradient(90deg,#987447,#ffeeaf 25%,#b68a53 60%,transparent);transform-origin:left;}
++    }
++    @media (prefers-reduced-motion:no-preference) {
++      &:not(body[data-ui-effects=reduced] *) > .magi-owl {
++        animation:toki-bow .52s .3s ease-in-out 2;
++        & b {animation:toki-listen 4.2s ease-in-out infinite;}
++      }
++      &:not(body[data-ui-effects=reduced] *) > .survey-caption {
++        animation: survey-location .37s ease-out both;
++        &::after {animation:survey-stroke .54s ease-out both;}
++      }
++    }
++  }
++}
++#economy-guild-dialog .survey-letter {
++    padding-top: .75em;
++    & strong {font-size:1.16em;color:#7b4113;letter-spacing:.06em;}
++    & p {line-height:1.72;margin:1em 0;max-width:45em;color:#302316;text-shadow:none;}
++}
++@keyframes survey-location {from {opacity:0;transform:translateX(-18px)}}
++@keyframes survey-stroke {from {transform:scaleX(.1)}}
++
+ </style>
+ </body>
+ </html>
+diff --git a/npc-portraits.js b/npc-portraits.js
+index 10cf457..ec9ef63 100644
+--- a/npc-portraits.js
++++ b/npc-portraits.js
+@@ -95,9 +95,10 @@
+   function nextStory(id){
+     const pool=tales[id];
+     if(!pool)return null;
+-    const i=visits.get(id)||0, tale=pool[i%pool.length];
+-    visits.set(id,i+1);
+-    return [{text:tale.lead,mood:"normal"},{text:tale.prompt,options:tale.options,pose:tale.pose,mood:id==="noel"?"worried":"happy"}];
++    const special=window.KotamaCounterVoices?.tale(id);
++    const i=visits.get(id)||0, tale=special||pool[i%pool.length];
++    if(!special) visits.set(id,i+1);
++    return [{text:tale.lead,mood:"normal",owl:!!tale.owl},{text:tale.prompt,options:tale.options,pose:tale.pose,mood:id==="noel"?"worried":"happy"}];
+   }
+   function resetConversation(){
+     const d=dialog();
+diff --git a/script.js b/script.js
+index 71309b6..a4d109c 100644
+--- a/script.js
++++ b/script.js
+@@ -540,6 +540,14 @@ function economyReturnRelic(id){
+   return true;
+ }
+ // UI-only selection, intentionally not saved.
++// Read-only notice, not a synthetic quest. Reuse the game's actual reach
++// check; no party is assigned a task, paid or blocked from first departure.
++function firstSurveyBriefing(){
++  return KotamaReleaseScope.limited && economyPartyRank()==="銅灯級" &&
++    !economyDirectiveReached(ECONOMY_DIRECTIVES[0]) && !stageCleared[2] &&
++    !economyDirectiveRows().length && !story6fPendingReport() && !story6fTownPending() &&
++    !economyLedger.pendingReports.length && !Object.keys(economyLedger.relics).length;
++}
+ let economyGuildSelection=null;
+ function economyRenderGuild(){
+   const panel=$("economy-guild-panel"),box=$("economy-guild-content"),dialog=$("economy-guild-dialog");if(!panel||!box||!dialog)return;
+@@ -549,7 +557,11 @@ function economyRenderGuild(){
+   if(boardObject)boardObject.hidden=panel.hidden;
+   if(panel.hidden){if(dialog.open)dialog.close();return;}
+   // The physical board and left-side accessible control open the same existing board in the room.
+-  const openGuild=()=>{if(!["association","command"].includes(state.screen)||townIntroPhase()||panel.hidden||dialog.open)return;dialog.showModal();};
++  const openGuild=()=>{
++    if(!["association","command"].includes(state.screen)||townIntroPhase()||panel.hidden||dialog.open)return;
++    if(firstSurveyBriefing()){economyGuildSelection="survey";economyRenderGuild();}
++    dialog.showModal();
++  };
+   panel.onclick=openGuild;
+   if(boardObject)boardObject.onclick=openGuild;
+   if(commandBoard)commandBoard.onclick=openGuild;
+@@ -560,26 +572,45 @@ function economyRenderGuild(){
+   const active=rows.filter(q=>q.status!=="paid"),paid=rows.filter(q=>q.status==="paid");
+   const selections=[...active,...paid];
+   const selected=selections.find(q=>q.id===economyGuildSelection)||selections[0];
+-  if(economyGuildSelection!=="relic")economyGuildSelection=selected?.id||"relic";
++  const survey=firstSurveyBriefing();
++  if(economyGuildSelection!=="relic")economyGuildSelection=selected?.id||(survey?"survey":"relic");
+   const relics=ECONOMY_RELICS.filter(q=>economyLedger.relics[q.id]);
+   const rowMarkup=q=>`<button type="button" class="guild-quest-row" data-guild-select="${esc(q.id)}" aria-pressed="${economyGuildSelection===q.id}"><span class="guild-quest-name"><span class="guild-special-seal" title="特別な依頼">特</span><span>${esc(q.name)}</span></span><span class="guild-quest-meta"><span class="guild-quest-state is-${q.status}">${q.status==="completed"?'<i class="guild-report-dot" aria-hidden="true"></i>':""}${statusLabels[q.status]}</span><span>${q.reward}G</span></span></button>`;
+   const renderDetail=()=>{
++    if(survey&&economyGuildSelection==="survey"){
++      return `<div class="guild-detail-heading"><h3>探索本部の通達</h3></div>
++      <div class="survey-letter"><strong>第１階層　翠滴る森</strong>
++      <p>夜明けの鐘に応じ、迷宮の奥から同じ音が響いた。異変の起きた場所を見極めるため、各隊は手前の階から順に道を確かめてほしい。</p>
++      <p>初めての出発に受注は不要だ。１Ｆに到達して帰還すれば、ここでその階の依頼を受けられる。</p>
++      <button type="button" class="secondary-button guild-quest-action" data-survey-home>ホームへ戻る</button></div>`;
++    }
+     if(economyGuildSelection==="relic"||!selected){
+       return `<h3>遺物返還</h3><p>謝礼 ${relic}G／件</p>${relics.map(q=>'<article class="guild-relic-row">'+esc(q.name)+' '+(economyLedger.relics[q.id]==="returned"?'返還済み':'<button class="secondary-button" type="button" data-relic="'+esc(q.id)+'">返還する</button>')+'</article>').join("")||'<p>返せる遺物は、まだないよ。</p>'}`;
+     }
+     const q=selected;
++    const request={
++      "foe:1-0:0":"二度目の鐘のあと、森の暴れ熊が入口近くまで出てきた。後続の隊が通れるよう、１Ｆの暴れ熊を討伐してほしい。",
++      "foe:1-1:0":"２Ｆへ運ぶ物資を狙う森の暴れ熊を討伐し、補給路を確保してほしい。",
++      "foe:1-1:1":"２Ｆの道を塞ぐゴブリン小隊を討伐し、奥へ進む隊を援護してほしい。",
++      "foe:2-0:0":"４Ｆの水源で晶石守を討伐し、調査隊が近づけるようにしてほしい。"
++    }[q.id];
+     const blocked=q.status==="available"&&(busy||done)||q.status==="completed"&&economyDirectiveBudget()<q.reward;
+     const action=q.status==="available"?`<button type="button" class="secondary-button guild-quest-action" data-directive="${esc(q.id)}" ${blocked?"disabled":""}>この依頼を受ける</button>`:q.status==="completed"?`<button type="button" class="secondary-button guild-quest-action" data-claim="${esc(q.id)}" ${blocked?"disabled":""}>報告して報酬を受け取る</button>`:"";
+     const reason=q.status==="available"&&blocked?(done?"今は新しい依頼を受けられないよ。":"別の依頼を受けている間は、受けられないよ。"):q.status==="completed"&&blocked?"今は報酬を受け取れないよ。迷宮で稼いでから、また来てね。":q.status==="accepted"?"終わったら、ここで報告してね。":q.status==="paid"?"報告済みの依頼だよ。":"";
+-    return `<div class="guild-detail-heading"><h3>${esc(q.name)}</h3><span class="guild-special-seal guild-special-label">特別依頼</span></div><dl class="guild-quest-details"><div><dt>依頼主</dt><dd>${esc(q.requester||"ルミエール冒険者組合")}</dd></div><div><dt>内容</dt><dd>${esc(q.description||q.name)}</dd></div><div><dt>報酬</dt><dd class="guild-reward">${q.reward}G</dd></div><div><dt>状態</dt><dd>${unlockBadgeMarkup("quest",{unlocked:q.status==="paid",hint:"達成して報告"})} <span class="guild-quest-state is-${q.status}">${q.status==="completed"?'<i class="guild-report-dot" aria-hidden="true"></i>':""}${statusLabels[q.status]}</span></dd></div></dl>${reason?`<p class="guild-action-reason">${reason}</p>`:""}${action}`;
++    return `<div class="guild-detail-heading"><h3>${esc(q.name)}</h3><span class="guild-special-seal guild-special-label">特別依頼</span></div><dl class="guild-quest-details"><div><dt>依頼主</dt><dd>${esc(q.requester||"ルミエール冒険者組合")}</dd></div><div><dt>内容</dt><dd>${esc(q.description||request||q.name)}</dd></div><div><dt>報酬</dt><dd class="guild-reward">${q.reward}G</dd></div><div><dt>状態</dt><dd>${unlockBadgeMarkup("quest",{unlocked:q.status==="paid",hint:"達成して報告"})} <span class="guild-quest-state is-${q.status}">${q.status==="completed"?'<i class="guild-report-dot" aria-hidden="true"></i>':""}${statusLabels[q.status]}</span></dd></div></dl>${reason?`<p class="guild-action-reason">${reason}</p>`:""}${action}`;
+   };
+   box.innerHTML=`<div class="guild-board-meta"><span>${unlockBadgeMarkup("lamp",{unlocked:true})} ${esc(rank)}の依頼</span></div>
+     ${oldPending?'<p class="guild-action-reason">前の等級の依頼が、まだ報告できていないよ。</p>':""}
+-    <div class="guild-board-columns"><section class="guild-quest-list" aria-label="依頼リスト"><h3>依頼リスト</h3>${active.map(rowMarkup).join("")||'<p>今は受けられる依頼がないよ。迷宮で新しい階に着くと、依頼が増えることがあるよ。</p>'}
++    <div class="guild-board-columns"><section class="guild-quest-list" aria-label="依頼リスト"><h3>依頼リスト</h3>${survey?`<button type="button" class="guild-quest-row" data-guild-select="survey" aria-pressed="${economyGuildSelection==="survey"}"><span class="guild-quest-name">初めての探索へ</span><span class="guild-quest-meta">探索本部の通達</span></button>`:active.map(rowMarkup).join("")||'<p>今は受けられる依頼がないよ。迷宮で新しい階に着くと、依頼が増えることがあるよ。</p>'}
+     ${paid.length?`<h3 class="guild-history-heading">報告済み</h3>${paid.map(rowMarkup).join("")}`:""}
+     <button type="button" class="guild-quest-row guild-relic-select" data-guild-select="relic" aria-pressed="${economyGuildSelection==="relic"}">遺物返還</button></section>
+     <section class="guild-quest-detail" aria-label="依頼詳細">${renderDetail()}</section></div>
+-    <p class="guild-board-note">依頼は1つずつ受けられるよ。終わったら、ここで報告してね。</p>`;
++    <p class="guild-board-note">${survey?"街で支度を整えたら、ホームの「ダンジョンに行く」から出発。":"依頼は1つずつ受けられるよ。終わったら、ここで報告してね。"}</p>`;
++  box.querySelector("[data-survey-home]")?.addEventListener("click",()=>{
++    if(!dialog.open||!["association","command"].includes(state.screen)||townIntroPhase())return;
++    dialog.close();
++    requestTownTravel("home");
++  });
+   for(const b of box.querySelectorAll("button[data-guild-select]"))b.onclick=()=>{
+     economyGuildSelection=b.dataset.guildSelect;
+     economyRenderGuild();
+@@ -955,6 +986,7 @@ let townFormationReturn="home";
+ // Keep scene changes on the existing synchronous showScreen path. Animations
+ // are cosmetic and cancellable, not a condition of saving or taking input.
+ function animateTownTravel(el,from,to){
++  lumierePassage.arrive(el,from,to);
+   const inCity=name=>townScreens.has(name)||name==="opening"||name==="start-select";
+   if(from===to||!inCity(to)||!inCity(from)||reducedUiEffects()||!el.animate)return;
+   const enter=(node,tag,frames,duration)=>{
+@@ -1013,6 +1045,7 @@ function requestTownTravel(name){
+     showScreen(name);return;
+   }
+   townTravelPending=true;curtain.textContent=TOWN_LOCATION_NAMES[name];curtain.hidden=false;
++  lumierePassage.begin(curtain,name);
+   const lock=new AbortController();
+   const swallow=e=>{
+     if(e.type==="keydown"&&(e.altKey||e.ctrlKey||e.metaKey))return;
+@@ -1105,33 +1138,54 @@ function townIntroResume(){
+   const arrival=phase==="arrival";
+   if(arrival&&townArrivalOpeningPending){townArrivalOpeningPending=false;playTownArrivalOpening(()=>townIntroResume());return;}
+   const id=arrival?"town-arrival-intro":"town-arrival-preparation";
+-  // Existing canonical town scenes are reused after the actual party registration.
+-  const partyPages=arrival?[]:story6fReportDialogue("story-6f-party-confirm");
+-  const innPages=arrival?[]:(fieldSceneLines("story-6f-inn-greeting")||[]).map(l=>{
+-    const name=fieldSpeaker(l.who).name;return name?name+"「"+l.text+"」":l.text;
+-  });
+-  const pages=arrival?[
+-    "迷宮都市ルミエール。コタマは、町にたどり着いた。",
+-    "コタマ「ここが迷宮都市か！ 一攫千金を狙うなら、ここだね！」",
+-    "コタマ「まずはギルドへ行こう。仲間がいれば、もっと大きな獲物も狙えそうだ！」",
+-    "ギルド受付・セリナ「ようこそ、ルミエールへ。探索には隊の登録が必要です。隊名と、共に冒険する仲間を決めましょう。」"
++  // Each stop belongs to the existing arrival/registration events. Changing
++  // the illustration never visits a facility, spends money or accepts a job.
++  const scenes=arrival?[
++    ["arrival","迷宮都市ルミエールに、夜明けを告げる鐘が鳴った。ひと呼吸おいて、もう一度。二度目の音は、迷宮の奥から響いた。"],
++    ["arrival","コタマ「今の、足の裏までびりびりした……！　あれ？　みんな、何を見てるんだろう？」"],
++    ["arrival","コタマ「『探索本部より。迷宮の活性化につき探索隊を増募。遺物の返還に謝礼あり』……一攫千金のチャンスだ！　ギルドはどっち？」"],
++    ["guild","ギルド受付・セリナ「鐘を聞いて来たんですね。まずは光る空き枠から仲間を募りましょう。コタマさんを含めて４～５人で一つの隊です。」"]
+   ]:[
+-    "ギルド受付・セリナ「"+story6fTeamName(state.teamName)+"、登録を受け付けました。銅灯級として、第1階層への探索ができます。依頼や報酬は冒険者組合で受けられます。」",
+-    ...partyPages,
+-    ...innPages,
+-    "コタマ「宿に商店、装備の準備もできるんだね。帰り道の備えも忘れずに！」",
+-    "コタマ「よーし、準備ができたら迷宮へ出発だ！」"
++    ["guild","ギルド受付・セリナ「"+story6fTeamName(state.teamName)+"、銅灯級で登録しました！　あの鐘のことで、冒険者組合の長老ゲンから皆さんにお話があるそうです。」"],
++    ...story6fReportDialogue("story-6f-party-confirm").map(line=>["guild",line]),
++    ["association","長老ゲン「鐘つきに聞いたよ。綱を引いたのは一度きりじゃと。二度目の音に驚いて、森の獣が一斉に入口へ走ってきたそうじゃ。」"],
++    ["association","長老ゲン「探索本部は、音のした奥まで調べたい。そこで、いくつもの隊で道をつなぐ。おぬしらには、まず第１階層『翠滴る森』を頼みたい。」"],
++    ["association","長老ゲン「一度足を運んだ階なら、ここの掲示板で依頼を受けられる。稼ぎたいなら、まず無事に帰ることじゃな。」"],
++    ["inn","陽だまり荘・ノエル「……ふぁ。トキ、なぁに？　……あ、みんなの鍵、もう磨いたって。帰りはね、大時計の窓に灯りをつけとくから。」"],
++    ["home","コタマ「商店で『帰還の書』を見てから、森に行こう。お宝を見つけたら、ここに帰ってみんなで山分けだよ！」"]
+   ];
++  const pages=scenes.map(([,text])=>text);
+   townIntroBusy=true;
+   eventRead[id]=false;
+-  openEvent({id,stage:1,pages,townIntro:true},()=>{
++  openEvent({id,stage:1,pages,townIntro:true,places:scenes.map(([place])=>place)},()=>{
+     townIntroBusy=false;
+     if(state.screen!=="home"||townIntroPhase()!==phase)return;
+     if(!eventRead[id]){townIntroRetry=()=>{townIntroRetry=null;townIntroApplyUI();townIntroResume();};townIntroApplyUI();return;}
+     if(arrival)townIntroAdvance([TOWN_INTRO.arrived],()=>showScreen("formation"));
+-    else townIntroAdvance([TOWN_INTRO.complete,"story-6f-party-confirm","story-6f-inn-greeting"],()=>{renderAll();setSystemMessage("町の施設と迷宮探索が解放されました。");});
++    else townIntroAdvance([TOWN_INTRO.complete,"story-6f-party-confirm","story-6f-inn-greeting"],()=>{renderAll();setSystemMessage("街で支度を整えたら、ホームの「ダンジョンに行く」から翠滴る森へ。");});
+   });
+ }
++function setSurveyScene(place){
++  const modal=$("story-event");
++  if(modal.dataset.surveyPlace===place)return;
++  modal.querySelector(".magi-owl")?.remove();
++  if(!place){
++    delete modal.dataset.surveyPlace;
++    modal.querySelector(".survey-caption")?.remove();
++    return;
++  }
++  modal.dataset.surveyPlace=place;
++  if(place==="inn"){
++    const toki=document.querySelector("#inn > .magi-owl");
++    if(toki)modal.append(toki.cloneNode(true));
++  }
++  const label=document.createElement("div");
++  label.className="survey-caption";
++  label.textContent=({arrival:"迷宮都市ルミエール",guild:"ギルド受付",association:"冒険者組合",inn:"陽だまり荘",home:"迷宮へ続く街路"})[place];
++  modal.querySelector(".survey-caption")?.remove();
++  modal.append(label);
++}
++
+ function townIntroConfirmFormation(){
+   if(townIntroPhase()!=="recruit")return false;
+   if(!state.party.includes("kotama") || state.party.filter(Boolean).length<4){
+@@ -1154,19 +1208,180 @@ function townIntroConfirmFormation(){
+ 
+ // Facility greetings rotate per visit and can be dismissed by tapping,
+ // so the same line does not pin the screen on every entry.
++// Ambient dialogue only. The room reads the existing campaign ledger; it
++// never accepts a job, hands out an item or marks a story event as read.
++window.KotamaCounterVoices = (() => {
++  const byActor = {smith:"training", noel:"inn", miruka:"shop"};
++  const heard = new WeakMap();
++  function stage() {
++    if (!KotamaReleaseScope.limited || townIntroPhase()) return null;
++    const flags = fieldState.flags;
++    if (story6fPendingReport() || economyDirectiveRows().some(row => row.status === "completed")) return "report";
++    if (stageCleared[2] || flags["story:report:2:done"]) return "late";
++    if (state.maxUnlockedStage >= 2 || flags["story:report:1:done"] ||
++        flags["floor:2-0"] || flags["floor:2-1"] || flags["floor:2-2"]) return "silver";
++    if (economyLedger.directives["foe:1-0:0"]?.status === "accepted" && flags["floor:1-0"]) return "hunt";
++    if (state.firstStageStarted || stageCleared[1] || flags["floor:1-0"] || flags["floor:1-1"] ||
++        flags["floor:1-2"] || Object.keys(economyLedger.directives).length) return "forest";
++    return flags[TOWN_INTRO.complete] ? "departure" : null;
++  }
++  // One new line per milestone and channel. Later visits resume the regular
++  // rotation. Starting/loading a different adventure replaces the flags object.
++  function first(room, channel, milestone) {
++    if (!milestone) return false;
++    let entries = heard.get(fieldState.flags);
++    if (!entries) heard.set(fieldState.flags, entries = new Set());
++    const key = room + "/" + channel + "/" + milestone;
++    if (entries.has(key)) return false;
++    entries.add(key);
++    return true;
++  }
++  function packingTip() {
++    if (inventory["return-scroll"] > 0) return "お主、帰還の書を荷の底へしまうでないぞ。金貨と違って、すぐ出せるほうがよいからの。";
++    if (economyLedger.innStorage?.items?.["return-scroll"] > 0) return "帰還の書なら宿に預けたのじゃろ？　出かける前に、トキから受け取っておいで。";
++    return "森へ行くのかえ？　帰還の書ならうちにあるぞ。金貨は持ち帰ってこそ使えるのじゃぞ。";
++  }
++  const greetings = {
++    departure:{
++      training:"探索本部の注文で朝から大忙しだ！　お前さんたちの武器？　ははっ、腕がもう一本生えそうだよ！",
++      inn:()=>"……トキ、その鍵、誰の？　あ、「"+story6fTeamName(state.teamName)+"」って札、もう付けたんだぁ。",
++      shop:packingTip
++    },
++    forest:{
++      training:"おっ、森の匂いだ！　迷宮で拾った素材、売っちまう前に一度こっちに見せてくれよ。",
++      inn:"……おかえりぃ。靴はそこ。トキが森の泥を落としてくれるよ。わたしのは……自分で、だって。",
++      shop:"おや、その裾、森の種がびっしりじゃ。……取っておやり。うちの床にまで森を広げんでよいぞ。"
++    },
++    hunt:{
++      training:"森の暴れ熊か！　腕相撲なら俺も……ははっ、やっぱり武器の強化で応援させてくれ！",
++      inn:"……熊を探しに行くの？　じゃあ蜂蜜パンは帰ってから。向こうから来られても困るし……。",
++      shop:"森の暴れ熊じゃと？　回復薬を惜しむでないぞ。あやつに値切りは通じぬからの。"
++    },
++    report:{
++      training:"おう、無事だったか！　組合に顔を出してやりな。あっちも首を長くして……俺もだ、はっはっは！",
++      inn:"……トキ、何度もつつかないで。うん、『組合に報告を』だって。……おかえり。よかったぁ。",
++      shop:"報告は冒険者組合じゃぞ、お主。……その前にひとこと。よう帰ってきたの。"
++    },
++    silver:{
++      training:"水辺で使った刃はよく拭いてくれよ。錆びたら俺が泣くぞ！　ははっ、余計に錆びるか！",
++      inn:"……銀灯級の札、ぴかぴかだねぇ。トキが横に並んでる。……『自分も磨いて』？　あとでねぇ。",
++      shop:"銀灯級かえ。ふふ、立派になったの。……で、値引きも一段上がると思うたか？"
++    },
++    late:{
++      training:"今日はゆっくりしていけよ。炉の前なら椅子もあったかいぞ。……あっ、そこは金床だ！",
++      inn:"……今日は、目覚まし、しまっておくね。トキもこっち、おいで。たまには一緒に寝よ。",
++      shop:"お主の足音が店先ですると、どうにも頬が緩んでの。商人が顔に出すとは、わらわもまだまだじゃ。"
++    }
++  };
++  const asides = {
++    departure:{
++      training:"カン、カン……おっと、一つ多いか。あの鐘、つい真似しちまうなあ。",
++      inn:"……夜明けの鐘、二度目は森のほうからだって。トキ、窓にくっついて、ずっとそっち見てる。",
++      shop:"また探索本部から注文かえ。……ほほ、今日はそろばんのほうが先に音を上げそうじゃ。"
++    },
++    forest:{
++      training:"宿のトキに頼まれた靴べら、こいつでよし！　……剣よりいい出来だなんて、内緒だぞ。",
++      inn:"……あの靴べら、工房のおじさんの手作り。トキ、毎晩、剣みたいに磨いてる……。",
++      shop:"ふむ。森帰りの客が増えると、よく売れるのは……靴の紐。こういうのが商いの面白いところじゃ。"
++    },
++    silver:{
++      training:"水に強い留め金、っと。今度こそミルカの水桶試験に勝ってやるぞ！",
++      inn:"……トキ、濡れた外套はこっち。……えっ、もう干したの？　わたし、まだ立ってもないよぉ。",
++      shop:"工房の新しい留め金は……おお、水に浸けても錆びぬ。今度はわらわの負けじゃの。"
++    }
++  };
++  // A shared sound, then a shared keepsake. Each encounter is voluntary and
++  // returns to the existing two-response format, including portrait cues.
++  const tales = {
++    departure:{
++      smith:{
++        lead:"あの二度目の鐘な。こいつまで、びぃんと鳴りだしたんだ。ほら、この金床だよ。",
++        prompt:"探索本部の調べ役が「同じ音を出せますか」ってな。俺がどうしたと思う？",
++        options:[
++          ["金槌で叩いた？","そうとも！　叩いて叩いて……音より先に、隣の親父が飛んできた！　はっはっは！"],
++          ["口で真似した？","びぃぃん！　……な、似てるだろ？　本部の記録にゃ「職人、すこぶる元気」だとさ！"]
++        ]
++      },
++      noel:{
++        owl:true, lead:"チリリッ。カチ、カチン！",
++        prompt:"……『あの朝、起こしに行ったのは一度です』だって。二度目の鐘、わたし、またトキが来たのかと……。",
++        options:[
++          ["森で耳を澄ませてみる","……うん。帰ったら、ここで聞かせて。トキ、今から椅子並べなくていいってば……。"],
++          ["二度とも起きた？","……トキ、首振らないで。二度目は……ちょっとだけ、片目、開けたもん……。"]
++        ]
++      },
++      miruka:{
++        pose:3, lead:"鐘が二度鳴ってから、探索本部の使いが何度も来ての。たった今も、ひと箱運んでいったわい。",
++        prompt:"さて、お主。迷宮を調べに行く者に、一人一つずつ持たせるそうじゃ。何じゃと思う？",
++        options:[
++          ["帰還の書かな","当たりじゃ！　行きの支度に、帰りの支度。お主もそのつもりでよいな？",1],
++          ["新しい武器？","惜しいのう。帰還の書じゃ。送り出した数だけ帰ってきてほしい。……わらわも、そう思うておるよ。",0]
++        ]
++      }
++    },
++    forest:{
++      smith:{
++        lead:"宿のトキがな、泥だらけの靴べらを一つ、ここへ運んできたんだ。",
++        prompt:"新しいのを打ってやるんだが、柄に何を彫ろうか。森帰りのあんた、ひとつ知恵を貸してくれ！",
++        options:[
++          ["トキの顔","よし来た！　目ん玉は真鍮の鋲で……ははっ、靴を履くたび見張られそうだな！"],
++          ["「おかえり」","……いいな、それ。よし、靴箱の横に掛けたとき、ちょうど読める向きに彫るぞ！"]
++        ]
++      },
++      noel:{
++        lead:"森から帰ってきた靴、トキが一足ずつ揃えてるの。……向きがばらばらに見えるでしょ。",
++        prompt:"チリ、って。……『ちゃんと理由があります』。わかる？",
++        options:[
++          ["持ち主の部屋を向いてる？","……正解。迷宮から帰って、宿でまた迷わないように、だって。……わたし、一度だけだよぉ。"],
++          ["明日行くほう？","……ううん。今夜帰る、お部屋のほう。ほら、きみたちの靴は、ちゃんと並んでる。"]
++        ]
++      },
++      miruka:{
++        pose:3,lead:"森の泥はな、乾くと靴の紐がちぎれやすい。で、わらわは紐を二色仕入れたのじゃ。",
++        prompt:"お主なら、どちらを結ぶ？",
++        options:[
++          ["泥が目立たない茶色","堅実じゃの。じゃが、泥が見えぬのと、泥がついておらぬのは違うぞ。……ほれ、そこもじゃ。",1],
++          ["森でも目立つ赤","よいな。仲間が先を歩くお主を見失わずに済む。……ふむ、これはよい売り文句じゃ！",2]
++        ]
++      }
++    }
++  };
++  function chapter() {
++    const now = stage();
++    return now === "hunt" ? "forest" : now;
++  }
++  return Object.freeze({
++    greeting(room) {
++      if (!Object.values(byActor).includes(room)) return;
++      const now = stage(), line = greetings[now]?.[room];
++      if (line && first(room,"welcome",now)) return typeof line === "function" ? line() : line;
++    },
++    aside(room) {
++      const now = chapter(), line = asides[now]?.[room];
++      if (line && first(room,"aside",now)) return line;
++    },
++    tale(actor) {
++      const room = byActor[actor];
++      if (!room) return;
++      const now = chapter(), tale = tales[now]?.[actor];
++      if (tale && first(room,"conversation",now)) return tale;
++    }
++  });
++})();
++
+ const FACILITY_GREETINGS={
+  training:["おう、いらっしゃい！　新しく打つかい？　それとも相棒を鍛え直すかい？","いいところに来たな！　ちょうど炉も俺も、あったまったとこだ。","荷物はそこへ、どんと置きな。俺と金床を支えてる床だ、遠慮はいらんぞ！","おっ、いい顔だ。ひと声かけてくれるだけで、もうひと仕事できそうだよ！"],
+- guild:["仲間の募集と編成の入れ替えはこちらです。依頼や報酬は冒険者組合でどうぞ。","お帰りなさい。編成の見直し、していきますか？","新しい仲間を探すなら、こちらで声をかけてくださいね。"],
+- association:["依頼と報酬、情報の確認はここでできる。","迷宮の様子はどうだ。無理はするなよ。","報告があるなら聞こう。なければ、ゆっくりしていけ。"],
++ guild:["仲間をお探しですか？　探索本部の呼びかけで、今朝もたくさんの方が登録に来ていますよ。","お帰りなさい。編成の見直し、していきますか？","新しい仲間を探すなら、こちらで声をかけてくださいね。"],
++ association:["奥へ向かう者も、帰る者も、ここでひと息ついていくんじゃ。依頼の話なら掲示板に出ておるよ。","迷宮の様子はどうだ。無理はするなよ。","報告があるなら聞こう。なければ、ゆっくりしていけ。"],
+  inn:["……おかえりぃ。鍵？　うん、今……あ、もうトキが持ってる。","ひと休みしてく？　……わたしも、ちょうどそのつもり。","おかえり。今日は窓ぎわの部屋、空いてるよ。……あそこ、よく眠れるんだぁ。"],
+- shop:["よろず商会「星屑」へよう来たのう。店主のミルカじゃ。","ふふん、やはりお主か。扉の鈴が鳴る前に、足音でわかったぞ。","「帰還の書」は荷物の上にの。いざという時に、荷ほどきからでは困るじゃろ？"]
++ shop:["よろず商会「星屑」へよう来たのう。今日は何が入り用じゃ？","ふふん、やはりお主か。扉の鈴が鳴る前に、足音でわかったぞ。","「帰還の書」は荷物の上にの。いざという時に、荷ほどきからでは困るじゃろ？"]
+ };
+ const facilityGreetingIndex={};
+ function rotateFacilityGreeting(name){
+  const lines=FACILITY_GREETINGS[name];if(!lines)return;
+  const el=$(name)?.querySelector(".facility-greeting-line,.workshop-greeting-line,.shop-greeting-line");if(!el)return;
+  const i=(facilityGreetingIndex[name]=(facilityGreetingIndex[name]??-1)+1)%lines.length;
+- const p=el.querySelector("p");if(p&&!(name==="association"&&p.id==="command-greeting"&&p.dataset.dynamic))p.textContent=lines[i];
++ const p=el.querySelector("p");if(p&&!(name==="association"&&p.id==="command-greeting"&&p.dataset.dynamic))p.textContent=window.KotamaCounterVoices.greeting(name) ?? lines[i];
+  el.hidden=false;el.title="タップで閉じる";
+  el.onclick=()=>{el.hidden=true;};
+ }
+@@ -1346,9 +1561,10 @@ function renderAssociation(){
+   const canReport=rows.filter(q=>q.status==="completed").length;
+   const hasReport=!!pending||!!town||economyLedger.pendingReports.length>0||canReport>0;
+   const board=$("economy-guild-panel");
+-  if(board&&!board.hidden)board.textContent=canReport?`任務を報告する（${canReport}件）`:canTake?`任務を受ける（${canTake}件）`:doing?"任務を確認する（受注中）":"任務掲示を見る（今はない）";
++  const survey=firstSurveyBriefing();
++  if(board&&!board.hidden)board.textContent=survey?"探索本部の通達":canReport?`任務を報告する（${canReport}件）`:canTake?`任務を受ける（${canTake}件）`:doing?"任務を確認する（受注中）":"任務掲示を見る（今はない）";
+   const status=$("association-mission-status");
+-  if(status)status.textContent=hasReport?"報告できるものがあるよ。左から手続きしてね。":canTake?`受けられる任務が${canTake}件あるよ。`:doing?"受注中の任務があるよ。終わったら報告に来てね。":"今は任務も報告もないよ。まずは迷宮へ行ってみよう。";
++  if(status)status.textContent=survey?"最初の行き先は翠滴る森。１Ｆに到達すると依頼が届きます。":hasReport?"報告できるものがあるよ。左から手続きしてね。":canTake?`受けられる任務が${canTake}件あるよ。`:doing?"受注中の任務があるよ。終わったら報告に来てね。":"今は任務も報告もないよ。まずは迷宮へ行ってみよう。";
+ }
+ function renderCommand(){
+   if($("command"))$("command").dataset.townLight=townLight();
+@@ -1395,7 +1611,49 @@ function renderInnRoom(){
+   const storage=$("inn-storage-button");if(storage){storage.hidden=!KotamaReleaseScope.limited;storage.onclick=()=>window.KotamaInnScene?.openStorage();}
+   if(quote){quote.hidden=!KotamaReleaseScope.limited;if(KotamaReleaseScope.limited){const q=economyInnQuote();quote.textContent="宿代 "+q.price+"G"+(q.reason?"（"+q.reason+"）":"")+" ｜ "+q.room;}}
+ }
++// This field book reflects existing exploration and contract state only.
++// Opening it, reading and closing it never accept a quest or touch a save.
++function lumiereDispatch(){
++  const page=story6fPendingReport(), first=!fieldState.flags["floor:1-0"]&&!stageCleared[1];
++  const contracts=economyDirectiveRows();
++  const done=contracts.find(q=>q.status==="completed");
++  const active=contracts.find(q=>q.status==="accepted");
++  let entry;
++  if(page) entry=["帰還報告", "冒険者組合へ", "第"+page+"階層で見たことを、ゲンさんに話そう。次に入る隊が同じところで足を取られないように。","組合で帰還を報告する"];
++  else if(done)entry=["依頼達成",done.name,"やった、これで報酬がもらえる！　忘れないうちに、組合で報告しておこう。","組合で報酬を受け取る"];
++  else if(active)entry=["受注中",active.name,"引き受けた依頼はこれだ。仕事を終えたら組合へ。報酬の使い道、今から考えておこうかな。","依頼の内容を確認する"];
++  else if(stageCleared[2])entry=["帰還の記録","街に戻って","迷宮で見つけたものを、街のみんなはどう見るだろう。今度はこっちから話を聞きに行こう。","街の様子を見に行く"];
++  else if(stageCleared[1])entry=["銀灯級","次の階層へ","銀灯級の等級証。手に取ってみると、思ってたより重いな。奥で何が起きてるのか、自分の目で確かめよう。","次の探索に備える"];
++  else if(first)entry=["先遣調査","二度目の鐘","鐘楼の鐘は一度しか鳴ってない。じゃあ、迷宮の奥で鳴ったのは何だ？　探索本部が隊を増やす今なら、僕らにも大きな仕事が回ってくるかも！","翠滴る森の１階を調べる"];
++  else if(contracts.some(q=>q.status==="available"))entry=["新しい依頼","探索の足跡","僕らが歩いた階にも、組合から依頼が出たみたいだ。次に潜る前に、掲示板をのぞいておこう。","組合で依頼を確認する"];
++  else entry=["探索中","翠滴る森の奥へ","あの鐘の音、もっと下の階でも聞こえるかな。今度はもう少し先まで行ってみよう。","次の探索に備える"];
++  return entry;
++}
++function refreshLumiereJournal(){
++  const book=$("lumiere-journal-button");
++  if(!book)return;
++  book.hidden=!KotamaReleaseScope.limited||!!townIntroPhase()||!fieldState.flags[TOWN_INTRO.complete]&&!state.firstStageStarted;
++  const journal=$("lumiere-journal");
++  if(state.screen!=="home"||book.hidden){if(journal.open)journal.close();return;}
++  const [chapter,title,body,next]=lumiereDispatch();
++  book.querySelector("b").textContent=title;
++  book.querySelector("small").textContent="隊の手帳　／　"+chapter;
++  book.onclick=()=>{
++    if(state.screen!=="home"||activeEvent||townIntroPhase()||journal.open)return;
++    journal.querySelector("h2").textContent=title;
++    journal.querySelector("p").textContent=body;
++    journal.querySelector("strong").textContent=next;
++    journal.querySelector("small").textContent=story6fTeamName(state.teamName)+"　／　"+chapter;
++    for(const b of journal.querySelectorAll("[data-visit]"))b.onclick=()=>{
++      const dest=document.querySelector('#home-service-menu [data-screen="'+b.dataset.visit+'"]');
++      if(dest&&!dest.disabled){journal.close();dest.click();}
++    };
++    journal.showModal();
++  };
++}
++
+ function renderHome(){
++  refreshLumiereJournal();
+   const home = $("home");
+   if (home) {
+     home.dataset.townLight=townLight();
+@@ -1588,8 +1846,9 @@ async function playStorySequence(event,run){
+     // Automatic dialogue, with a per-page advance instead of skipping the whole introduction.
+     // 元の自動進行のまま、文字だけ一文字ずつ流す。送り途中のクリックで全文、
+     // 全文表示後のクリックで次ページへ。
+-    for(const page of event.pages){
++    for(const [index,page] of event.pages.entries()){
+       if(run!==storyRun)return;
++      setSurveyScene(event.places?.[index]);
+       setStorySpeakerPortrait(page);
+       const line=splitDialogueSpeaker(page);
+       setDialogueNameTab($("story-event-name"),line.name);
+@@ -1646,6 +1905,7 @@ function closeStoryEvent(markRead=true){
+   storyRun++;storySkip=false;storyTyping?.cancel();storyTyping=null;if(storyWake)storyWake();
+   const id=activeEvent.id;if(markRead)eventRead[id]=true;activeEvent=null;
+   setStorySeniorPortrait(null);setStorySpeakerPortrait(null);
++  if($("story-event")?.hasAttribute("data-survey-place"))setSurveyScene(null);
+   const modal=$("story-event");if(modal){modal.hidden=true;modal.classList.remove("story-visible");modal.removeAttribute("data-town-intro-dialogue");modal.removeAttribute("data-floor-entry-story");}if($("town-intro-next"))$("town-intro-next").hidden=true;
+   const text=$("story-event-text");if(text){text.textContent="";text.classList.remove("story-text-fade","story-text-enter");}
+   setDialogueNameTab($("story-event-name"),"");
+@@ -1669,6 +1929,20 @@ function playEventById(id){const ev=stageEvents.find(e=>e.id===id);if(eventGalle
+ function playStageEvent(stage,done){const ids={1:"forest-intro",2:"goblin-intro",3:"wolf-intro",4:"dragon-intro",5:"maou-intro"};const ev=stageEvents.find(e=>e.id===ids[stage]&&!e.trigger);if(ev&&!eventRead[ev.id])openEvent(ev,done);else if(done)done();}
+ function playStageClearEvent(stage,hiddenBoss,done){const ev=stageEvents.find(e=>e.trigger==="clear"&&(hiddenBoss?e.hiddenBoss===true:e.stage===stage));if(ev&&!eventRead[ev.id])openEvent(ev,done);else if(done)done();}
+ function setupStoryEvents(){
++  // The roster replaces its toolbar each time a member is added. During the
++  // first registration the fourth member already permits confirmation.
++  const roster=$("formation");
++  if(roster)new MutationObserver(()=>{
++    if(townIntroPhase()!=="recruit")return;
++    const guide=roster.querySelector(".fg-serina-line");
++    if(!guide)return;
++    const count=state.party.filter(Boolean).length;
++    guide.textContent=count<4
++      ?"光る空き枠から、あと"+(4-count)+"人以上を募りましょう。"
++      :count===4?"４人で出発できます。もう一人募るか、「決定」で隊の登録へ。"
++      :"５人揃いましたね。「決定」で、皆さんの隊を登録しましょう！";
++    $("formation-done")?.classList.toggle("fg-done-ready",count>=4);
++  }).observe(roster,{childList:true});
+   const skip=()=>{if(!activeEvent||activeEvent.nonSkippable)return;if(storyTyping?.isTyping()){storyTyping.finish();return;}if(activeEvent.townIntro){storyWake?.();return;}storySkip=true;if(storyWake)storyWake();};
+   $("story-event")?.addEventListener("click",skip);
+   $("town-intro-retry")?.addEventListener("click",()=>townIntroRetry?.());
+@@ -1877,6 +2151,7 @@ function skillIconElement(skill,node){
+  return "neutral";
+ }
+ function skillIconMarkup(charId,entry){
++ if(entry&&state.screen==="home")return meridianGlyph(entry);
+  if(!entry)return "";
+  const tree=skillTreeDefinitions[charId];
+  const nodes=treeNodes(charId);
+@@ -2136,6 +2411,8 @@ function openSkillUpgradeDialog(charId,nodeId,returnFocus){
+   setTreeLevel(charId,nodeId,selected.level);
+   unlockedSkills[charId]=treeNodes(charId).filter(n=>getTreeLevel(charId,n.id)>0).map(n=>n.id);
+   selectedTrainingSkill=nodeId;renderAll();persistAutoSave();
++  const chart=document.querySelector("#progression-panel [data-chart]");
++  chart?.querySelector(".training-ref-node.selected")?.classList.add("meridian-awaken");
+   closeSkillUpgradeDialog({focusTarget:focusAfterRender});
+   installSkillUpgradeCommitShield();
+   setSystemMessage(c.name+"の「"+node.name+"」をLv."+selected.level+"まで"+(eligibility.level?"強化":"習得")+"しました（"+selected.cost+" 育成SP）。");
+@@ -2159,7 +2436,54 @@ function respecCharacterSkillTree(charId){
+   setSystemMessage(c.name+"のスキルを振り直しました。育成SPを"+refund+"pt返還し、キャラクターレベルが"+level+"→"+(level-1)+"になりました。");
+   return {ok:true,refund,level:level-1};
+ }
+-function trainingGraph(tree,expansions,route,nodeCard,level){
++// Power sigils are etched on a 4 x 4 plate. Preserve the original control's accessible name.
++function meridianGlyph(node){
++ const special={"回復マスタリー":8,"ラインヒール":9,"リフレッシュ":7,"聖なる光":14,"浄化の心得":13,"聖撃の構え":4,"慈愛の誓い":11,"癒光の祈り":10,"ショックスパーク":14,"ショックボルト":0,"雷刃の構え":1,"剣マスタリー":2,"電光連鎖":6,"天雷の印":15,"魔弾強化":12,"バーストブレイド":3,"フルガード":5,"防衛陣地":4,"盾マスタリー":0,"マジックガード":15,"盾撃の構え":3,"鉄壁の陣":6,"守護の誓い":11,"不動の構え":13,"腕封じの拳":6,"脚封じの拳":7,"頭封じの拳":15,"闘志の連鎖":12,"剛力の誓い":4,"猛攻の構え":2,"フレア":12,"マジックボム":14,"炎術強化":10,"雷術強化":1,"魔力増幅":11,"剣技の基礎":0,"流水の太刀":13,"鋭刃":1,"一刀両断の極意":14,"流水の構え":7,"抜刀の極意":4,"二刀の心得":2,"無明の太刀":15};
++ const index=special[node.name]??[
++  /剣マスタリー|剣技|鋭刃|抜刀|貫|撃の構え|光の矢/,
++  /斬|刀|刃|破砕/,
++  /バースト|猛攻|閃/,
++  /拳|封殺|剛力/,
++  /盾マスタリー|マジックガード|聖壁|守|防壁/,
++  /陣|不動|フルガード|鉄壁|構え/,
++  /連鎖|鎧|腕封|鎖/,
++  /フレッシュ|流水|敏捷|疾風|燕/,
++  /回復マスタリー|聖撃/,
++  /ヒール|再生|術式圧縮|浄化/,
++  /祈|祝|浄|治癒|癒光|薬/,
++  /誓|心|慈愛|命|癒|聖なる光/,
++  /炎|火|フレア|爆|ボム/,
++  /氷|雪|凍|水|結晶/,
++  /雷|電|魔弾|スパーク|ボルト|光/,
++  /.*/
++ ].findIndex(r=>r.test(node.name));
++ const col=[1.9,34.7,66.1,99.5][index%4], row=[-.5,32.5,63.8,95.7][Math.floor(index/4)];
++ return `<i class="meridian-mark" aria-hidden="true" style="background-position:${col}% ${row}%"></i>`;
++}
++function meridianDial(){
++ return `<div class="meridian-dial" aria-hidden="true"><div class="meridian-scale"></div></div>`;
++}
++function meridianChart(nodes,links,nodeCard,route){
++ if(route==="base"){
++   // Split each branch beyond the projected path to the joint skill.
++   [[10,48],[32,26],[32,70],[70,48],[60,13],[89,26],[60,83],[89,70]].forEach(([x,y],i)=>{if(nodes[i])Object.assign(nodes[i],{x,y})});
++ }else if(route==="solo")nodes.forEach(p=>p.y=48);
++ else for(const p of nodes){p.y=48+(p.y-50)*.985;if(p.x===68)p.x=65;}
++ // Highlight the incoming requirements and the immediately available destinations.
++ const focused=nodes.find(p=>p.node.id===selectedTrainingSkill)||nodes[0];
++ const wires=links.map(({from,to,available},i)=>{
++  const x=from.x*10,y=from.y*6,end=to.x*10,v=to.y*6;
++  const d=`M${x} ${y}C${x+(end-x)*.34} ${y} ${end-(end-x)*.35} ${v} ${end} ${v}`;
++  return `<g class="meridian-track${to===focused||from===focused?" traced":""}${available?" lit":""}" style="--strand:${i*38}ms"><path d="${d}" pathLength="100"/><path class="meridian-pulse" d="${d}" pathLength="100"/></g>`;
++ }).join("");
++ return `<div class="training-ref-scroll"><div class="training-ref-graph" aria-label="スキルの前提関係">
++  ${meridianDial()}
++  <svg class="meridian-wires" viewBox="0 0 1000 600" preserveAspectRatio="none" fill="none" aria-hidden="true">${wires}</svg>
++  ${nodes.map(({node,x,y,icon},i)=>`<div class="training-ref-point" style="--node-x:${x}%;--node-y:${y}%;--step:${40+i*44}ms">${nodeCard(node,icon,true)}</div>`).join("")}
++ </div></div>`;
++}
++
++function trainingGraph(tree,expansions,route,nodeCard,level,atlas=false){
+  const nodes=[],links=[];
+  const put=(node,x,y,icon)=>{const point={node,x,y,icon};nodes.push(point);return point;};
+  const link=(from,to,requiredLevel=1)=>links.push({from,to,available:level(from.node)>=requiredLevel});
+@@ -2187,6 +2511,7 @@ function trainingGraph(tree,expansions,route,nodeCard,level){
+    children.forEach((child,index)=>link(fork,put(child,68+(index%2)*21,center+(index-(children.length-1)/2)*band/2,"✦"),3));
+   });
+  }
++ if(atlas)return meridianChart(nodes,links,nodeCard,route);
+  return `<div class="training-ref-scroll"><div class="training-ref-graph" aria-label="スキルの前提関係">
+   <div class="training-ref-rings" aria-hidden="true"></div>
+   ${links.map(({from,to,available})=>{
+@@ -2215,13 +2540,15 @@ function renderProgressionPanelUnsafe(){
+  const conditionFor=node=>{const ex=(skillTreeExpansionDefinitions[c.id]||[]).find(n=>n.id===node.id);if(ex)return ex.kind==="root"?"派生元SPスキルLv.3・第4ステージ到達":ex.kind==="branch"?"前段階の派生スキルLv.3・第4ステージ到達":"基礎パッシブLv.1以上・第4ステージ到達";if(!isNewTree){if(node===passive)return "第1ステージ到達・キャラクターLv.1";if(node===a||node===b)return `基礎パッシブ取得後・第${stageForLevel(Math.max(getTreeLevel(c.id,node.id)+1,1))}ステージ到達・キャラクターLv.1以上`;return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";}if(node===passive)return "第1ステージ到達";if(node===a||node===b)return "基礎マスタリーLv.1以上・第2ステージ到達";return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";};
+  const canUpgrade=node=>getTrainingUpgradeEligibility(c.id,node.id).allowed;
+  const stateLabel=node=>{const lv=getTreeLevel(c.id,node.id),expansion=(skillTreeExpansionDefinitions[c.id]||[]).some(n=>n.id===node.id),max=expansion?(node.kind==="root"?3:1):(isNewTree?10:(node===a||node===b?5:1));if(lv>=max)return "最大レベル";return canUpgrade(node)?(lv>0?"強化可能":"取得可能"):"条件未達成";};
++ const atlas=fieldTraining?state.screen==="home":trainingContext==="skills";
++ const drawSkill=node=>atlas?meridianGlyph(node):skillIconMarkup(c.id,node);
+  const nodeCard=(node,icon,graph=false)=>{
+   const lv=getTreeLevel(c.id,node.id),ex=(skillTreeExpansionDefinitions[c.id]||[]).find(n=>n.id===node.id);
+   const max=ex?(ex.kind==="root"?3:1):(isNewTree?10:(node===a||node===b?5:1));
+   const available=canUpgrade(node),selected=selectedNode.id===node.id;
+   if(graph){
+    const status=available?"available":lv>0?"opened":"locked";
+-   return `<button type="button" class="skill-node-select training-ref-node is-${status}${selected?" selected":""}" data-select-skill="${node.id}" aria-pressed="${selected}" aria-label="${esc(node.name)} Lv.${lv} / ${max}・${stateLabel(node)}" title="${esc(node.name)} Lv.${lv}/${max}・${stateLabel(node)}"><span class="training-ref-node-icon" aria-hidden="true"><span class="training-ref-node-fallback">${status==="locked"?'<i class="training-ref-lock"></i>':icon}</span>${skillIconMarkup(c.id,node)}</span><span class="training-ref-node-name">${esc(node.name)}</span></button>`;
++   return `<button type="button" class="skill-node-select training-ref-node is-${status}${selected?" selected":""}" data-select-skill="${node.id}" aria-pressed="${selected}" aria-label="${esc(node.name)} Lv.${lv} / ${max}・${stateLabel(node)}" title="${esc(node.name)} Lv.${lv}/${max}・${stateLabel(node)}"><span class="training-ref-node-icon" aria-hidden="true"><span class="training-ref-node-fallback">${status==="locked"?'<i class="training-ref-lock"></i>':icon}</span>${drawSkill(node)}</span>${atlas&&lv?`<span class="meridian-rank">${lv}</span>`:""}<span class="training-ref-node-name">${esc(node.name)}</span></button>`;
+   }
+   return `<button type="button" class="skill-node-select skill-${available?"available":lv>0?"opened":"locked"} ${selected?"selected":""}" data-select-skill="${node.id}" aria-pressed="${selected}" title="${esc(node.name)} Lv.${lv}/${max}"><span class="skill-node-name">${skillIconMarkup(c.id,node)}${esc(node.name)}</span><span class="skill-node-level"><span class="skill-level-current">${lv}</span><span class="skill-level-divider"> / </span>${max}</span></button>`;
+  };
+@@ -2246,7 +2573,9 @@ function renderProgressionPanelUnsafe(){
+   if(!fieldTraining){if(trainingContext==="skills"&&trainingTownView==="gear")trainingTownView="tree";if(trainingContext!=="skills")trainingTownView="gear";}
+   const refView=fieldTraining?(trainingTownView==="learned"?"learned":"tree"):trainingTownView;
+   const description=selectedNode.desc||selectedExpansion?.skill?.description||"";
+-  box.innerHTML=`<div class="training-reference">
++  const signature=atlas?`${c.id}-${refView}-${trainingTownRoute}`:"";
++  const assemble=atlas&&box.querySelector(".training-reference")?.dataset.chart!==signature;
++  box.innerHTML=`<div class="training-reference"${atlas?` data-chart="${esc(signature)}" data-hero="${esc(c.id)}"${assemble?" data-assemble":""}`:""}>
+     <div class="training-ref-roster">
+      <div class="training-character-tabs" aria-label="強化する仲間">${characterTabs}</div>
+      <span class="training-ref-points">育成SP <b>${points}</b></span>
+@@ -2261,10 +2590,11 @@ function renderProgressionPanelUnsafe(){
+      </aside>
+      ${refView==="tree"?`<section class="training-ref-tree" aria-label="${esc(c.name)}のスキルツリー">
+       <div class="training-ref-routes" aria-label="スキル系統">${routes.map(([route,label])=>`<button type="button" data-training-route="${route}" aria-pressed="${route===trainingTownRoute}">${label}</button>`).join("")}</div>
+-      ${trainingGraph(tree,expansions,trainingTownRoute,nodeCard,node=>getTreeLevel(c.id,node.id))}
++      ${trainingGraph(tree,expansions,trainingTownRoute,nodeCard,node=>getTreeLevel(c.id,node.id),atlas)}
+      </section>
+      <aside class="training-ref-detail" aria-label="選択中のスキル">
+-      <header><h3>${skillIconMarkup(c.id,selectedNode)}${esc(selectedNode.name)}</h3><span>Lv.${selectedLevel}/${selectedMax}</span></header>
++      ${atlas?`<div class="meridian-state">${stateLabel(selectedNode)}</div>`:""}
++      <header><h3>${drawSkill(selectedNode)}${esc(selectedNode.name)}</h3><span>Lv.${selectedLevel}/${selectedMax}</span></header>
+       <div class="training-ref-detail-scroll" tabindex="0">
+       <p class="training-ref-description">${esc(description)}</p>
+       <dl class="training-ref-effects">${effectRows.map(row=>`<div><dt>${esc(row.label)}</dt><dd>${esc(row.before)}${selectedLevel<selectedMax?`<span aria-hidden="true"> → </span><b>${esc(row.after)}</b>`:""}</dd></div>`).join("")}</dl>
+@@ -2272,7 +2602,7 @@ function renderProgressionPanelUnsafe(){
+       ${!selectedEligibility.allowed?`<p class="skill-upgrade-reasons">${selectedEligibility.reasons.map(esc).join(" ")}</p>`:""}
+       </div>
+       <button type="button" class="primary-button" data-upgrade-skill="${selectedNode.id}" ${canSelect}>${selectedLevel?"強化する":"習得する"}（${selectedEligibility.cost} スキルポイント）</button>
+-     </aside>`:refView==="learned"?`<section class="training-ref-content"><h3>習得スキル一覧</h3>${learned.length?`<ul>${learned.map(node=>`<li><strong>${skillIconMarkup(c.id,node)}${esc(node.name)}</strong> Lv.${getTreeLevel(c.id,node.id)}</li>`).join("")}</ul>`:"<p>まだスキルを習得していません。</p>"}${skillRespec}<section class="training-ref-learned-stats"><h3>ステータス詳細</h3><dl class="training-ref-stats"><div><dt>SP攻撃</dt><dd>${trainingStatText(stats.spAttack)}</dd></div><div><dt>SP防御</dt><dd>${trainingStatText(stats.spDefense)}</dd></div></dl><p>装備補正：${equippedItems(c).map(item=>`${esc(item.name)}（${esc(trainingEquipmentEffectText(item))}）`).join("、")||"なし"}</p></section></section>`:`<section class="training-ref-content"><h3>武具工房</h3>${gearWorkshop}</section>`}
++     </aside>`:refView==="learned"?`<section class="training-ref-content"><h3>習得スキル一覧</h3>${learned.length?`<ul>${learned.map(node=>`<li><strong>${drawSkill(node)}${esc(node.name)}</strong> Lv.${getTreeLevel(c.id,node.id)}</li>`).join("")}</ul>`:"<p>まだスキルを習得していません。</p>"}${skillRespec}<section class="training-ref-learned-stats"><h3>ステータス詳細</h3><dl class="training-ref-stats"><div><dt>SP攻撃</dt><dd>${trainingStatText(stats.spAttack)}</dd></div><div><dt>SP防御</dt><dd>${trainingStatText(stats.spDefense)}</dd></div></dl><p>装備補正：${equippedItems(c).map(item=>`${esc(item.name)}（${esc(trainingEquipmentEffectText(item))}）`).join("、")||"なし"}</p></section></section>`:`<section class="training-ref-content"><h3>武具工房</h3>${gearWorkshop}</section>`}
+     </div>
+    </div>`;
+   const scroll=box.querySelector(".training-ref-scroll");
+@@ -4943,6 +5273,7 @@ function missionSummary(a){
+ function townMissionPurpose(areaNumber){
+  if(story6fPendingReport())return "組合へ帰還を報告する";
+  if(stageCleared[areaNumber])return "迷宮へ再出発する";
++ if(KotamaReleaseScope.limited&&areaNumber===1&&!fieldState.flags["floor:1-0"]&&fieldState.flags[TOWN_INTRO.complete])return "先遣調査　森の１階へ";
+  return "迷宮へ出発する";
+ }
+ function missionSummaryHtml(summary){
+@@ -5325,3 +5656,256 @@ function confirmAtCounter(options, receipt) {
+   if(receipt.words)original.append(part("span","receipt-words",receipt.words));
+   return choice;
+ }
++
++// A travel medallion is visual only. Gameplay, narration and input remain
++// synchronous with the existing screen router. Never wait for an animation.
++const lumierePassage = (() => {
++  const desktop = window.matchMedia?.("(min-width:900px) and (min-height:540px)");
++  const allowed = () => desktop?.matches && !reducedUiEffects() && !townIntroPhase();
++  const city = id => townScreens.has(id) || id==="opening" || id==="start-select";
++  const devices = {
++    home:["#ffe5a5","#f4b75936","M0 -29Q4 -4 24 0Q4 4 0 29Q-4 4 -24 0Q-4 -4 0 -29ZM0 -12L3 0L0 12L-3 0ZM-13 -12L-9 -8M13 -12L9 -8M-13 12L-9 8M13 12L9 8"],
++    town:["#dcf7ff","#77beee4d","M-22 20H22M-18 20V-3L-9 -10V20M18 20V-3L9 -10V20M-9 -10V-14H9V20M-9 -14L0 -24L9 -14M0 -24V-29M0 -10A6 6 0 1 0 .1 -10M0 -8V-4L3 -3M-4 20V11Q0 4 4 11V20M-14 4V10M14 4V10"],
++    guild:["#a8f4d2","#58d6b74d","M0 -18Q2 -8 9 0Q4 8 4 16H-4Q-4 8 -9 0Q-2 -8 0 -18ZM0 -18V-2M0 -2A2 2 0 1 0 .01 -2M0 2V16M0 20L3 24L0 28L-3 24ZM-6 -19H6M-4 -22L0 -28L4 -22M-9 14Q-19 7 -14 -4Q-25 -14 -20 -21Q-39 1 -9 14ZM-26 -9Q-25 -4 -14 1M-24 1L-15 6M9 14Q19 7 14 -4Q25 -14 20 -21Q39 1 9 14ZM26 -9Q25 -4 14 1M24 1L15 6"],
++    association:["#ffda98","#c785404a","M-4 -19Q-13 -13 -22 -14V-3Q-22 15 0 25Q22 15 22 -3V-14Q13 -13 4 -19M-17 -9V-3Q-17 8 -7 14M17 -9V-3Q17 8 7 14M-3 -8V14L0 23L3 14V-8M-12 -8H-4L0 -12L4 -8H12M-4 -8L0 -4L4 -8M0 -12V-21M0 -21A3 3 0 1 0 .01 -21"],
++    inn:["#ffe7b7","#b499f250","M6 -22A22 22 0 1 0 22 8A19 19 0 0 1 6 -22ZM12 -18Q13 -10 20 -9Q13 -8 12 0Q11 -8 4 -9Q11 -10 12 -18ZM-13 5L-10 2L-7 5L-10 8Z"],
++    shop:["#ffe8b6","#e3925a55","M0 -25L4 -19L0 -13L-4 -19ZM0 -13V14M-19 -9L0 -13L19 -9M-9 19L0 14L9 19ZM-14 -10L-23 7H-5L-14 -10ZM14 -10L5 7H23L14 -10ZM-23 7Q-14 19 -5 7M5 7Q14 19 23 7"],
++    training:["#ffc286","#ff803d66","M-19 -4L-4 -20L4 -12L-12 3ZM-13 -10L-5 -3M-2 -6L16 11L21 6L3 -11M-20 9H5Q5 15 -2 16L1 22H-12L-10 16Q-17 16 -20 9ZM13 -23V-16M24 -14L18 -10M21 -21L17 -17"]
++  };
++  // Each room projects a different construction behind the centre jewel.
++  const constellations = {
++    home:'<path d="M0 -268Q0 -26 310 0Q0 26 0 268Q0 26 -310 0Q0 -26 0 -268ZM0 -174L174 0L0 174L-174 0Z"/>',
++    town:'<circle r="168"/><circle r="156" stroke-dasharray="1 7.16" stroke-width="8"/><circle r="218" stroke-dasharray="1 9"/><path d="M0 -210V0L174 -97M-174 -97L0 0L-122 122"/>',
++    guild:'<path d="M0 -204L104 0L0 204L-104 0ZM0 -164L82 0L0 164L-82 0ZM-61 26Q-132 -59 -245 -131Q-236 -2 -61 26ZM-225 -71L-73 20M61 26Q132 -59 245 -131Q236 -2 61 26ZM225 -71L73 20"/><circle r="144" stroke-dasharray="3 6"/>',
++    association:'<path d="M0 -203L167 -120L148 77L0 207L-148 77L-167 -120ZM0 -190L155 -113L132 74L0 190L-132 74L-155 -113ZM0 -165L232 0L0 165L-232 0Z"/>',
++    inn:'<path d="M61 -172A177 177 0 1 0 176 27A145 145 0 0 1 61 -172ZM89 -105L93 -91L107 -87L93 -83L89 -69L85 -83L71 -87L85 -91ZM151 -129L153 -121L161 -119L153 -117L151 -109L149 -117L141 -119L149 -121Z"/><circle r="203" stroke-dasharray="1 9"/>',
++    shop:'<ellipse rx="285" ry="98" transform="rotate(-22)"/><ellipse rx="285" ry="98" transform="rotate(22)"/><circle r="178" stroke-dasharray="2 7"/><circle r="148"/>',
++    training:'<circle r="186" stroke-width="7" stroke-dasharray="4 14.26"/><circle r="174"/><circle r="125" stroke-dasharray="92 6"/><path d="M0 -222L111 -111L0 0L-111 -111ZM-230 -189L230 189M230 -189L-230 189"/>'
++  };
++  const sides = [-1,1].map(n => '<g transform="scale('+n+' 1)">'+
++    '<path d="M73 0H422M108 -4H221L227 0M108 4H185L189 0M75 0L94 -5L104 0L94 5Z" stroke="url(#lm-brass)"/>'+
++    '<path d="M130 0l8 -4 8 4 -8 4ZM242 0l4 -2 4 2 -4 2ZM258 0l2 -1 2 1 -2 1Z" fill="#ecd195" stroke="none"/>'+
++    '<path d="M61 -31Q91 -7 134 -7M61 31Q91 7 134 7" opacity=".45"/>'+
++    '<path class="lm-spark" fill="#fff6c5" stroke="none" d="M0 -5L1 -1L15 0L1 1L0 5L-1 1L-15 0L-1 -1Z"/></g>').join("");
++  const marks = Array.from({length:60},(_,i) => '<path transform="rotate('+i*6+')" d="M0 -60v'+(i%5?3:8)+'"/>').join("");
++  let passage, expiry;
++  function clear() {
++    clearTimeout(expiry);
++    passage?.remove();
++    passage = null;
++    $("town-location-curtain")?.classList.remove("lm-etched");
++  }
++  function begin(curtain,name) {
++    clear();
++    if(!allowed() || !devices[name])return;
++    const [ink,halo,path] = devices[name];
++    const node = document.createElement("div");
++    node.className = "lm-passage";
++    node.dataset.room = name;
++    node.setAttribute("aria-hidden","true");
++    node.style.setProperty("--lm-halo",halo);
++    // All geometry is internal and constant. The location name is text only.
++    node.innerHTML = '<div class="lm-face"><svg viewBox="-450 -91 900 182" fill="none" stroke="#dcbb7d" stroke-width="1">'+
++      '<defs><linearGradient id="lm-brass" gradientUnits="userSpaceOnUse" x1="73" x2="422"><stop stop-color="#e7c381"/><stop offset=".38" stop-color="#b48f53"/><stop offset="1" stop-color="#e2bd7a" stop-opacity="0"/></linearGradient></defs>'+
++      '<g class="lm-constellation" stroke="'+ink+'" stroke-width=".75">'+constellations[name]+'</g>'+
++      '<g class="lm-bridge">'+sides+'</g>'+
++      '<g class="lm-bezel"><circle r="64" stroke-opacity=".66"/><circle r="53" stroke-opacity=".55"/><circle r="45" fill="#081824c9"/>'+
++      '<path d="M0 -72L72 0L0 72L-72 0Z" stroke-opacity=".6"/><path d="M0 -83L6 -66L0 -57L-6 -66ZM0 83L6 66L0 57L-6 66Z" fill="#112535"/>'+
++      '<g class="lm-needle" opacity=".78">'+marks+'<circle r="49" stroke="'+ink+'" stroke-dasharray="47 30" stroke-width="1.6" transform="rotate(18)"/></g></g>'+
++      '<path class="lm-device" d="'+path+'" stroke="'+ink+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><strong></strong></div>';
++    node.querySelector("strong").textContent = curtain.textContent;
++    node.addEventListener("animationend",e=>{
++      if(e.target===node && passage===node)clear();
++    });
++    curtain.classList.add("lm-etched");
++    document.body.append(node);
++    passage = node;
++    expiry = setTimeout(clear,1000);
++  }
++
++  // Paint from the gutter toward the contents. The mask never changes hit
++  // testing. Only static illustrations move; the live controls stay put.
++  const ink = "linear-gradient(111deg,#000 40%,transparent 60%)";
++  const iris = "radial-gradient(ellipse,#000 50%,transparent 71%)";
++  const strokes = {
++    aperture:[{maskImage:iris,maskSize:"16% 16%",maskPosition:"center",maskRepeat:"no-repeat"},
++              {maskImage:iris,maskSize:"220% 220%",maskPosition:"center",maskRepeat:"no-repeat"}],
++    rule:[{maskImage:ink,maskSize:"300% 100%",maskPosition:"100% 0"},
++          {maskImage:ink,maskSize:"300% 100%",maskPosition:"0% 0"}],
++    page:[{maskImage:"linear-gradient(172deg,#000 37%,transparent 62%)",maskSize:"100% 300%",maskPosition:"0 100%"},
++          {maskImage:"linear-gradient(172deg,#000 37%,transparent 62%)",maskSize:"100% 300%",maskPosition:"0 0%"}],
++    lift:[{opacity:0,translate:"0 18px"},{opacity:1,translate:"0 0"}],
++    glide:[{opacity:0,translate:"28px 0"},{opacity:1,translate:"0 0"}],
++    write:[{maskImage:"linear-gradient(90deg,#000 45%,transparent 55%)",maskSize:"300% 100%",maskPosition:"100% 0"},
++            {maskImage:"linear-gradient(90deg,#000 45%,transparent 55%)",maskSize:"300% 100%",maskPosition:"0 0"}],
++    seal:[{opacity:.24,scale:".8"},{opacity:1,scale:"1.035",offset:.72},{opacity:1,scale:"1"}],
++    tile:[{opacity:.08,rotate:"y -45deg"},{opacity:1,rotate:"y 0deg"}]
++  };
++  const running = new Set();
++  function stop() {
++    for(const a of running)a.cancel();
++    running.clear();
++  }
++  function paint(root,selector,stroke,delay=0,step=17,duration=305) {
++    let n=0;
++    for(const el of root.querySelectorAll(selector)){
++      if(!el.animate || el.closest("[hidden]"))continue;
++      for(const a of running)if(a.effect?.target===el)a.cancel();
++      const shape=stroke==="tile" && el.matches("button,[role=button]")?"aperture":stroke;
++      const a=el.animate(strokes[shape],{
++        id:"lumiere-"+stroke,fill:"backwards",duration,delay:delay+n*step,
++        easing:"cubic-bezier(.19,.76,.24,1)"
++      });
++      running.add(a);
++      a.onfinish=a.oncancel=()=>running.delete(a);
++      if(++n===12)break;
++    }
++  }
++  function arrive(root,from,to) {
++    stop();
++    if(passage?.dataset.room!==to)clear();
++    if(from===to || !city(to) || !city(from) || !allowed() || !root.animate)return;
++    if(to==="training" && trainingContext==="skills")return;
++    const draw=(...args)=>paint(root,...args);
++    if(townTravelScreens.has(to)){
++      const menu=to==="training"?"#workshop-service-menu":to==="association"?".town-room-actions":"#"+to+"-service-menu";
++      draw(menu+" > button:not([hidden])","rule",55,20,290);
++      draw(menu+" > .facility-scene-name, .town-room-heading", "rule",15);
++      draw(".facility-greeting-line,.shop-greeting-line,.workshop-greeting-line,.town-street-line","rule",107,0,355);
++    }
++    switch(to){
++      case "home":
++        draw(".home-chapter","page");
++        draw("#home-party .home-poster-member .character-art","seal",50,34);
++        draw(".home-actions","rule",106);
++        break;
++      case "town":
++        draw(".town-street-line strong","seal",76,0,325);
++        break;
++      case "association":
++        draw("#association-board-object","page",95);
++        draw(".association-elder img","glide",30);
++        break;
++      case "guild":draw(".facility-npc-art","glide",0,0,375);break;
++      case "inn":
++        draw(".facility-npc-art","lift",0,0,420);
++        draw(".magi-owl","seal",137,0,360);
++        break;
++      case "shop":
++        draw(".shop-merchant-art","lift");
++        draw(".shop-shelf-art","tile",0,13);
++        break;
++      case "training":draw(".workshop-smith-art img","glide",0,0,355);break;
++      case "formation":
++        draw("#formation-gallery-toolbar","rule");
++        draw(".fg-slot","tile",55,23);
++        draw("#character-roster .character-card","page",75,13);
++        break;
++      case "settings":
++        draw(".settings-rail button","rule");
++        panel(root.querySelector("[data-settings-panel]:not([hidden])") || root);
++        break;
++      case "compendium":
++        draw("#compendium-categories button","rule");
++        draw("#compendium-list > *","tile",40,15);
++        draw("#compendium-details","page",70);
++        break;
++      case "achievements":
++        draw(".unlock-badge-records li","page",22,13,235);
++        draw("#achievement-list .achievement-card","rule",35,14);
++        break;
++      case "opening":draw(".opening-actions","rule",95);break;
++      case "start-select":draw(".opening-save-actions button","page",20,18);break;
++    }
++  }
++
++  function panel(root) {
++    if(!city(state.screen) || !document.body.matches(".town-shell,[data-screen=opening],[data-screen=start-select]") || !allowed())return;
++    const draw=(...args)=>paint(root,...args);
++    switch(root.id){
++      case "field-inventory-dialog":
++        if(!root.open || state.screen!=="home")return;
++        switch(root.dataset.menuTab){
++          case "field-inventory-training-tab":return; // skill atlas owns its reveal
++          case "field-inventory-formation-tab":
++            draw(".field-formation-row h4","rule",8);
++            draw(".field-formation-art,.field-formation-empty","tile",25,19);
++            break;
++          case "field-inventory-status-tab":draw(".field-status-info","rule");break;
++          case "field-inventory-items-tab":draw("#field-inventory-list>div","page",0,8);break;
++          case "field-inventory-settings-tab":draw(".field-audio-settings > *","rule",0,11,237);break;
++          default:draw("#field-inventory-list > :is(h3,h4,div,p,section)","rule",0,9,265);
++        }
++        break;
++      case "training":
++        if(state.screen==="training" && trainingContext==="workshop" && root.hasAttribute("data-salon-bench")){
++          draw(".salon-forge-tabs","rule");
++          draw(".training-ref-portrait","seal",25);
++          draw(".progression-grid","page",42);
++        }
++        break;
++      case "list-menu":draw("button","rule",0,9,208);break;
++      case "npc-talk-dialog":draw(".npc-talk-body>div","rule",12,0,220);break;
++      case "save-dialog":
++        draw(".save-slot-summary","write",15,50,305);
++        draw(".save-slot button","page",78,45,230);
++        break;
++      case "load-dialog":draw(".save-slot","aperture",8,42,325);break;
++      case "settings-sound":
++        draw(".settings-player-art","aperture",12,0,364);
++        draw(".settings-mix-channel,.soundtrack-row","rule",32,12,285);
++        break;
++      case "settings-credits-dialog":case "audio-terms-dialog":
++        draw("h2","rule",8);
++        draw(".credits-scroll > section,#audio-terms-canonical","page",25,24,350);
++        break;
++      case "event-gallery":draw(".folio-records-heading,article,:scope > p","page",0,26,290);break;
++      case "economy-guild-dialog":
++        draw(".guild-board-header h2,.guild-board-meta,.guild-quest-row","rule",7,20,302);
++        break;
++      case "story-town-notice":draw(":scope > p,.guild-document-links","rule",15,33,280);break;
++      case "guild-registration-document":
++        draw(".guild-document-fields > div","write",10,23,245);
++        draw(".guild-document-members > li","rule",91,17,235);
++        break;
++      case "guild-rank-document":
++        draw(".guild-document-rank","seal",50,0,310);
++        draw(".guild-document-fields > div","write",78,37,265);
++        break;
++      default:draw("h2,h3,.settings-row,header + section,nav > button","rule",12,13,265);
++    }
++  }
++  // Only observe explicit open/tab changes. Never subscribe to the scene
++  // subtree, which also contains the clock, inventory and live counters.
++  document.addEventListener("DOMContentLoaded",()=>{
++    if(!desktop || typeof MutationObserver==="undefined")return;
++    const panels = new MutationObserver(changes=>{
++      const changed = new Set(changes.filter(c=>c.oldValue!==c.target.getAttribute(c.attributeName)).map(c=>c.target));
++      for(const el of changed){
++        if(el.hidden || (el.tagName==="DIALOG"&&!el.open))continue;
++        panel(el);
++      }
++    });
++    for(const el of document.querySelectorAll("#list-menu,#save-dialog,#load-dialog,#field-inventory-dialog,#event-gallery,#settings-credits-dialog,#audio-terms-dialog,#economy-guild-dialog,#story-town-notice,.guild-document-paper,#npc-talk-dialog,#training,[data-settings-panel]")){
++      panels.observe(el,{attributeOldValue:true,attributeFilter:["open","hidden","data-menu-tab","data-salon-bench"]});
++    }
++    const reduce = new MutationObserver(()=>{if(!allowed()){clear();stop();}});
++    reduce.observe(document.body,{attributeFilter:["data-ui-effects"]});
++    matchMedia("(prefers-reduced-motion:reduce)").addEventListener?.("change",()=>{if(!allowed()){clear();stop();}});
++    let frame;
++    document.addEventListener("click",event=>{
++      const target=event.target.closest?.("[data-monster-category],[data-category],[data-shop-service=buy],[data-shop-service=sell],[data-forge-mode],[data-storage-mode]");
++      if(!target || target.getAttribute("aria-pressed")==="true" || !allowed())return;
++      const screen=state.screen;
++      cancelAnimationFrame(frame);
++      frame=requestAnimationFrame(()=>{
++        if(screen!==state.screen || !allowed())return;
++        if(screen==="shop")paint($("shop"),".shop-shelf-art","tile",15,12,248);
++        if(screen==="compendium")paint($("compendium"),"#compendium-list > *","tile",0,10,265);
++        if(screen==="training" && trainingContext==="workshop")paint($("training"),".progression-grid","rule",0,0,260);
++        if(screen==="inn")paint(document,"#inn-storage-dialog[open] .storage-grid > label","rule",0,15,217);
++      });
++    },true);
++  },{once:true});
++  return {begin,arrive};
++})();
+diff --git a/workshop-scene.js b/workshop-scene.js
+index 55d266f..538f54d 100644
+--- a/workshop-scene.js
++++ b/workshop-scene.js
+@@ -10,3 +10,223 @@
+   });
+ 
+ })();
++
++/* A visual receipt only. The game owns prices, requirements, spending,
++   achievements and the save. Match the actual count after its click handler. */
++(function forgeStrike() {
++  "use strict";
++  const desktop = matchMedia("(min-width:1000px) and (min-height:601px)");
++  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
++  const open = () => desktop.matches && document.querySelector(
++    "body[data-screen=training][data-training-context=workshop]:not([data-town-intro]) #training.active[data-salon-bench]"
++  );
++  const change = new WeakMap();
++  let current = null;
++
++  document.addEventListener("click", event => {
++    if (current && event.target.closest("button")) current();
++    const button = event.target.closest("#progression-panel button:is([data-enhance],[data-craft]):enabled");
++    if (!button || !open()) return;
++    const {enhance, craft} = button.dataset;
++    const id = enhance || craft;
++    const count = () => (enhance ? weaponLevels : inventory)[id] || 0;
++    const src = button.parentElement.querySelector(".salon-weapon")?.src;
++    change.set(event, {id, count, old: count(), enhance, src});
++  }, true);
++
++  document.addEventListener("click", event => {
++    const entry = change.get(event);
++    if (!entry) return;
++    const room = open();
++    const item = itemById(entry.id);
++    const value = entry.count();
++    if (!room || !item || value !== entry.old + 1) return;
++    current?.();
++    show(room, item, entry, value);
++  });
++
++  // Engraved brass, in four separate arcs. All coordinates are local to
++  // the point where the face of the hammer meets the steel.
++  const ticks = Array.from({length: 72}, (_, i) =>
++    '<path transform="rotate('+i*5+')" d="M0 -82v'+(i%6 ? 3 : 9)+'"/>').join("");
++  const points = [0,90,180,270].map(angle =>
++    '<g transform="rotate('+angle+')"><path d="M0 -110L7 -90 0 -72 -7 -90Z" fill="#291b15" stroke="#ffdaa1"/><path d="M0 -106L3 -91 0 -81 -3 -91Z" fill="#ffdc96"/><path d="M-27 -88Q-13 -88 0 -75Q13 -88 27 -88L8 -93 0 -101 -8 -93Z" stroke="#edb770" fill="none"/></g>').join("");
++  const arcs = [0,90,180,270].map(angle =>
++    '<path class="strike-arc" transform="rotate('+angle+')" pathLength="100" d="M9 -86 A86.47 86.47 0 0 1 86 -9" stroke-dasharray="100 100" stroke="url(#strike-metal)" stroke-width="2.3" fill="none"/>').join("");
++  const face = `
++    <svg class="strike-face" viewBox="-160 -113.6 320 320" aria-hidden="true">
++      <defs>
++        <linearGradient id="strike-metal" x2=".76" y2="1">
++          <stop stop-color="#a56a36"/><stop offset=".35" stop-color="#ffe6a3"/>
++          <stop offset=".66" stop-color="#a46931"/><stop offset="1" stop-color="#f7d996"/>
++        </linearGradient>
++        <radialGradient id="strike-enamel">
++          <stop stop-color="#74391c" stop-opacity=".4"/><stop offset=".78" stop-color="#1c1a1b"/>
++          <stop offset="1" stop-color="#0b0e13"/>
++        </radialGradient>
++      </defs>
++      <g class="strike-dial">
++        <circle r="85" fill="url(#strike-enamel)" stroke="#8d6736"/>
++        <g fill="none" stroke="#f9cb83" stroke-width=".65">
++          <circle r="93" opacity=".52"/><circle r="90" stroke-dasharray=".8 3.92"/>
++          <circle r="75" opacity=".68"/><circle r="63" opacity=".39"/>
++          <path d="M-126 0H126M0 -89V89M-65 -65L65 65M65 -65L-65 65" opacity=".45"/>
++        </g>
++        <g class="strike-ticks" stroke="#f7ca84" stroke-width=".8">${ticks}</g>
++        ${arcs}
++      </g>
++      <g class="strike-points">${points}</g>
++    </svg>
++    <div class="strike-blaze" aria-hidden="true"></div>
++    <svg class="strike-face strike-hit" viewBox="-160 -113.6 320 320" aria-hidden="true">
++      <g class="strike-hammer">
++        <path d="M0 -26Q35 -22 100 -24L110 -21V-11L101 -8Q36 -14 0 -9Z" fill="#50291b" stroke="#e2ae68"/>
++        <path d="M0 -25Q42 -20 102 -23L110 -21V-18H0Z" fill="#bf7741"/>
++        <path d="M65 -23L61 -12M73 -23L69 -12M81 -23L77 -11M89 -23L85 -11M97 -23L93 -10" fill="none" stroke="#c28b49" stroke-width="2.5"/>
++        <path d="M100 -25H108L115 -20V-13L108 -7H100L96 -11V-21Z" fill="url(#strike-metal)" stroke="#fff1c3"/>
++        <path d="M-23 -47L-16 -52H17L23 -46V-38L17 -34V-15L24 -10V0H-24V-10L-17 -15V-34L-23 -38Z" fill="url(#strike-metal)" stroke="#ffe3a9"/>
++        <path d="M-23 -47H23V-39H-23ZM-17 -35H17L19 -14H-19ZM-24 -9H24V-3H-24Z" fill="#2f3032"/>
++        <path d="M-23 -47H23L-8 -43 -23 -39ZM-17 -35H17L-17 -29ZM-24 -9H24L-12 -5Z" fill="#9ca6b0"/>
++        <path d="M-12 -35V-14M12 -35V-14M-20 -10V-2M20 -10V-2M-20 -47V-39M20 -47V-39" stroke="#fdcf78" stroke-width="3"/>
++        <path d="M0 -39L10 -25 0 -10 -10 -25Z" fill="url(#strike-metal)" stroke="#ffe1a8"/>
++        <path d="M0 -34L6 -25 0 -16 -6 -25Z" fill="#2f3640"/>
++        <path d="M0 -31L3 -25 0 -19 -3 -25Z" fill="#ffdaa2"/>
++        <path d="M-24 0H24" stroke-width="2.5" stroke="#fff0bd"/>
++      </g>
++      <g class="strike-polish">
++        <path d="M-19 0L-3 -2 0 -26 3 -2 19 0 3 2 0 26 -3 2Z" fill="#fff3bd"/>
++        <circle r="4" fill="#fff"/>
++      </g>
++      <g class="strike-flare" fill="#fff7ce">
++        <path d="M-165 0L-12 -3 -3 -7 0 -58 3 -7 12 -3 165 0 12 3 3 7 0 58 -3 7 -12 3Z"/>
++        <path d="M-65 -65L0 -5 65 -65 5 0 65 65 0 5 -65 65 -5 0Z"/>
++      </g>
++    </svg>
++    <div class="strike-copy">
++      <div class="strike-title"></div>
++      <div class="strike-name"></div>
++      <div class="strike-values"></div>
++    </div>`;
++
++  function show(room, item, {old, enhance, src}, value) {
++    const plate = document.createElement("div");
++    plate.className = "forge-strike";
++    plate.setAttribute("role", "status");
++    plate.innerHTML = face;
++    const get = name => plate.querySelector(".strike-" + name);
++    if (src) {
++      const icon = new Image();
++      icon.src = src;
++      icon.alt = "";
++      icon.className = "strike-item";
++      get("blaze").before(icon);
++    }
++    if (!src) get("dial").insertAdjacentHTML("beforeend",
++      '<path d="M-49 -19H12V-24H45V-6H32Q8 12 36 21V27H-16V21Q6 7 -13 -2Q-42 -4 -49 -19Z" stroke="#ffe2ae" fill="url(#strike-metal)"/>');
++    get("title").textContent = enhance ? (value === 5 ? "最大強化" : "強化成功") : "製作完了";
++    get("name").textContent = item.name + " ";
++    const level = document.createElement("span");
++    level.className = "strike-level";
++    level.textContent = enhance ? "+" + value : "";
++    get("name").append(level);
++    const lines = enhance ? [
++      weaponEnhancementEffectText(item, old), "→", weaponEnhancementEffectText(item, value)
++    ] : [recipeEffectText(item)];
++    for (const text of lines) {
++      const part = document.createElement("span");
++      part.textContent = text;
++      get("values").append(part);
++    }
++    room.append(plate);
++
++    let timer;
++    const motion = !reducedUiEffects() && typeof plate.animate === "function";
++    const observer = new MutationObserver(() => {
++      if (!open() || (motion && reducedUiEffects())) close();
++    });
++    function close() {
++      if (current !== close) return;
++      clearTimeout(timer);
++      observer.disconnect();
++      reduced.removeEventListener("change", close);
++      desktop.removeEventListener("change", close);
++      plate.remove();
++      current = null;
++    }
++    current = close;
++    observer.observe(document.body, {attributes:true, attributeFilter:["data-screen","data-training-context","data-town-intro","data-ui-effects"]});
++    observer.observe(room, {attributes:true, attributeFilter:["data-salon-bench"]});
++    desktop.addEventListener("change", close);
++    reduced.addEventListener("change", close);
++    if (!motion) {
++      get("hit").remove();
++      get("blaze").remove();
++      timer = setTimeout(close, 1850);
++      return;
++    }
++    const play = (element, frames, duration, delay = 0, easing = "ease-out") =>
++      element?.animate(frames, {duration, delay, easing, fill:"both", id:"forge-strike"});
++    const hit = 270;
++    const reveal = [{opacity:0, transform:"translateY(.48em)"}, {opacity:1, transform:"none"}];
++    play(get("dial"), [{opacity:0,transform:"scale(.63)"},{opacity:1,transform:"scale(1)"}], hit);
++    play(get("ticks"), [{transform:"rotate(-94deg)"},{transform:"none"}], 830);
++    for (const arc of plate.querySelectorAll(".strike-arc")) play(arc, [{strokeDashoffset:100},{strokeDashoffset:0}], 475, hit);
++    play(get("points"), [{opacity:0,transform:"rotate(28deg) scale(1.28)"},{opacity:1,transform:"none"}], 440, hit+40);
++    play(get("item"), [
++      {filter:"brightness(.5) sepia(1)",transform:"translateY(12%)"},
++      {offset:.25,filter:"brightness(1.25) sepia(1) saturate(5) drop-shadow(0 0 12px #ff6822)",transform:"none"},
++      {offset:.29,filter:"brightness(3) sepia(1) drop-shadow(0 0 15px #ff9f22)",transform:"translateY(5%)"},
++      {offset:.53,filter:"brightness(1.65) sepia(.55) drop-shadow(0 0 12px #fff4bc)",transform:"none"},
++      {filter:"drop-shadow(0 2px 4px #0009) drop-shadow(0 0 .32em #f8d18b6e)",transform:"none"}
++    ], hit*4, 0, "linear");
++    play(get("hammer"), [
++      {opacity:0,transform:"translate(51px,-92px) rotate(51deg)"},
++      {offset:.45,opacity:1,transform:"translate(18px,-68px) rotate(31deg)"},
++      {offset:.75,opacity:1,transform:"none"},
++      {opacity:0,transform:"translate(10px,-23px) rotate(16deg)"}
++    ], hit/.75, 0, "linear");
++    for (const name of ["blaze","flare"]) play(get(name), [
++      {opacity:0, transform:"scale(.06)"},{opacity:1,offset:.16,transform:"scale(1)"},
++      {opacity:0,transform:"scale(1.24)"}
++    ], name === "flare" ? 280 : 480, hit-15);
++    const glint = get("polish");
++    if (src && /sword|katana|staff|spear/.test(src)) {
++      play(glint, [
++        {opacity:0, transform:"translate(-25px,25px) scale(.3)"},
++        {opacity:1, offset:.7, transform:"translate(43px,-43px) scale(1)"},
++        {opacity:0, transform:"translate(50px,-50px) scale(.18)"}
++      ], 520, hit+385);
++    } else glint.remove();
++    sparks(plate, play, hit);
++    play(get("copy"), reveal, 270, hit+100);
++    play(get("name"), reveal, 250, hit+158);
++    play(get("level"), [{opacity:0,transform:"scale(1.65)"},{opacity:1,transform:"none"}], 225, hit+224);
++    play(get("values"), reveal, 260, hit+250);
++    play(plate, [{opacity:0},{offset:.06,opacity:1},{offset:.85,opacity:1},{opacity:0}], 2320, 0, "linear").finished.then(close, close);
++  }
++
++  // Local ballistic fragments. Direction follows instantaneous velocity;
++  // streaks shorten as each fragment cools. No game RNG or perpetual loop.
++  function sparks(plate, play, hit) {
++    for (let i=0; i<40; i++) {
++      const ember = document.createElement("span");
++      ember.className = "strike-spark";
++      ember.setAttribute("aria-hidden", "true");
++      const angle = i * 2.39996;
++      const speed = 10 + (i*11 % 17);
++      const vx = Math.cos(angle)*speed;
++      const vy = Math.sin(angle)*speed*.62 - 7;
++      const life = .46 + (i%6)*.071;
++      ember.style.width = (i%3 ? .66 : .27) + "em";
++      plate.append(ember);
++      const frames = Array.from({length:11}, (_,j) => {
++        const t = j * life/10;
++        const x = vx*t, y = vy*t+15*t*t;
++        const a = Math.atan2(vy+30*t,vx);
++        return {transform:`translate(calc(${x}em - 100%),${y}em) rotate(${a}rad) scaleX(${1-j*.087})`,
++          opacity: j === 0 ? 0 : Math.min(1,(10-j)/5)};
++      });
++      play(ember, frames, life*1000, hit + i%5*9, "linear");
++    }
++  }
++})();
