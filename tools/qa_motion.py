@@ -51,7 +51,7 @@ with sync_playwright() as pw:
               if(seen.has(animation))continue;
               seen.add(animation);
               const name=animation.id||animation.animationName||'';
-              if(key && /^(lumiere|folio|salon)-/.test(name) && !log[key].includes(name))
+              if(key && /^(lumiere|folio|salon|arc|observatory)-/.test(name) && !log[key].includes(name))
                 log[key].push(name);
             }
             requestAnimationFrame(sample);
@@ -149,6 +149,35 @@ with sync_playwright() as pw:
         assert page.locator(".lm-passage[data-play=always]").is_visible()
         page.evaluate("showScreen('settings')")
         page.locator('[data-travel-mode="auto"]').click()
+        page.evaluate("showScreen('home')")
+        # The city opt-in is independent of the travel crest and never
+        # enables animations under the in-game reduced effects setting.
+        assert not page.locator("body[data-city-motion]").count()
+        page.evaluate("showScreen('settings')")
+        page.locator('[data-city-mode="always"]').click()
+        assert page.locator('[data-travel-mode="auto"]').get_attribute("aria-pressed")=="true"
+        assert page.evaluate("localStorage.getItem('kotamaCityMotion')==='always'")
+        page.locator('button[data-ui-effects="reduced"]').click()
+        assert not page.locator("body[data-city-motion]").count()
+        page.locator('button[data-ui-effects="normal"]').click()
+        page.evaluate("showScreen('guild')")
+        mark("city-override")
+        page.locator("#guild-service-menu [data-screen=formation]").first.focus()
+        page.keyboard.press("ArrowDown")
+        assert page.locator("#guild-service-menu :focus .arc-dial").is_visible()
+        page.locator("#guild-service-menu [data-npc-talk]").click()
+        assert page.locator(".npc-talk-face").evaluate("e=>parseFloat(getComputedStyle(e).animationDuration)>.3")
+        page.wait_for_function("()=>motionLog['city-override'].includes('arc-halo')")
+        page.keyboard.press("Escape")
+        page.locator("#npc-talk-dialog").wait_for(state="hidden")
+        page.evaluate("showScreen('formation')")
+        page.locator("#formation-skills").click()
+        page.wait_for_function("()=>motionLog['city-override'].includes('observatory-room')")
+        assert page.locator(".meridian-scale").first.evaluate("e=>getComputedStyle(e).animationDuration==='140s'")
+        read("city-override")
+        page.evaluate("showScreen('settings')")
+        page.locator('[data-city-mode="auto"]').click()
+        assert not page.locator("body[data-city-motion]").count()
         page.evaluate("showScreen('home')")
         report["reduced_preview_and_override"]=True
         page.emulate_media(reduced_motion="no-preference")
