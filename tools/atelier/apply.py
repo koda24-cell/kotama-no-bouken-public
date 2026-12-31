@@ -35,7 +35,7 @@ html=(base/'index.html').read_text()
 assert html.count('20261231-inn-workshop')==3
 html=html.replace('20261231-inn-workshop','20270101-lumiere')
 html=sub(html,'Dungeon Dawner ｜ 迷宮都市ルミエール','Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール')
-sheet='\n'.join(read(n+'.css') for n in ['salon','ledger','lumiere','chronicle','counter','ledger-refine'])
+sheet='\n'.join(read(n+'.css') for n in ['salon','ledger','lumiere','chronicle','counter','ledger-refine','prologue'])
 html=sub(html,'</body>','<style id="lumiere-city">\n'+sheet+'\n</style>\n</body>')
 script=(base/'script.js').read_text()
 # Arrival starts on home. A modal inside the inactive title screen has no layout.

@@ -36,6 +36,24 @@ with sync_playwright() as pw:
         p.locator("#story-event").wait_for()
         assert p.locator('body').get_attribute("data-town-intro")=="arrival" and not errors,errors
         print("Arrival story ready",dict(decoder=supported,skip=skip),flush=True)
-        if not skip:p.screenshot(path=out/'arrival-story.jpg',quality=92)
+        p.mouse.move(10,10)
+        assert p.locator("#home .home-title-block").is_hidden()
+        if not skip:
+            story=p.locator("#story-event[data-town-intro-dialogue]")
+            for index in range(4):
+                p.wait_for_timeout(130)
+                if story.locator(".dialogue-char-rest").count():
+                    p.keyboard.press("Space")
+                story.locator(".dialogue-char-rest").wait_for(state="detached")
+                p.wait_for_timeout(350)
+                name=story.locator("#story-event-name").text_content()
+                if index:
+                    assert ("コタマ" if index<3 else "セリナ") in name, name
+                    assert story.locator("#story-event-speaker").is_visible()
+                if index!=2:
+                    p.screenshot(path=out/f"arrival-story-{index}.jpg",quality=93)
+                p.keyboard.press("Enter")
+            p.locator("#formation.active").wait_for()
+            assert not errors, errors
         p.close()
     browser.close()
