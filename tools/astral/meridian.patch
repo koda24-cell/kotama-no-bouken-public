@@ -24,7 +24,7 @@
    let deferredGreeting=null;
    const resumeGreeting=new MutationObserver(()=>{
      if(!deferredGreeting||menuOpen())return;
-@@ -55,7 +58,7 @@
+@@ -55,16 +58,19 @@
    function onIdle(){
      if(!eligible()||idleFired||busy()||resting||document.querySelector("dialog[open]"))return;
      const kind=screen(), lines=idleLines[kind];
@@ -33,7 +33,9 @@
      const visible=()=>screen()===kind&&eligible()&&!busy()&&!resting&&!document.querySelector("dialog[open]")&&
        line&&!line.closest("[hidden]")&&line.getClientRects().length&&getComputedStyle(line).visibility==="visible";
      if(!visible())return;
-@@ -64,7 +67,10 @@
+     const original=line.textContent;
+-    const motion=!reducedUiEffects();
++    const motion=!reducedCityMotion();
      const reveal=()=>{
        if(!visible()||line.textContent!==original)return;
        idleFired=true;
@@ -69,7 +71,81 @@
      return d;
    }
    function openStorage(){
-@@ -261,6 +273,13 @@
+@@ -176,7 +188,7 @@
+   async function playRest(quote){
+     if(resting||screen()!=="inn")return;
+     resting=true;clearTimeout(idleTimer);
+-    const d=restDialog??=makeRest(),reduced=reducedUiEffects();
++    const d=restDialog??=makeRest(),reduced=reducedCityMotion();
+     const stage=(name,title,detail)=>{d.dataset.stage=name;d.querySelector(".rest-title").textContent=title;d.querySelector(".rest-detail").textContent=detail;};
+     try{
+       stage("night","おやすみなさい","陽だまり荘で宿泊中");d.showModal();
+@@ -194,8 +206,7 @@
+ (() => {
+   "use strict";
+   const desktop = matchMedia("(min-width: 1000px) and (min-height: 601px)");
+-  const reduceMotion = () => document.body.dataset.uiEffects === "reduced" ||
+-    matchMedia("(prefers-reduced-motion: reduce)").matches;
++  const reduceMotion = () => reducedCityMotion();
+   const arrowRails = new WeakSet();
+
+   // Each service gets its own outline at the same optical size. CSS paints the
+@@ -236,8 +247,54 @@
+     });
+   }
+
++  // Carry a single pointer between the original buttons. Measuring its current
++  // position also lets an interrupted glide reverse without a jump.
++  function guideServices(rails) {
++    if(!Element.prototype.animate)return;
++    const dial=document.createElement("span");
++    dial.className="arc-dial";
++    dial.setAttribute("aria-hidden","true");
++    dial.innerHTML='<i></i><b></b>';
++    const wheel=dial.firstChild, glint=dial.lastChild;
++    const ease="cubic-bezier(.18,.76,.19,1)";
++    function clear(){
++      dial.getAnimations({subtree:true}).forEach(a=>a.cancel());
++      dial.remove();
++    }
++    function select(e){
++      const button=e.target.closest("button:enabled:not([aria-disabled=true])");
++      if(!button || dial.parentNode===button || !desktop.matches || reduceMotion() ||
++         document.body.hasAttribute("data-town-intro") || !button.offsetWidth)return;
++      const start=dial.isConnected && e.currentTarget.contains(dial) && wheel.getBoundingClientRect();
++      clear();
++      button.append(dial);
++      const end=wheel.getBoundingClientRect();
++      const dy=start ? start.top-end.top : 0;
++      const dx=start ? start.left-end.left : -12;
++      wheel.animate([
++        {transform:"translate("+dx+"px,"+dy+"px) rotate("+(dy>0?70:-70)+"deg)",opacity:start?.width ? .8 : 0},
++        {transform:"none",opacity:1}
++      ],{id:"arc-guide",duration:260,easing:ease});
++      glint.animate([{scale:".05 1",opacity:0},{opacity:1,offset:.4},{scale:"1 1",opacity:.78}],
++        {id:"arc-inlay",duration:395,easing:ease});
++    }
++    for(const rail of rails){
++      rail.addEventListener("pointerover",select);
++      rail.addEventListener("focusin",select);
++      rail.addEventListener("pointerleave",()=>{
++        if(rail.contains(dial) && !dial.parentElement.matches(":focus-visible"))clear();
++      });
++      rail.addEventListener("focusout",e=>{
++        if(rail.contains(dial) && !rail.contains(e.relatedTarget))clear();
++      });
++    }
++    desktop.addEventListener("change",clear);
++    new MutationObserver(clear).observe(document.body,{attributeFilter:["data-screen","data-city-motion","data-town-intro"]});
++  }
++
+   function placeSigns() {
+     const rails = document.querySelectorAll("#town-service-menu,#guild-service-menu,#command-service-menu,#inn-service-menu,#shop-service-menu,#workshop-service-menu,#association .town-room-actions");
++    guideServices(rails);
+     rails.forEach(rail => enableArrows(rail));
+     enableArrows(document.getElementById("shop-category-tabs"), true);
+     for (const [selector, path] of signs) {
+@@ -261,6 +318,13 @@
      if (!nav || !name || !note) return;
      const street = [name.textContent, note.textContent];
      let current = null;
@@ -83,7 +159,7 @@
      function describe(destination) {
        switch (destination) {
          case "guild": {
-@@ -285,7 +304,7 @@
+@@ -285,7 +349,7 @@
      function preview(button) {
        if (current === button) return;
        current = button;
@@ -92,7 +168,7 @@
        reveal(note, "translateY(3px)", 145);
      }
      function point(event) {
-@@ -300,6 +319,7 @@
+@@ -300,6 +364,7 @@
      desktop.addEventListener("change", () => preview(null));
      new MutationObserver(() => {
        if (document.body.dataset.screen !== "town") preview(null);
@@ -100,7 +176,7 @@
      }).observe(document.body, {attributes: true, attributeFilter: ["data-screen"]});
    }
  
-@@ -329,6 +349,9 @@
+@@ -329,6 +394,9 @@
          if (!button || button.disabled || !desktop.matches || document.body.hasAttribute("data-town-intro") ||
              (root === bench && document.body.dataset.trainingContext !== "workshop")) return;
          const changed = button.getAttribute("aria-pressed") !== "true";
@@ -110,7 +186,7 @@
          cancelAnimationFrame(frame);
          // The base shop replaces its category and ledger buttons on choice.
          // Reattach keyboard focus to their successor, never to a hidden rail.
-@@ -342,6 +365,13 @@
+@@ -342,6 +410,13 @@
              root.querySelector(target)?.focus();
            }
            if (!changed || reduceMotion()) return;
@@ -124,7 +200,7 @@
            const find = selector => root.querySelector(selector);
            if (root === bench) {
              const make = find("[data-salon-task=make]");
-@@ -467,7 +497,10 @@
+@@ -467,7 +542,10 @@
      // Keep the disclosure on the room, outside the profile and equipment
      // markup replaced by renderProgressionPanel and shared with skill views.
      const setBench = open => {
@@ -135,7 +211,7 @@
        gear.textContent = open ? "作業を終える" : originalLabel;
        if (open) {
          gear.append(shortcut);
-@@ -492,7 +525,7 @@
+@@ -492,7 +570,7 @@
        setBench(open);
        if (open) {
          panel.scrollTop = 0;
@@ -144,7 +220,7 @@
          if (!event.detail) panel.querySelector("[data-training-character][aria-pressed=true]")?.focus();
        }
      });
-@@ -559,7 +592,15 @@
+@@ -559,7 +637,15 @@
            total.textContent = count + "件";
            button.append(total);
          }
@@ -161,7 +237,16 @@
          tabs.append(button);
        }
        enableArrows(tabs, true);
-@@ -809,3 +850,744 @@
+@@ -742,7 +828,7 @@
+       button.title = label;
+       button.addEventListener('click', () => {
+         if (button.getAttribute('aria-disabled') === 'true') return;
+-        const reduce = document.body.dataset.uiEffects === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches;
++        const reduce = reducedCityMotion();
+         roster.scrollBy({left:step*(roster.clientWidth+gap),behavior:reduce?'instant':'smooth'});
+       });
+       return button;
+@@ -809,3 +895,745 @@
    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',install,{once:true});
    else install();
  })();
@@ -172,7 +257,7 @@
 +// the centre/cover crop. No repaint of the original artwork or the controls.
 +(() => {
 +  'use strict';
-+  const motion = matchMedia('(min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference)');
++  const motion = matchMedia('(min-width:900px) and (min-height:540px)');
 +  const {sin, cos, PI} = Math;
 +  const phase = x => x - Math.floor(x);
 +  const seed = n => phase(43758.5453 * sin(n * 31.725 + 9.4));
@@ -521,7 +606,7 @@
 +  }
 +  function sync() {
 +    const {screen,uiEffects,trainingContext,townIntro} = document.body.dataset;
-+    const enabled = motion.matches && !document.hidden && uiEffects!=='reduced' &&
++    const enabled = motion.matches && !document.hidden && !reducedCityMotion() &&
 +      townIntro===undefined && (screen!=='training'||trainingContext==='workshop') &&
 +      Object.hasOwn(scenes,screen) && !document.querySelector('#field-inventory-dialog[open]');
 +    const room = enabled && document.getElementById(screen);
@@ -541,11 +626,12 @@
 +  }
 +  function start() {
 +    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:[
-+      'data-screen','data-town-intro','data-training-context','data-ui-effects'
++      'data-screen','data-town-intro','data-training-context','data-ui-effects','data-city-motion'
 +    ]});
 +    const inventory = document.getElementById('field-inventory-dialog');
 +    if (inventory) new MutationObserver(sync).observe(inventory,{attributeFilter:['open']});
 +    motion.addEventListener('change',sync);
++    citySystemMotion.addEventListener('change',sync);
 +    document.addEventListener('visibilitychange',sync);
 +    sync();
 +  }
@@ -564,7 +650,7 @@
 +  const owns = node => desktop.matches && node.matches(
 +    "#training,[data-shop-service=buy],[data-shop-service=sell],[data-forge-mode],[data-storage-mode]"
 +  );
-+  const allowed = () => desktop.matches && !reduced.matches && !reducedUiEffects() &&
++  const allowed = () => desktop.matches && !reducedCityMotion() &&
 +    !document.body.hasAttribute("data-town-intro") && typeof Element.prototype.animate === "function";
 +  const ease = "cubic-bezier(.19,.74,.21,1)";
 +  const draw = "cubic-bezier(.22,.62,.23,1)";
@@ -913,14 +999,14 @@
    <script src="./ui-choice.js?v=20261221-ui-final-integration" defer></script>
    <script src="./save-transfer.js?v=20261221-ui-final-integration" defer></script>
 -  <script src="./script.js?v=20270101-lumiere2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
-+  <script src="./script.js?v=20270101-rose2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
++  <script src="./script.js?v=20270102-arc1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
    <script src="./guild-documents.js?v=20261222-guild-association-split" defer></script>
    <link rel="stylesheet" href="./css/15-formation-gallery.css?v=20261225-public">
    <script src="./formation-gallery.js?v=20261225-public" defer fetchpriority="low"></script>
    <link rel="stylesheet" href="./css/18-shop-shelf.css?v=20261225-public">
    <link rel="stylesheet" href="./css/24-npc-portraits.css?v=20261221-integration6f">
 -  <script src="./npc-portraits.js?v=20270101-lumiere" defer></script>
-+  <script src="./npc-portraits.js?v=20270101-oriel1" defer></script>
++  <script src="./npc-portraits.js?v=20270102-arc1" defer></script>
    <script src="./shop-shelf.js?v=20270101-lumiere" defer></script>
    <script src="./tutorial.js?v=20261221-ui-final-integration" defer></script>
  
@@ -930,8 +1016,8 @@
    <link rel="stylesheet" href="./css/37-inventory-current.css?v=20261222-inventory-current1">
 -  <script src="./facility-scene.js?v=20270101-lumiere2" defer></script>
 -  <script src="./workshop-scene.js?v=20270101-lumiere" defer></script>
-+  <script src="./facility-scene.js?v=20270101-oriel1" defer></script>
-+  <script src="./workshop-scene.js?v=20270101-zenith1" defer></script>
++  <script src="./facility-scene.js?v=20270102-arc1" defer></script>
++  <script src="./workshop-scene.js?v=20270102-arc1" defer></script>
 +<style id="forge-strike-style">
 +/* Keep all controls and the smith visible throughout the strike. */
 +#training > .forge-strike {
@@ -1135,10 +1221,10 @@
 +  .lm-passage[data-play=always] .lm-spark {animation-duration:.64s!important}
 +}
 +body[data-ui-effects=reduced] .lm-passage:not([data-play=always]),body:not(.town-shell) .lm-passage {display:none}
-+#settings #travel-effects-row[hidden]{display:none!important}
++#settings :is(#travel-effects-row,#city-effects-row)[hidden]{display:none!important}
 +#settings #travel-sample::before{content:"▶";margin-right:.45em;font-size:.74em;color:#eccc8c}
-+#settings #travel-effects-row .settings-option-actions{display:flex;flex-wrap:wrap}
-+#settings #travel-effects-row .settings-option-actions button{white-space:nowrap}
++#settings :is(#travel-effects-row,#city-effects-row) .settings-option-actions{display:flex;flex-wrap:wrap}
++#settings :is(#travel-effects-row,#city-effects-row) .settings-option-actions button{white-space:nowrap}
 +@media (max-width:899px), (max-height:539px){
 +  .lm-face{width:min(94vw,118vh)}
 +  .lm-face strong{font-size:clamp(15px,4vh,22px)}
@@ -1168,8 +1254,8 @@
 +@keyframes lm-edge {from{translate:-63% 0}to{translate:65% 0}}
 +/* A brief glint traces the new tab. Keep shortcut labels and disabled-state
 +   explanations untouched, including the UI effects preference itself. */
-+@media (min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference) {
-+  body.town-shell:not([data-ui-effects=reduced]):not([data-town-intro]) :is(
++@media (min-width:900px) and (min-height:540px) {
++  body[data-city-motion].town-shell:not([data-ui-effects=reduced]):not([data-town-intro]) :is(
 +    #settings .settings-rail [aria-pressed=true],
 +    #field-inventory-dialog[open] > nav [aria-current=true],
 +    #inn-storage-dialog[open] .storage-tabs [aria-pressed=true],
@@ -1182,7 +1268,7 @@
 +      content:"";pointer-events:none;position:absolute;inset:auto 0 0;height:2px;
 +      background:linear-gradient(90deg,transparent,#e8b969 30%,#fffad0,#e8b969 70%,transparent);
 +      opacity:0;filter:drop-shadow(0 0 4px #f6c572);
-+      animation:lumiere-tab-rule .4s ease-out;
++      animation:lumiere-tab-rule .4s ease-out!important;
 +    }
 +  }
 +}
@@ -1296,7 +1382,7 @@
          <nav id="home-service-menu" aria-label="ホームの行き先">
            <p class="facility-scene-name">ホーム</p>
            <button data-screen="guild" type="button">ギルド <small>仲間募集・編成</small></button>
-@@ -1063,6 +1417,15 @@
+@@ -1063,6 +1417,23 @@
              <h3>表示<span class="settings-heading-en">DISPLAY</span></h3>
              <div class="settings-row ui-size-setting"><div class="settings-row-label"><span id="ui-size-label">拠点の文字サイズ</span><small>街や施設画面の文字の大きさを切り替えます。</small></div><div class="settings-option-actions" role="group" aria-labelledby="ui-size-label"><button class="secondary-button" type="button" data-ui-text-size="small" aria-pressed="false">小</button><button class="secondary-button" type="button" data-ui-text-size="normal" aria-pressed="true">標準</button><button class="secondary-button" type="button" data-ui-text-size="large" aria-pressed="false">大</button></div></div>
              <div class="settings-row ui-size-setting"><div class="settings-row-label"><span id="ui-effects-label">演出量</span><small>少なめ：戦闘の装飾・画面切替・通知の動きを抑えます。</small></div><div class="settings-option-actions" role="group" aria-labelledby="ui-effects-label"><button class="secondary-button" type="button" data-ui-effects="normal" aria-pressed="true">標準</button><button class="secondary-button" type="button" data-ui-effects="reduced" aria-pressed="false">少なめ</button></div></div>
@@ -1309,10 +1395,40 @@
 +                <button class="secondary-button" type="button" id="travel-sample" title="ギルドの紋章を試しに再生">試す</button>
 +              </div>
 +            </div>
++            <div class="settings-row" id="city-effects-row" hidden>
++              <div class="settings-row-label"><span id="city-effects-label">拠点の演出</span>
++                <small id="city-effects-status" aria-live="polite"></small></div>
++              <div class="settings-option-actions" role="group" aria-labelledby="city-effects-label" aria-describedby="city-effects-status">
++                <button class="secondary-button" type="button" data-city-mode="auto" aria-pressed="true">自動</button>
++                <button class="secondary-button" type="button" data-city-mode="always" aria-pressed="false">常に再生</button>
++              </div>
++            </div>
              <div class="settings-row"><div class="settings-row-label"><span>全画面</span><small>画面いっぱいに表示します。もう一度押すと戻ります。</small></div><button class="secondary-button settings-command" type="button" data-settings-command="adventure-fullscreen">全画面に切り替える</button></div>
            </section>
            <section id="settings-game" class="settings-section settings-options" data-settings-panel hidden>
-@@ -4553,6 +4916,1688 @@
+@@ -4272,14 +4643,14 @@
+ #npc-talk-dialog:not([data-actor=noel])>.magi-owl {display:none}
+ #npc-talk-dialog[data-actor=noel]>.magi-owl {right:3%;bottom:22%}
+ #npc-talk-dialog[data-chime=true] .npc-talk-name {color:#b2fff5!important}
+-@media(prefers-reduced-motion:no-preference) {
+-  body:not([data-ui-effects=reduced]) {
+-    & #npc-talk-dialog[open] .reply-tray button {animation:lumiere-unfold .21s ease-out backwards}
+-    & #npc-talk-dialog[open] .reply-tray button+button {animation-delay:50ms}
+-    & :is(#inn.active,#npc-talk-dialog[open])>.magi-owl b {animation:toki-listen 6.3s ease-in-out infinite}
+-    & #npc-talk-dialog[data-chime=true]>.magi-owl {animation:toki-bow .48s cubic-bezier(.18,.8,.26,1.05) 2}
++@media screen {
++  body.town-shell[data-city-motion]:not([data-ui-effects=reduced]) {
++    & #npc-talk-dialog[open] .reply-tray button {animation:lumiere-unfold .21s ease-out backwards!important}
++    & #npc-talk-dialog[open] .reply-tray button+button {animation-delay:50ms!important}
++    & :is(#inn.active,#npc-talk-dialog[open])>.magi-owl b {animation:toki-listen 6.3s ease-in-out infinite!important}
++    & #npc-talk-dialog[data-chime=true]>.magi-owl {animation:toki-bow .48s cubic-bezier(.18,.8,.26,1.05) 2!important}
+     & #npc-talk-dialog[data-chime=true]>.magi-owl b::before,
+-    & #npc-talk-dialog[data-chime=true]>.magi-owl b::after {animation:toki-lamp .68s ease-in-out infinite alternate}
++    & #npc-talk-dialog[data-chime=true]>.magi-owl b::after {animation:toki-lamp .68s ease-in-out infinite alternate!important}
+   }
+ }
+ @keyframes toki-listen {0%,23%,40%,72%,100%{rotate:0deg}27%,36%{rotate:-5deg}78%,94%{rotate:5deg}}
+@@ -4553,6 +4924,1761 @@
  }
  
  </style>
@@ -1633,22 +1749,22 @@
 +@keyframes meridian-radiate {from{scale:.75;opacity:1}to{scale:3.5;opacity:0}}
 +@keyframes meridian-night {from{translate:-.6% 0;opacity:.25}to{translate:1.5% -3%;opacity:.88}}
 +@keyframes meridian-beacon {0%,100%{opacity:.6}50%{opacity:1;filter:drop-shadow(0 0 7px #ffe8a1)}}
-+@media(prefers-reduced-motion:no-preference) {
-+ body.town-shell[data-screen="training"][data-training-context="skills"]:not([data-ui-effects="reduced"]) #training.active::after {
++@media screen {
++ body[data-city-motion].town-shell[data-screen="training"][data-training-context="skills"]:not([data-ui-effects="reduced"]) #training.active::after {
 +  content:"";position:absolute;pointer-events:none;inset:0;opacity:.55;z-index:-1;
 +  background-image:radial-gradient(1.2px 1.2px at 25% 65%,#fff2c8,transparent),radial-gradient(1.5px 1.5px at 62% 22%,#aadfff,transparent),radial-gradient(2px 2px at 86% 80%,#ffd372,transparent);
-+  background-size:99px 137px,173px 147px,203px 188px;animation:meridian-night 10s ease-in-out infinite alternate
++  background-size:99px 137px,173px 147px,203px 188px;animation:meridian-night 10s ease-in-out infinite alternate!important
 + }
-+ body:not([data-ui-effects="reduced"]) #progression-panel [data-chart] {
-+  & .meridian-scale {animation:meridian-revolve 140s linear infinite}
-+  & .meridian-iris {animation:meridian-revolve 94s linear infinite reverse}
-+  & .meridian-pulse {animation:meridian-trace 5.3s linear infinite;animation-delay:calc(-15 * var(--strand))}
-+  &[data-assemble] .meridian-dial {animation:meridian-assemble .6s cubic-bezier(.2,.8,.1,1)}
-+  &[data-assemble] .meridian-track path:first-child {stroke-dasharray:100;animation:meridian-trace .46s ease-out var(--strand) backwards}
-+  &[data-assemble] .training-ref-point button {animation:meridian-insert .35s var(--step) backwards}
-+  & .training-ref-node.selected::before {animation:meridian-beacon 3s ease-in-out infinite}
-+  & .training-ref-detail header h3,& .training-ref-content {animation:meridian-polish .28s ease-out}
-+  & .training-ref-node.meridian-awaken::after{content:"";position:absolute;inset:-7px;pointer-events:none;border:1px solid #fff2b1;border-radius:50%;box-shadow:0 0 12px #feeca9,inset 0 0 12px #fbd081;animation:meridian-radiate .86s ease-out both}
++ body.town-shell[data-city-motion]:not([data-ui-effects="reduced"]) #progression-panel [data-chart] {
++  & .meridian-scale {animation:meridian-revolve 140s linear infinite!important}
++  & .meridian-iris {animation:meridian-revolve 94s linear infinite reverse!important}
++  & .meridian-pulse {animation:meridian-trace 5.3s linear infinite!important;animation-delay:calc(-15 * var(--strand))!important}
++  &[data-assemble] .meridian-dial {animation:meridian-assemble .6s cubic-bezier(.2,.8,.1,1)!important}
++  &[data-assemble] .meridian-track path:first-child {stroke-dasharray:100;animation:meridian-trace .46s ease-out var(--strand) backwards!important}
++  &[data-assemble] .training-ref-point button {animation:meridian-insert .35s var(--step) backwards!important}
++  & .training-ref-node.selected::before {animation:meridian-beacon 3s ease-in-out infinite!important}
++  & .training-ref-detail header h3,& .training-ref-content {animation:meridian-polish .28s ease-out!important}
++  & .training-ref-node.meridian-awaken::after{content:"";position:absolute;inset:-7px;pointer-events:none;border:1px solid #fff2b1;border-radius:50%;box-shadow:0 0 12px #feeca9,inset 0 0 12px #fbd081;animation:meridian-radiate .86s ease-out both!important}
 + }
 +}
 +#progression-panel .training-reference[data-chart] {
@@ -1938,13 +2054,13 @@
 +    }
 +  }
 +}
-+@media(min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
-+  body.town-shell:not([data-ui-effects=reduced]) #npc-talk-dialog[open] .reply-tray button[data-answer] {
-+    animation:reply-etch .26s cubic-bezier(.19,.75,.25,1) backwards;
-+    &+button {animation-delay:.055s}
-+    &::after {transition:scale .2s ease;transform-origin:50% 0}
++@media(min-width:1000px) and (min-height:601px) {
++  body[data-city-motion].town-shell:not([data-ui-effects=reduced]) #npc-talk-dialog[open] .reply-tray button[data-answer] {
++    animation:reply-etch .26s cubic-bezier(.19,.75,.25,1) backwards!important;
++    &+button {animation-delay:.055s!important}
++    &::after {transition:scale .2s ease!important;transform-origin:50% 0}
 +    &:is(:hover,:focus-visible)::after {scale:1.14}
-+    & i::before {transition:rotate .24s ease,box-shadow .18s ease}
++    & i::before {transition:rotate .24s ease,box-shadow .18s ease!important}
 +    &:is(:hover,:focus-visible) i::before {rotate:135deg}
 +  }
 +}
@@ -2127,12 +2243,12 @@
 +    }
 +  }
 +}
-+@media (min-width:900px) and (min-height:540px) and (orientation:landscape) and (prefers-reduced-motion:no-preference) {
-+  body.town-shell[data-screen=formation]:not([data-ui-effects=reduced]) #formation.formation-gallery.active {
-+    & #selected-party .character-art::before {animation:fg-orrery 170s linear infinite}
-+    & #formation-gallery-rail .fg-slot-portrait img, & #character-roster .character-art img {transition:scale .25s ease}
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) {
++  body[data-city-motion].town-shell[data-screen=formation]:not([data-ui-effects=reduced]) #formation.formation-gallery.active {
++    & #selected-party .character-art::before {animation:fg-orrery 170s linear infinite!important}
++    & #formation-gallery-rail .fg-slot-portrait img, & #character-roster .character-art img {transition:scale .25s ease!important}
 +    & #formation-gallery-rail button:enabled:is(:focus-visible,:hover) img, & #character-roster .character-card:is(:hover,:focus-within) img {scale:1.04}
-+    & #formation-gallery-rail .fg-slot[aria-pressed=true] {animation:fg-selected .3s ease-out}
++    & #formation-gallery-rail .fg-slot[aria-pressed=true] {animation:fg-selected .3s ease-out!important}
 +  }
 +  @keyframes fg-orrery{to{rotate:360deg}}
 +  @keyframes fg-selected{from{filter:brightness(1.48)}}
@@ -2309,8 +2425,8 @@
 +.studio-instrument,.studio-instrument * {pointer-events:none!important}
 +/* Only the PC party and city skills views opt in. The ring is a decorative
 +   overlay, never an input surface. No animation owns a button's hit area. */
-+@media (min-width:900px) and (min-height:540px) and (orientation:landscape) and (prefers-reduced-motion:no-preference){
-+ body:not([data-ui-effects=reduced]) {
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape){
++ body.town-shell[data-city-motion]:not([data-ui-effects=reduced]) {
 +   & > .game:has(>.studio-environment) {isolation:isolate}
 +   & > .game > .studio-environment {display:block;position:fixed;inset:0;z-index:-1;pointer-events:none}
 +   & #formation.active #selected-party[data-studio] {
@@ -2366,8 +2482,8 @@
 +<style id="nocturne-stage">
 +/* PC conversations share a single scene and a single native dialog. */
 +#npc-talk-dialog .nt-rule,#npc-talk-dialog .nt-seal{display:none}
-+@media(min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:no-preference){
-+  body.town-shell:not([data-town-intro],[data-ui-effects=reduced],[data-screen=training][data-training-context=skills]){
++@media(min-width:1000px) and (min-height:601px){
++  body[data-city-motion].town-shell:not([data-town-intro],[data-ui-effects=reduced],[data-screen=training][data-training-context=skills]){
 +    --nt-ease:cubic-bezier(.18,.74,.19,1);
 +    --nt-ink:linear-gradient(98deg,#000 36%,#0009 49%,transparent 63%);
 +    --nt-star:polygon(50% 0,58% 39%,100% 50%,58% 61%,50% 100%,42% 61%,0 50%,42% 39%);
@@ -2377,12 +2493,12 @@
 +    & :is(#guild,#inn,#shop.shop-shelf-ui,#training).active::before,
 +    & #town.active .town-street-backdrop {
 +      transform-origin:66% 44%;
-+      transition:scale .48s var(--nt-ease);
++      transition:scale .48s var(--nt-ease)!important;
 +    }
 +    &:has(#npc-talk-dialog[open]) :is(#guild,#inn,#shop.shop-shelf-ui,#training).active::before,
 +    &:has(#npc-talk-dialog[open]) #town.active .town-street-backdrop {
 +      scale:1.028;
-+      transition-duration:.66s;
++      transition-duration:.66s!important;
 +    }
 +    & #npc-talk-dialog[open] {
 +      /* The portrait rests at translateY(7%). Preserve that baseline through
@@ -2402,7 +2518,7 @@
 +        & .nt-rule {
 +          display:block;position:absolute;inset:0 16px auto;height:1px;
 +          pointer-events:none;isolation:isolate;
-+          animation:nt-rule .62s ease-out both;
++          animation:nt-rule .62s ease-out both!important;
 +          &::before,&::after {
 +            content:"";position:absolute;top:-11px;height:23px;width:50%;
 +            background:
@@ -2412,7 +2528,7 @@
 +              linear-gradient(90deg,transparent 56%,#e7c583ab 85%,transparent 96%) left 7px/calc(100% - 14px) 1px no-repeat;
 +            mask-image:linear-gradient(90deg,#000 calc(100% - 12px),transparent);
 +            transform-origin:left center;
-+            animation:nt-run .62s var(--nt-ease) both;
++            animation:nt-run .62s var(--nt-ease) both!important;
 +          }
 +          &::before {left:50%}
 +          &::after {left:50%;scale:-1 1}
@@ -2434,24 +2550,24 @@
 +          width:64%;height:1px;
 +          background:linear-gradient(90deg,transparent,#d8b47e 32%,#f9e5ad 43%,transparent 47% 53%,#f9e5ad 57%,#d8b47e 68%,transparent);
 +          transform-origin:center;
-+          animation:nt-open .42s var(--nt-ease) both;
++          animation:nt-open .42s var(--nt-ease) both!important;
 +        }
 +        &::after {
 +          width:24px;height:13px;translate:0 -50%;clip-path:var(--nt-star);
 +          background:#fff3c1;
-+          animation:nt-insignia .35s var(--nt-ease) backwards;
++          animation:nt-insignia .35s var(--nt-ease) backwards!important;
 +        }
 +      }
 +      & .nt-seal {
 +        display:block;position:absolute;inset:0 auto auto 0;z-index:3;pointer-events:none;
 +        width:0;height:0;filter:drop-shadow(0 0 4px #f7b655);
-+        animation:nt-transfer .42s cubic-bezier(.34,.02,.23,1) both;
++        animation:nt-transfer .42s cubic-bezier(.34,.02,.23,1) both!important;
 +        &::before,&::after {content:"";position:absolute;pointer-events:none}
 +        &::before {
 +          width:71px;height:2px;right:0;top:-1px;
 +          background:linear-gradient(90deg,transparent,#eed39b9c 65%,#fff9d5);
 +          transform-origin:right center;
-+          animation:nt-trail .42s ease-out both;
++          animation:nt-trail .42s ease-out both!important;
 +        }
 +        &::after {
 +          width:28px;height:23px;left:-14px;top:-11.5px;
@@ -2463,7 +2579,7 @@
 +        translate:-50% -50%;width:1.85em;aspect-ratio:1;
 +        border-radius:50%;border:1px solid #ffe6a4;
 +        box-shadow:0 0 11px #ffb95599,inset 0 0 7px #fff2b097;
-+        animation:nt-impress .32s .30s ease-out both;
++        animation:nt-impress .32s .30s ease-out both!important;
 +      }
 +      &[data-scenery] .nt-seal{visibility:hidden}
 +    }
@@ -2471,13 +2587,13 @@
 +       duplicated and the navigation remains stationary and usable. */
 +    &:not(:has(dialog[open])) .screen.active[data-nt-return] {
 +      & :is(.facility-npc-art,.workshop-smith-art,.shop-merchant-art,.association-elder,.town-street-people){
-+        animation:nt-rest .34s var(--nt-ease) both;
++        animation:nt-rest .34s var(--nt-ease) both!important;
 +      }
 +      & :is(.facility-greeting-line,.shop-greeting-line,.workshop-greeting-line,.town-street-line) {
-+        animation:nt-rest .26s var(--nt-ease) both;
++        animation:nt-rest .26s var(--nt-ease) both!important;
 +      }
 +      & :is(#town-service-menu,#guild-service-menu,#shop-service-menu,#workshop-service-menu,#inn-service-menu,.town-room-actions){
-+        animation:nt-return .36s var(--nt-ease) both;
++        animation:nt-return .36s var(--nt-ease) both!important;
 +      }
 +    }
 +  }
@@ -2522,6 +2638,79 @@
 + from{mask-image:linear-gradient(110deg,#000 39%,#0004 60%);mask-size:250% 100%;mask-position:100% 0}
 + to{mask-image:linear-gradient(110deg,#000 39%,#0004 60%);mask-size:250% 100%;mask-position:0% 0}
 +}
++</style>
++<style id="city-arc">
++/* The operating system's global .01ms reset is still in force outside the
++   selected city layers. Explicit durations here also cover the inn sunrise. */
++@media(prefers-reduced-motion:reduce){
++  body[data-city-motion] .lm-leaf, body[data-city-motion] .lm-leaf::before, body[data-city-motion] .lm-leaf::after{animation-duration:.55s!important}
++  body[data-city-motion] #inn-rest-dialog[open] {
++    & .rest-scene {animation:rest-in .55s ease both!important}
++    & .rest-scene::before {transition:opacity .68s ease!important}
++    & .rest-symbol::before,& .rest-symbol::after {
++      transition:opacity .4s ease,transform .68s cubic-bezier(.21,.7,.32,1)!important
++    }
++    &[data-stage=out]{animation:rest-out .48s ease both!important}
++  }
++}
++.arc-dial,.arc-orbit{display:none}
++@media(min-width:1000px) and (min-height:601px){
++  body.town-shell[data-city-motion]:not([data-town-intro]){
++    --arc-metal:#ffdd94;
++    &[data-screen=town]{--arc-metal:#bdefff}
++    &[data-screen=guild]{--arc-metal:#9bffda}
++    &[data-screen=training]{--arc-metal:#ffba78}
++    &[data-screen=inn]{--arc-metal:#e7cbff}
++    & button:enabled .arc-dial{
++      display:block;position:absolute;inset:0;pointer-events:none;color:var(--arc-metal);
++      & i {
++        position:absolute;top:50%;left:calc(14px + .79em);translate:-50% -50%;
++        width:2.36em;aspect-ratio:1;border-radius:50%;
++        border:1px solid currentColor;box-shadow:inset 0 0 8px #ffc25964,0 0 6px #ffdd8554;
++        background:repeating-conic-gradient(currentColor 0 2deg,transparent 2deg 15deg);
++        mask:radial-gradient(closest-side,transparent 78%,#000 81%);
++      }
++      & b {
++        position:absolute;inset:auto 3% 4px 8%;height:1px;transform-origin:left;opacity:.78;
++        background:linear-gradient(90deg,transparent,currentColor 15%,#fff6d1 66%,currentColor 88%,transparent);
++        box-shadow:0 1px 7px currentColor;
++        &::after{content:"";position:absolute;right:9%;width:6px;height:6px;translate:0 -42%;rotate:45deg;background:#fff6d1;box-shadow:0 0 6px 1px currentColor}
++      }
++    }
++    & button:active .arc-dial i{scale:.84;filter:brightness(1.65)}
++    & :is(.shop-shelf-product,[data-category],[data-storage-mode],[data-forge-mode],[data-training-character]):enabled:is(:hover,:focus-visible){
++      animation:arc-polish .36s ease-out!important;
++    }
++    & #npc-talk-dialog[open]:not([data-scenery]){
++      & .npc-talk-body{isolation:isolate}
++      & .arc-orbit{
++        display:block;position:absolute;pointer-events:none;left:73%;top:44%;z-index:-1;
++        translate:-50% -50%;width:min(46vw,72dvh);aspect-ratio:1;opacity:0;
++        color:var(--arc-metal);mask-image:linear-gradient(#000 38%,#000b 62%,transparent 93%);
++        background:radial-gradient(closest-side,transparent 57%,#ffc46018 80%,#fdd3902a 89%,transparent);
++        & svg{display:block;width:100%}
++      }
++      &[data-expression=happy] .arc-orbit{color:#ffe5a3}
++      &[data-expression=worried] .arc-orbit{color:#b8e8ff}
++      &[data-line-ready] .npc-talk-name::after{
++        transform-origin:left;animation:arc-sign .5s ease-out!important
++      }
++      &[data-line-ready] [data-npc-next]::after{
++        display:inline-block;animation:arc-next .62s cubic-bezier(.19,.65,.22,1) both!important;
++      }
++      & .reply-tray button[data-answer]:is(:hover,:focus-visible) i{
++        animation:arc-polish .4s ease-out!important
++      }
++    }
++  }
++}
++@keyframes arc-sign{from{scale:.12 1;filter:drop-shadow(0 0 4px #ffbc51) brightness(1.65)}}
++@keyframes arc-next{
++  from{translate:0 -7px;opacity:.28}
++  52%{translate:0 3px;filter:drop-shadow(0 0 6px #ffcf78) brightness(1.6)}
++  to{translate:0 0;opacity:1}
++}
++@keyframes arc-polish{from{filter:brightness(1.5) drop-shadow(0 0 5px #eebf7e88)}}
 +</style>
 +<style id="service-folio">
 +/* The brass mechanism is visual only. The underlying form owns all input. */
@@ -2759,11 +2948,11 @@
 +   }
 + }
 +}
-+@media (min-width:900px) and (min-height:540px) and (orientation:landscape) and (prefers-reduced-motion:no-preference) {
-+ body.town-shell[data-screen=formation]:not([data-ui-effects=reduced]) #formation.formation-gallery.active {
-+   & #character-roster .character-card.fg-focused::after {animation:oriel-sketch .44s cubic-bezier(.2,.6,.2,1)}
-+   & #formation-gallery-rail .fg-row button.fg-slot[aria-pressed=true]::after {animation:oriel-glint .39s ease-out}
-+   & #character-roster .character-card:hover .character-art::before {transition:rotate .8s ease;rotate:15deg}
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) {
++ body[data-city-motion].town-shell[data-screen=formation]:not([data-ui-effects=reduced]) #formation.formation-gallery.active {
++   & #character-roster .character-card.fg-focused::after {animation:oriel-sketch .44s cubic-bezier(.2,.6,.2,1)!important}
++   & #formation-gallery-rail .fg-row button.fg-slot[aria-pressed=true]::after {animation:oriel-glint .39s ease-out!important}
++   & #character-roster .character-card:hover .character-art::before {transition:rotate .8s ease!important;rotate:15deg}
 + }
 +}
 +@keyframes oriel-sketch {from{clip-path:inset(0 0 82%);opacity:.3}to{clip-path:inset(0);opacity:1}}
@@ -2924,14 +3113,14 @@
 +    }
 +  }
 +}
-+@media(min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
-+  body.town-shell:not([data-ui-effects=reduced],[data-town-intro]) #npc-talk-dialog[open] {
++@media(min-width:1000px) and (min-height:601px) {
++  body[data-city-motion].town-shell:not([data-ui-effects=reduced],[data-town-intro]) #npc-talk-dialog[open] {
 +    & .talk-history li:not(.from-player):last-child {
-+      & strong::after {animation:oriel-star-in .44s cubic-bezier(.23,.68,.33,1) backwards}
-+      &::after {transform-origin:top;animation:oriel-rail-in .52s .11s cubic-bezier(.23,.68,.33,1) backwards}
++      & strong::after {animation:oriel-star-in .44s cubic-bezier(.23,.68,.33,1) backwards!important}
++      &::after {transform-origin:top;animation:oriel-rail-in .52s .11s cubic-bezier(.23,.68,.33,1) backwards!important}
 +    }
 +    & .reply-tray:not(:empty) button[data-answer] {
-+      &::before { transition:filter .21s ease }
++      &::before { transition:filter .21s ease!important}
 +      &:is(:hover,:focus-visible)::before {filter:brightness(1.14)}
 +    }
 +  }
@@ -2979,21 +3168,21 @@
 +@keyframes oriel-view{from{opacity:.3;clip-path:inset(0 20% 0 0)}to{opacity:1;clip-path:inset(0)}}
 +@media(max-width:800px){#lumiere-journal[open]{grid-template-columns:1fr}}
 +/* A sliding hairline always follows the control, without moving its hit box. */
-+@media(min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference){
-+  body.town-shell:not([data-ui-effects=reduced]) {
++@media(min-width:900px) and (min-height:540px){
++  body[data-city-motion].town-shell:not([data-ui-effects=reduced]) {
 +    & :is(#list-menu,#settings.active .settings-rail,#compendium.active #compendium-categories,#lumiere-journal nav) > button{
 +      position:relative;
 +      &::after{
 +        content:"";position:absolute;inset:auto 0 0 0;height:2px;pointer-events:none;
 +        background:linear-gradient(90deg,transparent,#edbc72 16%,#fff8cf 33%,#e6b670 52%,transparent);
 +        filter:drop-shadow(0 0 4px #ffb847aa);transform:scaleX(0);opacity:0;transform-origin:left;
-+        transition:transform .33s cubic-bezier(.17,.7,.23,1),opacity .17s;
++        transition:transform .33s cubic-bezier(.17,.7,.23,1),opacity .17s!important;
 +      }
 +      &:enabled:is(:focus-visible,:hover,[aria-pressed=true])::after{opacity:1;transform:none}
 +    }
-+    & #list-menu button:enabled:is(:hover,:focus-visible)::before{animation:oriel-facet .43s ease-out}
-+    & :is(#settings-display,#settings-game,#settings-data):not([hidden]) .settings-row-label > small{animation:oriel-ink .34s .09s backwards}
-+    & #compendium.active #compendium-details img{animation:oriel-facet .52s ease-out}
++    & #list-menu button:enabled:is(:hover,:focus-visible)::before{animation:oriel-facet .43s ease-out!important}
++    & :is(#settings-display,#settings-game,#settings-data):not([hidden]) .settings-row-label > small{animation:oriel-ink .34s .09s backwards!important}
++    & #compendium.active #compendium-details img{animation:oriel-facet .52s ease-out!important}
 +  }
 +}
 +@keyframes oriel-facet{from{scale:.86;filter:brightness(1.7)}65%{scale:1.04;filter:brightness(1.14)}to{scale:1}}
@@ -3011,14 +3200,48 @@
      d.querySelector(".scene-hide").addEventListener("click",()=>showSceneOnly(true));
      d.querySelector(".scene-return").addEventListener("click",()=>showSceneOnly(false));
      const history=d.querySelector(".talk-history");
-@@ -88,20 +89,93 @@
+@@ -88,20 +89,128 @@
        if(d.open && followHistory) history.scrollTop=history.scrollHeight;
      }).observe(history);
    });
 +  const stageDesktop=matchMedia("(min-width:1000px) and (min-height:601px)");
-+  const stageMotion=()=>stageDesktop.matches && !reducedUiEffects()
++  const stageMotion=()=>stageDesktop.matches && !reducedCityMotion()
 +    && document.body.matches(".town-shell:not([data-town-intro]):not([data-screen=training][data-training-context=skills])");
++  // A single, non-interactive brass chapter ring behind the speaker.
++  function mountOrbit(d){
++    const orbit=document.createElement("span");
++    orbit.className="arc-orbit";
++    orbit.setAttribute("aria-hidden","true");
++    orbit.innerHTML=`<svg viewBox="-250 -250 500 500" fill="none" stroke="currentColor">
++      <circle r="212" stroke-width=".7" stroke-dasharray="215 7 14 6 73 18"/>
++      <circle r="217" stroke-width="5" pathLength="180" stroke-dasharray=".16 .84"/>
++      <circle r="222" stroke-width=".8" pathLength="90" stroke-dasharray="12 3"/>
++      <circle r="223" stroke-width="11" pathLength="36" stroke-dasharray=".04 .96"/>
++      <path stroke-width=".65" d="M-232 0A232 232 0 0 1 0 -232 M232 0A232 232 0 0 0 0 -232"/>
++      <g fill="currentColor" stroke="none">${[0,60,120,180,240,300].map(a=>
++        '<path transform="rotate('+a+')" d="M0 -246L3 -228L11 -224L3 -221L0 -203L-3 -221L-11 -224L-3 -228Z"/>').join("")}</g>
++    </svg>`;
++    d.querySelector(".npc-talk-body").prepend(orbit);
++  }
++  function cueLine(d,reveal,question){
++    d.removeAttribute("data-line-ready");
++    if(!stageMotion() || !d.animate)return;
++    const orbit=d.querySelector(".arc-orbit");
++    const wheel=orbit.firstElementChild;
++    const turn=d.dataset.expression==="worried" ? 24 : d.dataset.expression==="happy" ? -34 : -18;
++    orbit.getAnimations({subtree:true}).forEach(a=>a.cancel());
++    orbit.animate([{opacity:0},{opacity:.96,offset:.27},{opacity:.8,offset:.54},{opacity:0}],
++      {id:"arc-halo",duration:1240,easing:"ease-out"});
++    wheel.animate([{rotate:turn+"deg",scale:".9"},{rotate:"0deg",scale:"1"}],
++      {id:"arc-chime",duration:1250,easing:"cubic-bezier(.16,.63,.23,1)"});
++    // Only the current, fully printed line may signal that it can advance.
++    if(!question)Promise.resolve(reveal?.done).then(()=>{
++      if(d.open && typing===reveal && stageMotion())d.setAttribute("data-line-ready","");
++    });
++  }
++
 +  function stageConversation(d){
++    mountOrbit(d);
 +    // Only decorate the existing reading rail. Never retain a copy of its text,
 +    // image or controls while the next line or the room is already interactive.
 +    const trim=document.createElement("span");
@@ -3041,6 +3264,7 @@
 +      }
 +      // An open-attribute observer runs before the next paint even on Esc.
 +      // Native close, focus restoration and scripted completions never wait.
++      d.querySelector(".arc-orbit").getAnimations?.({subtree:true}).forEach(a=>a.cancel());
 +      if(!room)return;
 +      // Do not leave a previous speaker on screen while another room loads.
 +      d.querySelector(".npc-talk-face").removeAttribute("src");
@@ -3110,7 +3334,7 @@
      d.querySelector(".reply-tray").replaceChildren();
      d.querySelector("[data-npc-next]").hidden=false;
      pendingChoices=null;thread=null;currentLine=currentName="";
-@@ -111,11 +185,13 @@
+@@ -111,11 +220,13 @@
      lastControl=null;
      delete d.dataset.chime;
    }
@@ -3125,21 +3349,21 @@
      const who=document.createElement("strong");
      who.textContent=speaker;
      const words=document.createElement("span");
-@@ -123,8 +199,11 @@
+@@ -123,8 +234,11 @@
      row.append(who,words);history.append(row);
      followHistory=true;
      history.scrollTop=history.scrollHeight;
 -    if(!reducedUiEffects()){
 -      const offset=Math.min(row.offsetHeight+8,110);
 +    // Append prompt and reply as one movement so the first line never jumps.
-+    if(!reducedUiEffects()&&(mine||!thread?.[step]?.options)){
++    if(!reducedCityMotion()&&(mine||!thread?.[step]?.options)){
 +      const offset=mine&&row.previousElementSibling
 +        ? row.offsetTop-row.previousElementSibling.offsetTop+row.offsetHeight+8
 +        : Math.min(row.offsetHeight+8,110);
        history.getAnimations({subtree:true}).filter(a=>a.id==="lumiere-log").forEach(a=>a.cancel());
        for(const piece of history.children){
          piece.animate([{translate:"0 "+offset+"px"},{translate:"0 0"}],
-@@ -138,9 +217,11 @@
+@@ -138,9 +252,11 @@
      if(!chosen)return;
      pendingChoices=null;
      const d=dialog();
@@ -3152,7 +3376,7 @@
      thread.push({text:chosen[1],mood:"happy",pose:chosen[2]});
      step++;paint();
      d.querySelector("[data-npc-next]").focus({preventScroll:true});
-@@ -157,6 +238,12 @@
+@@ -157,6 +273,12 @@
        pendingChoices.forEach(([label],i)=>{
          const b=document.createElement("button");b.type="button";b.dataset.answer=String(i);
          b.textContent=label;b.onclick=()=>choose(i);
@@ -3165,11 +3389,12 @@
          tray.append(b);
        });
        d.dataset.choosing="true";
-@@ -222,7 +309,9 @@
+@@ -222,7 +344,10 @@
      const next=d.querySelector("[data-npc-next]");next.textContent="▼";next.setAttribute("aria-label",step===(sequence?.length??thread?.length??actor.lines.length)-1?"会話を終える":"次へ");
      d.querySelectorAll("[data-npc-select]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.npcSelect===active)));
      offer(page,typing);
 -    setFacility(active,face.expression);
++    cueLine(d,typing,!!page?.options);
 +    // The room figure is fully hidden. Keep its resting illustration ready
 +    // instead of requesting the last speaking pose behind the native dialog.
 +    if(!stageMotion()) setFacility(active,face.expression);
@@ -3256,14 +3481,17 @@
    for(const b of box.querySelectorAll("button[data-guild-select]"))b.onclick=()=>{
      economyGuildSelection=b.dataset.guildSelect;
      economyRenderGuild();
-@@ -955,6 +986,7 @@
+@@ -955,8 +986,9 @@
  // Keep scene changes on the existing synchronous showScreen path. Animations
  // are cosmetic and cancellable, not a condition of saving or taking input.
  function animateTownTravel(el,from,to){
 +  lumierePassage.arrive(el,from,to);
    const inCity=name=>townScreens.has(name)||name==="opening"||name==="start-select";
-   if(from===to||!inCity(to)||!inCity(from)||reducedUiEffects()||!el.animate)return;
+-  if(from===to||!inCity(to)||!inCity(from)||reducedUiEffects()||!el.animate)return;
++  if(from===to||!inCity(to)||!inCity(from)||reducedCityMotion()||!el.animate)return;
    const enter=(node,tag,frames,duration)=>{
+     if(!node)return;
+     const id="lumiere-"+tag;
 @@ -1013,6 +1045,7 @@
      showScreen(name);return;
    }
@@ -3995,16 +4223,54 @@
   return "迷宮へ出発する";
  }
  function missionSummaryHtml(summary){
-@@ -5325,3 +5820,645 @@
+@@ -5325,3 +5820,683 @@
    if(receipt.words)original.append(part("span","receipt-words",receipt.words));
    return choice;
  }
 +
 +// A travel medallion is visual only. Gameplay, narration and input remain
 +// synchronous with the existing screen router. Never wait for an animation.
++
++// Separate device preference for the PC scenes. Never change field, combat,
++// intro or travel-crest preferences when opting into the city's animations.
++const cityDisplay=matchMedia("(min-width:900px) and (min-height:540px) and (orientation:landscape)");
++const fullCityDisplay=matchMedia("(min-width:1000px) and (min-height:601px) and (orientation:landscape)");
++const citySystemMotion=matchMedia("(prefers-reduced-motion: reduce)");
++let cityMode="auto";
++try{if(localStorage.getItem("kotamaCityMotion")==="always")cityMode="always";}catch{}
++function reducedCityMotion(){
++  return uiEffects==="reduced" || (citySystemMotion.matches && !(cityMode==="always" && cityDisplay.matches));
++}
++function setupCityMotion(){
++  const row=$("city-effects-row"), status=$("city-effects-status");
++  const buttons=row.querySelectorAll("[data-city-mode]");
++  function sync(){
++    document.body.toggleAttribute("data-city-motion",!reducedCityMotion());
++    row.hidden=!cityDisplay.matches && navigator.maxTouchPoints>0 && !matchMedia("(any-pointer:fine)").matches;
++    for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.cityMode===cityMode));
++    const note=uiEffects==="reduced" ? "停止中です。演出量を「標準」にしてください。"
++      : citySystemMotion.matches && cityMode==="auto" ? "端末の設定で停止中です。「常に再生」で有効になります。"
++      : !fullCityDisplay.matches ? "全演出には横長で1000×601以上が必要です。全画面かブラウザーの縮小をお試しください。"
++      : cityMode==="always" ? "端末の設定にかかわらず、編成・スキル・施設・会話の演出を再生します。"
++      : "編成・スキル・施設・会話の演出を再生できます。";
++    const label=innerWidth+"×"+innerHeight+"　"+note;
++    if(status.textContent!==label)status.textContent=label;
++  }
++  for(const b of buttons)b.addEventListener("click",()=>{
++    cityMode=b.dataset.cityMode;
++    sync();
++    try{localStorage.setItem("kotamaCityMotion",cityMode);}
++    catch{status.textContent+=" この端末に設定を保存できません。";}
++  });
++  window.addEventListener("resize",sync);
++  citySystemMotion.addEventListener("change",sync);
++  new MutationObserver(sync).observe(document.body,{attributeFilter:["data-ui-effects"]});
++  sync();
++}
++
 +const lumierePassage = (() => {
 +  const desktop = window.matchMedia?.("(min-width:900px) and (min-height:540px)");
-+  const allowed = () => desktop?.matches && !reducedUiEffects() && !townIntroPhase();
++  const allowed = () => desktop?.matches && !reducedCityMotion() && !townIntroPhase();
 +  // The crest is independent of the desktop layout. A zoomed or split
 +  // desktop browser can draw it even when the full panels cannot fit.
 +  const travelScreen = matchMedia("(min-width:900px) and (min-height:540px), (any-pointer:fine)");
@@ -4019,7 +4285,7 @@
 +    row.hidden=!canShowTravel();
 +    for(const b of row.querySelectorAll("[data-travel-mode]"))
 +      b.setAttribute("aria-pressed",String(b.dataset.travelMode===travelMode));
-+    const message = travelMode==="always" ? "端末や演出量の設定に関わらず、移動の紋章だけを再生します。"
++    const message = travelMode==="always" ? "端末や演出量の設定に関わらず、移動の紋章を再生します。"
 +      : uiEffects==="reduced" ? "演出量は「少なめ」です。「試す」で一度だけ再生できます。"
 +      : systemMotion.matches ? "端末の設定で停止中です。「試す」で一度だけ再生できます。"
 +      : "街や施設へ移動するときに紋章を再生します。";
@@ -4224,7 +4490,7 @@
 +  function arrive(root,from,to) {
 +    stop();
 +    if(passage?.dataset.room!==to)clear();
-+    if(from===to || !city(to) || !city(from) || townIntroPhase() || reducedUiEffects())return;
++    if(from===to || !city(to) || !city(from) || townIntroPhase() || reducedCityMotion())return;
 +    if(to==="training" && trainingContext==="skills")return;
 +    const returning=townTravelScreens.has(to);
 +    if(!passage && canShowTravel() && townScreens.has(from) && townScreens.has(to) &&
@@ -4347,6 +4613,7 @@
 +  // subtree, which also contains the clock, inventory and live counters.
 +  document.addEventListener("DOMContentLoaded",()=>{
 +    if(!desktop || typeof MutationObserver==="undefined")return;
++    setupCityMotion();
 +    setupTravel();
 +    // Yield the view to the first intentional input once the route is ready.
 +    const finishGlass=e=>{
@@ -4403,8 +4670,7 @@
 +  const body = document.body, team = $("selected-party"), panel = $("progression-panel");
 +  if (!team || !panel || !Element.prototype.animate) return {desktop};
 +
-+  const canPlay = () => desktop.matches && !reduce.matches &&
-+    body.dataset.uiEffects !== "reduced" && !reducedUiEffects();
++  const canPlay = () => desktop.matches && !reducedCityMotion();
 +  const playing = new Set(), extras = new Set();
 +  const ease = "cubic-bezier(.18,.76,.2,1)";
 +  let last = null, departure = null;
@@ -4453,7 +4719,7 @@
 +      const stage=body.querySelector(":scope > .game");
 +      if (position && stage) {
 +        const background=getComputedStyle(stage).background;
-+        departure={position,stage,background,from:body.dataset.screen,t:performance.now()};
++        departure={position,stage,background,from:body.dataset.screen};
 +      }
 +    }
 +  }, true);
@@ -4593,7 +4859,7 @@
 +    clear();
 +    const fromTeam=previous?.screen==="formation"&&screen==="training";
 +    const fromChart=previous?.screen==="training"&&formation;
-+    const journey=(fromTeam||fromChart) && previous.screen===departure?.from && performance.now()-departure.t<400 ? departure.position:null;
++    const journey=(fromTeam||fromChart) && previous.screen===departure?.from ? departure.position:null;
 +    if (journey && departure.background) {
 +      // Keep the previous room visible behind the incoming UI while the new
 +      // illustration is decoded. No duplicate screen or live controls.
@@ -4966,9 +5232,9 @@
 +    room.append(plate);
 +
 +    let timer;
-+    const motion = !reducedUiEffects() && typeof plate.animate === "function";
++    const motion = !reducedCityMotion() && typeof plate.animate === "function";
 +    const observer = new MutationObserver(() => {
-+      if (!open() || (motion && reducedUiEffects())) close();
++      if (!open() || (motion && reducedCityMotion())) close();
 +    });
 +    function close() {
 +      if (current !== close) return;
