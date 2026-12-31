@@ -161,7 +161,7 @@
          tabs.append(button);
        }
        enableArrows(tabs, true);
-@@ -809,3 +850,631 @@
+@@ -809,3 +850,744 @@
    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',install,{once:true});
    else install();
  })();
@@ -282,8 +282,114 @@
 +    }
 +  }
 +
++  // All secondary light follows the cover transform of the active illustration.
++  // A spark's tail follows the tangent of its path, shortening at its apex.
++  function forgeDraft(t) {
++    const u = phase(t/5.7+.86)*5.7;
++    if (u > 1.83) return;
++    const pulse = Math.max(0, sin(PI*Math.min(1,u/.93)))**2;
++    bloom(290,217,66,'#ff9428',.35*pulse,49);
++    bloom(312,348,46,amber,.29*pulse,7);
++    bloom(305,369,13,gold,.25*pulse,26);
++    for (let i=0;i<26;i++) {
++      const age=u-.08-.37*seed(69+i);
++      const f=age/(.64+.73*seed(86+i));
++      if(f<=0 || f>=1) continue;
++      const vx=153*(seed(130+i)-.52), vy=27+89*seed(i+271);
++      const x=292+23*(seed(i)-.5)+vx*age, y=222-vy*age+69*age*age;
++      const alpha=(1-f)**.76*Math.min(1,age*13);
++      bloom(x,y,4,amber,alpha*.72);
++      ctx.save();
++      ctx.translate(x,y);
++      ctx.rotate(Math.atan2(138*age-vy,vx));
++      bloom(0,0,.95+Math.hypot(138*age-vy,vx)*.025,pearl,alpha,.77);
++      ctx.restore();
++    }
++  }
++
++  // Low pressure relief valve on the far side of the platform rail. The
++  // first wisps roll up, while a much weaker layer lingers on the ground.
++  function valve(t) {
++    for (let i=0;i<12;i++) {
++      const u=(phase(t/6.8+.96)-i*.009)*1.49;
++      if(u<=0 || u>=1) continue;
++      const w=seed(i+85), kick=1-(1-u)**4;
++      const x=429-(22+58*w)*kick-25*u;
++      const y=290-(6+19*seed(i+131))*u+5*Math.sin(i*2+u*6);
++      const a=Math.min(1,u*8)*(1-u)**1.7;
++      bloom(x,y,9+35*u,'steam',a*.21,8+21*u);
++      if(i%3===0) bloom(x-7,305+3*w,13+35*u,ice,a*.15,3.8);
++    }
++  }
++
++  // The original mullions break the window's light into separate floor
++  // highlights. Use soft brushes, not a second clock over the painted one.
++  function windowRefraction(t) {
++    const sweep=.5+.5*Math.cos(t*.71);
++    ctx.save();
++    ctx.translate(315+4*sweep,313+1.7*sweep);
++    ctx.rotate(.12);
++    ctx.scale(1,.32);
++    for (let i=0;i<12;i++) {
++      const a=i*PI/6, k=.5+.5*cos(t*.71-a);
++      ctx.save();
++      ctx.rotate(a);
++      bloom(35,0,23,'#ffdf9c',.07+.35*k*k,8);
++      bloom(53,0,5,pearl,.12+.26*k*k,13);
++      ctx.restore();
++    }
++    ctx.restore();
++    rays(t*.57,267,214,33,105,9,pearl,.28);
++    rays(t*.61,293,198,44,108,8,gold,.20);
++  }
++
++  // Pass light successively over metal fittings at their painted positions.
++  function chase(t,points,tint=pearl) {
++    for (let i=0;i<points.length;i++) {
++      const [x,y]=points[i];
++      const a=phase(t-i*.041);
++      if(a>.17) continue;
++      const k=sin(PI*a/.17)**2;
++      glint(x,y,6.7,k*.82,tint);
++      bloom(x,y,10,tint,k*.25,4);
++    }
++  }
++
++  // A swept course across the survey chart. Consecutive segments share a
++  // single parameter so the pinpoint never jumps across the tabletop.
++  const route=[[243,298],[263,292],[276,294],[290,287],[307,292],[318,290],[337,284]];
++  function chartCourse(t) {
++    const u=phase(t/9.8+.015);
++    if(u>=.82) return;
++    const z=Math.min(1,u/.58)*(route.length-1);
++    const j=Math.min(route.length-2,Math.floor(z));
++    const [x,y]=route[j], [nx,ny]=route[j+1];
++    const px=x+(nx-x)*(z-j), py=y+(ny-y)*(z-j);
++    const k=Math.min(1,u*17,(.82-u)*6);
++    ctx.save();
++    ctx.strokeStyle=pearl;
++    ctx.lineWidth=.64;
++    ctx.globalAlpha=.72*k;
++    ctx.beginPath();
++    ctx.moveTo(...route[0]);
++    for(let i=1;i<=j;i++) ctx.lineTo(...route[i]);
++    ctx.lineTo(px,py);
++    ctx.stroke();
++    for(let i=0;i<=j;i++) bloom(...route[i],2,pearl,.81*k);
++    glint(px,py,6,.9*k);
++    bloom(px,py,12,gold,.5*k,6);
++    ctx.restore();
++  }
++
++  const reflections={
++    shop:[[338,162],[352,144],[366,116],[388,156],[406,164],[420,201],[404,231]],
++    guild:[[222,214],[239,196],[262,214],[323,254],[356,247]],
++    home:[[490,153],[510,156],[532,159],[552,162],[572,165],[592,168]]
++  };
++
 +  const scenes = {
 +    training(t) {
++      forgeDraft(t);
 +      fire(t,293,231,1);
 +      bloom(318,353,41,amber,.12+.06*sin(7.2*t),18);
 +      bloom(221,281,26,'#ffb430',.27+.14*cos(5.8*t),6);
@@ -291,6 +397,7 @@
 +      lamp(595,240,14,t);
 +    },
 +    town(t) {
++      valve(t);
 +      plume(t*.31,451,203,112,-87,52,.22);
 +      plume(t*.43+.4,451,203,47,-77,28,.25);
 +      plume(t*.23,456,294,-77,-9,31,.17);
@@ -302,6 +409,7 @@
 +      dust(t,425,55,-164,204,256,ice,41);
 +    },
 +    inn(t) {
++      windowRefraction(t);
 +      // Afternoon light through the clock, with dust confined to its beam.
 +      const light = .5+.5*sin(t*1.23);
 +      bloom(215,146,100,pearl,.08+.12*light);
@@ -320,6 +428,7 @@
 +      const a = t*.8;
 +      bloom(366,188,58+6*cos(a),gold,.19+.13*sin(a*2));
 +      bloom(366,188,16,pearl,.45+.33*cos(a*2));
++      chase(t/7.9,reflections.shop,gold);
 +      // Traveling glints on the brass rings of the armillary.
 +      for(let i=1;i<8;i++) {
 +        const tail = a-i*.037;
@@ -334,6 +443,8 @@
 +      lamp(370,272,14,t,2);
 +    },
 +    guild(t) {
++      chase(t/9.6,reflections.guild);
++      rays(t*.59,443,162,111,174,18,ice,.13);
 +      lamp(316,244,21,t);
 +      lamp(359,241,19,t,2);
 +      lamp(341,41,29,t,4);
@@ -349,6 +460,7 @@
 +    association(t) {
 +      [[383,45],[401,35],[436,32],[462,33],[483,48],[425,63],[265,137],[464,168],[236,252],[514,269]]
 +        .forEach(([x,y],i)=>lamp(x,y,i<6?12:16,t,i*2));
++      chartCourse(t);
 +      bloom(419,56,82,gold,.09+.05*cos(t*2.1),53);
 +      glint(415,69,5,(.5+.5*cos(t*1.8))**7);
 +      glint(450,61,5,(.5+.5*cos(t*1.8-2.8))**7);
@@ -359,7 +471,8 @@
 +      plume(t*.34,636,259,-13,-61,17,.14);
 +    },
 +    home(t) {
-+      plume(t*.32,510,144,62,-43,20,.058);
++      chase(t/10.7,reflections.home,gold);
++      plume(t*.32,510,144,62,-43,20,.12);
 +      plume(t*.22,295,192,31,-88,29,.17);
 +      bloom(454,39,25,gold,.14+.14*cos(t*1.53));
 +      bloom(174+23*sin(t*.42),295,114,pearl,.065+.052*sin(t*.81),56);
@@ -800,24 +913,24 @@
    <script src="./ui-choice.js?v=20261221-ui-final-integration" defer></script>
    <script src="./save-transfer.js?v=20261221-ui-final-integration" defer></script>
 -  <script src="./script.js?v=20270101-lumiere2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
-+  <script src="./script.js?v=20270101-nocturne1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
++  <script src="./script.js?v=20270101-oriel1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
    <script src="./guild-documents.js?v=20261222-guild-association-split" defer></script>
    <link rel="stylesheet" href="./css/15-formation-gallery.css?v=20261225-public">
    <script src="./formation-gallery.js?v=20261225-public" defer fetchpriority="low"></script>
    <link rel="stylesheet" href="./css/18-shop-shelf.css?v=20261225-public">
    <link rel="stylesheet" href="./css/24-npc-portraits.css?v=20261221-integration6f">
 -  <script src="./npc-portraits.js?v=20270101-lumiere" defer></script>
-+  <script src="./npc-portraits.js?v=20270101-nocturne1" defer></script>
++  <script src="./npc-portraits.js?v=20270101-oriel1" defer></script>
    <script src="./shop-shelf.js?v=20270101-lumiere" defer></script>
    <script src="./tutorial.js?v=20261221-ui-final-integration" defer></script>
  
-@@ -644,8 +644,331 @@
+@@ -644,8 +644,338 @@
    <link rel="stylesheet" href="./css/35-association-unified.css?v=20261225-public">
    <link rel="stylesheet" href="./css/36-entrance-guard-story.css?v=20261222-floor-char-rise">
    <link rel="stylesheet" href="./css/37-inventory-current.css?v=20261222-inventory-current1">
 -  <script src="./facility-scene.js?v=20270101-lumiere2" defer></script>
 -  <script src="./workshop-scene.js?v=20270101-lumiere" defer></script>
-+  <script src="./facility-scene.js?v=20270101-nocturne1" defer></script>
++  <script src="./facility-scene.js?v=20270101-oriel1" defer></script>
 +  <script src="./workshop-scene.js?v=20270101-zenith1" defer></script>
 +<style id="forge-strike-style">
 +/* Keep all controls and the smith visible throughout the strike. */
@@ -932,28 +1045,28 @@
 +  position:fixed; inset:0; z-index:1502; pointer-events:none; user-select:none;
 +  display:grid; place-items:center; isolation:isolate; overflow:hidden;
 +  color:#ffedc5; background:#081621;
-+  animation:lumiere-passage .68s linear both;
++  animation:lumiere-passage 0.86s linear both;
 +}
 +.lm-passage * {pointer-events:none}
 +.lm-scenery,.lm-wings {position:absolute;inset:0}
 +.lm-scenery {
 +  background:radial-gradient(ellipse 39% 62%,#071220ed 4%,#0b16239c 38%,#151d2c21 76%,#05121ba3),
 +             linear-gradient(0deg,#07142591,transparent 74%),var(--lm-view) center / cover no-repeat;
-+  animation:lm-traverse .68s cubic-bezier(.25,.74,.28,.95) both;
++  animation:lm-traverse 0.86s cubic-bezier(.25,.74,.28,.95) both;
 +}
 +.lm-passage[data-outward=true] .lm-scenery {animation-direction:reverse}
 +.lm-wings {display:flex;overflow:hidden}
 +.lm-wings svg {width:50%;height:100%;transform-origin:0 50%;overflow:visible;
-+  animation:lm-wing .68s linear both}
++  animation:lm-wing 0.86s linear both}
 +.lm-wings svg:first-child {scale:-1 1;transform-origin:0 50%;position:absolute;left:50%}
 +.lm-wings svg:last-child {margin-left:50%}
 +.lm-passage[data-outward=true] .lm-wings svg {animation-name:lm-return}
-+.lm-scribe {stroke-dasharray:1;animation:lm-cast .61s cubic-bezier(.16,.69,.31,1) both}
++.lm-scribe {stroke-dasharray:1;animation:lm-cast 0.77s cubic-bezier(.16,.69,.31,1) both}
 +.lm-face .lm-relic {
 +  display:block;width:8.25%;aspect-ratio:1;position:absolute;left:45.875%;top:0;
 +  filter:url("#meridian-line-gilt") drop-shadow(0 0 4px var(--lm-halo));
 +  margin-top:5.987%;background:url("./assets/ui/meridian-marks.webp") var(--lm-crest)/415% 415% no-repeat;
-+  animation:lm-seat .60s ease-out both;
++  animation:lm-seat 0.76s ease-out both;
 +}
 +@keyframes lm-traverse {from{transform:scale(1.22) translateY(1.4%)}to{transform:scale(1)}}
 +@keyframes lm-seat {
@@ -987,7 +1100,7 @@
 +  display:block; margin-top:-.18em; padding-left:.19em;
 +  font:500 clamp(23px,1.84vw,38px)/1.45 var(--font-heading);letter-spacing:.19em;
 +  text-shadow:0 3px 12px #02080b,0 0 20px #ffc57455;
-+  animation:lumiere-inscription .60s ease both;
++  animation:lumiere-inscription 0.76s ease both;
 +}
 +.lm-face strong::after {
 +  content:""; display:block; height:1px; width:13em; margin:.55em auto 0;
@@ -999,16 +1112,16 @@
 +  outline:1px solid #c9a763; outline-offset:3px; box-shadow:0 0 12px 2px #fbc67699;
 +}
 +.lm-face .lm-constellation {
-+  animation:lumiere-constellation .55s cubic-bezier(.19,.76,.29,1) both;
++  animation:lumiere-constellation 0.70s cubic-bezier(.19,.76,.29,1) both;
 +  mask-image:linear-gradient(#000 29%,transparent 79%);
 +}
 +.lm-face .lm-spark {
-+  animation:lumiere-spark .48s cubic-bezier(.13,.53,.2,1) both;
++  animation:lumiere-spark 0.61s cubic-bezier(.13,.53,.2,1) both;
 +  filter:drop-shadow(0 0 5px #ffcf70);
 +}
-+.lm-face .lm-bezel {animation:lumiere-bezel .59s cubic-bezier(.14,.74,.29,1) both}
-+.lm-face .lm-needle {animation:lumiere-needle .59s cubic-bezier(.17,.75,.29,1) both}
-+.lm-face .lm-bridge {animation:lumiere-bridge .56s cubic-bezier(.12,.74,.36,1) both}
++.lm-face .lm-bezel {animation:lumiere-bezel 0.75s cubic-bezier(.14,.74,.29,1) both}
++.lm-face .lm-needle {animation:lumiere-needle 0.75s cubic-bezier(.17,.75,.29,1) both}
++.lm-face .lm-bridge {animation:lumiere-bridge 0.71s cubic-bezier(.12,.74,.36,1) both}
 +@keyframes lumiere-passage {0%,100%{opacity:0}28%,47%{opacity:1}}
 +@keyframes lumiere-bezel {
 +  0%{transform:rotate(-45deg) scale(.67)}
@@ -1142,10 +1255,17 @@
 +  }
 +}
 +</style>
++  <style id="city-topbar-alignment">
++    /* The town header positions the menu inline. Cancel the old, fixed
++       side-menu centering offset so its full hit area stays in the header. */
++    @media (min-width:900px) and (min-height:540px) {
++      body.town-shell .game > .topbar > #list-button { transform:none; order:3; }
++    }
++  </style>
  </head>
  <body data-screen="opening">
   <dialog id="opening-movie-dialog" aria-label="オープニング動画"><video id="opening-movie" src="./assets/title/opening.mp4" preload="none" playsinline></video><button id="opening-movie-close" type="button" data-silent-sound>スキップ・タイトルへ戻る</button></dialog>
-@@ -783,6 +1106,7 @@
+@@ -783,6 +1113,7 @@
            <h1 class="home-title-logo">コタマの冒険</h1>
            <span>Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール</span>
          </div>
@@ -1153,7 +1273,7 @@
          <nav id="home-service-menu" aria-label="ホームの行き先">
            <p class="facility-scene-name">ホーム</p>
            <button data-screen="guild" type="button">ギルド <small>仲間募集・編成</small></button>
-@@ -4553,6 +4877,1252 @@
+@@ -4553,6 +4884,1688 @@
  }
  
  </style>
@@ -1524,11 +1644,23 @@
 +#progression-panel .training-reference[data-chart] .meridian-track.traced .meridian-pulse{filter:drop-shadow(0 0 5px #ffe689);stroke-width:4}
 +</style>
 +<dialog id="lumiere-journal" aria-labelledby="lumiere-entry">
++    <div class="dispatch-scene">
++      <figure aria-hidden="true"></figure>
++      <blockquote aria-live="polite" aria-atomic="true"><b></b><q></q></blockquote>
++      <div class="dispatch-places" role="group" aria-label="街の便り">
++        <button type="button" data-letter="association">本部</button>
++        <button type="button" data-letter="shop">商店</button>
++        <button type="button" data-letter="inn">宿屋</button>
++        <button type="button" data-letter="training">工房</button>
++      </div>
++    </div>
++    <div class="dispatch-copy">
 +  <small></small><h2 id="lumiere-entry"></h2><p></p>
 +  <strong></strong>
 +  <nav aria-label="街での準備"><button type="button" data-visit="association">冒険者組合へ</button><button type="button" data-visit="town">街で備える</button></nav>
 +  <form method="dialog"><button autofocus>手帳を閉じる</button></form>
-+</dialog>
++</div>
++  </dialog>
 +<style id="town-notes">
 +#lumiere-journal-button{display:none}
 +@media(min-width:900px) and (min-height:540px) {
@@ -2403,6 +2535,430 @@
 +}
 +@media (max-width:999px), (max-height:600px) { #inn-storage-dialog .sf-key { display:none; } }
 +</style>
++<style id="oriel-formation">
++/* Arched gallery windows. Only the town party manager receives these rules. */
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) {
++ body.town-shell[data-screen=formation] #formation.formation-gallery.active {
++   --fg-arch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 156' preserveAspectRatio='none' fill='none' stroke='%23fff' stroke-width='.9'%3E %3Cpath d='M4 143V38Q4 29 14 26 Q41 20 53 11L64 11L70 4L76 11H87Q99 20 126 26Q136 29 136 38V143'/%3E %3Cpath stroke-width='.6' d='M8 118V40Q8 33 19 29Q41 24 55 14H85Q99 24 121 29Q132 33 132 40V118M30 15L17 19L9 19L4 24V28M110 15L123 19L131 19L136 24V28'/%3E %3Cpath fill='%23fff' stroke='none' d='M4 46L6 56L4 68L2 56ZM136 46L138 56L136 68L134 56ZM70 1L73 7L70 12L67 7ZM15 16L18 19L15 22L12 19ZM125 16L128 19L125 22L122 19Z'/%3E %3C/svg%3E");
++   --fg-pendant:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 24' preserveAspectRatio='none' fill='none' stroke='%23fff'%3E %3Cpath d='M1 12H58L64 9H70L74 12L80 6L86 12L90 9H96L102 12H159M70 12L80 21L90 12'/%3E %3Cpath fill='%23fff' stroke='none' d='M80 1L82 9L89 12L82 14L80 21L78 14L71 12L78 9ZM56 12L61 10L65 12L61 14ZM104 12L99 10L95 12L99 14Z'/%3E %3C/svg%3E");
++   --fg-bezel:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 72' preserveAspectRatio='none' fill='none' stroke='%23fff'%3E %3Cpath d='M1 64V14L13 2H155M5 70H146L158 58V8'/%3E %3Cpath d='M2 28L9 21V13L14 8H28M132 64H146L151 59V51L158 44' stroke-width='.55'/%3E %3Cpath fill='%23fff' stroke='none' d='M142 2L151 0L157 2L151 4ZM16 70L9 72L3 70L9 68Z'/%3E %3C/svg%3E");
++   --fg-brass:linear-gradient(118deg,#957650,#ffedba 26%,#baa070 61%,#fff2c7 82%,#9c7644);
++   & .fg-side :is(.fg-board,.fg-roster) {background:none}
++   & .fg-workspace #selected-party .character-art {
++     background:radial-gradient(ellipse closest-side,#96abaf24,transparent);
++     & .fg-art-name::before {
++       height:clamp(12px,2dvh,22px);width:94%;margin-bottom:.18em;
++       background:var(--fg-brass);mask:var(--fg-pendant) center / 100% 100% no-repeat;
++     }
++   }
++   & .fg-workspace #selected-party .fg-detail {
++     --edge:linear-gradient(90deg,transparent,#ddbb79a3 12%,#ffdda383 44%,#deba748a 79%,transparent);
++     --panel:linear-gradient(107deg,#0c2132bf,#081727ed 46%,#0a192ad6 82%,#101d2a96);
++     background:var(--edge) top center / 100% 1px no-repeat,var(--edge) bottom center / 100% 1px no-repeat,
++       radial-gradient(ellipse at 5% 0%,#48657863,transparent 37%),var(--panel);
++     clip-path:polygon(13px 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%,0 13px);
++     gap:clamp(7px,1.26dvh,18px);
++     & .fg-vitals {gap:clamp(5px,.9dvh,12px)}
++     & .fg-meter {height:5px}
++     & .lv-exp small {font:normal clamp(11px,.84vw,15px) Georgia,serif;color:#c7d5e2;letter-spacing:.06em}
++     & .character-stats {column-gap:1.05em}
++     & .character-stats span {
++       padding-block:clamp(2px,.54dvh,8px);font:500 clamp(13px,1.05vw,18px)/1.48 var(--folio-serif);
++       color:#f9f2df;font-variant-numeric:tabular-nums;
++     }
++     & .stat-bonus {color:#9be4ca;font-weight:600}
++     & .fg-equipment-open {border:0;padding:0}
++     & .fg-equipment-title {font-size:clamp(16px,1.3vw,23px);gap:.58em;margin:0}
++     & .fg-equipment-title::before {flex:0 0 .5em;height:.5em;rotate:45deg;border:1px solid #eac890;background:radial-gradient(closest-side,#ffefb8 62%,transparent 70%);box-shadow:0 0 10px #e9bc573d;margin-left:4px}
++     & .fg-equipment-rows {gap:clamp(4px,.85dvh,10px)}
++     & .fg-equipment-rows .equip-row {
++       --size:clamp(34px,4.83dvh,52px);
++       position:relative;grid-template-columns:var(--size) 4em minmax(0,1fr);gap:.56em;border:0;
++       background:linear-gradient(94deg,#c1a57319,#8398ad17 52%,#b7c8da10);
++       color:#d0c5ae;
++       &::before {
++         display:block;content:"";width:var(--size);height:var(--size);box-sizing:border-box;
++         background:url('./assets/ui/meridian-marks.webp') 97.496% 94.555%/400% 400% no-repeat;
++         opacity:.7;
++       }
++       &[data-gear-empty]::before {
++         background:linear-gradient(#bda46b,#bda46b) center/34% 1px no-repeat,linear-gradient(#bda46b,#bda46b) center/1px 34% no-repeat;
++         filter:none;border:1px dashed #ceb7848c;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
++       }
++       &[data-gear-art]::before {
++         filter:none;opacity:1;border:1px solid #d1aa697a;
++         background:var(--gear-art) center/86% 86% no-repeat,radial-gradient(ellipse at bottom,#bc975572,transparent),#0a1828;
++         box-shadow:inset 0 0 8px #2719065c;
++         clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
++       }
++       &[data-forged]::after {
++         content:attr(data-forged);display:block;position:absolute;bottom:0;left:0;
++         font:600 clamp(11px,.83vw,15px)/1.2 Georgia,serif;color:#fff0bc;padding:0 .18em;
++         background:#18150ef2;border-top:1px solid #ddb264a6;pointer-events:none;
++       }
++       & select {
++         background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M1 2L7 8L13 2' fill='none' stroke='%23e5c686' stroke-width='1.4'/%3E%3C/svg%3E") right 7px center/.77em no-repeat,linear-gradient(90deg,#aec5cf14,transparent);
++         border-bottom:1px solid #c6b6814d;padding-inline:.48em 1.45em;
++         min-height:var(--size);color:#fff2d3;font-size:clamp(13px,1.01vw,17px);appearance:none;
++       }
++       &[data-gear-empty] select {color:#adbcc5}
++       &:is(:hover,:focus-within) {background-color:#ac78402e}
++       &:is(:hover,:focus-within)::before {border-color:#ffd78a;opacity:1}
++       & select:is(:hover,:focus-visible) {box-shadow:inset 0 -1px #ffde92;color:#fff5df}
++     }
++     & .fg-change-look {background:linear-gradient(100deg,transparent,#846c4330,transparent);border:0;border-bottom:1px solid #c29c5877;color:#ebd5a7;font-family:var(--folio-serif);letter-spacing:.08em}
++   }
++   & .fg-board-toolbar,& .fg-roster-heading {
++     border:0;background:linear-gradient(90deg,#091726b3,#0c192582 44%,transparent),var(--wire) left bottom/100% 1px no-repeat;
++   }
++   & #formation-gallery-rail .fg-board-toolbar button {
++     background:linear-gradient(110deg,#213442e0,#051326f2);border:1px solid #c3af835e;
++     clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
++   }
++   & #formation-gallery-rail .fg-board-toolbar button:enabled:is(:hover,:focus-visible,[aria-pressed=true]) {
++     color:#fff6d7;background:linear-gradient(102deg,#997041ce,#392619e6);border-color:#ffdea0;
++   }
++   & #formation-gallery-rail .fg-row button.fg-slot:not(.fg-slot-empty,.fg-slot-destination) {
++     background:linear-gradient(102deg,#243846bf 4%,#0b1a2ef2 58%,#0d1b29c4);border:0;
++     &::after {
++       content:"";position:absolute;inset:0;display:block;pointer-events:none;
++       background:var(--fg-brass);mask:var(--fg-bezel) center/100% 100% no-repeat;opacity:.5;
++     }
++     & .fg-slot-portrait {
++       background:radial-gradient(ellipse at 50% 72%,#dec99761 5%,transparent 71%);
++       mask-image:linear-gradient(90deg,#000 70%,transparent);
++     }
++     & .fg-slot-portrait::before {
++       content:"";display:block;position:absolute;height:121%;aspect-ratio:1;top:11%;left:50%;translate:-50%;
++       opacity:.48;mix-blend-mode:screen;background:url('./assets/ui/skills-orrery.webp') center/contain no-repeat;
++     }
++     &:enabled:is([aria-pressed=true],:hover,:focus-visible) {
++       background:radial-gradient(ellipse at 31% 91%,#dfb4548c,transparent 72%),linear-gradient(115deg,#746046dc,#211e1ccf);
++       box-shadow:inset 0 0 16px #ffe4a82a;filter:brightness(1.04);
++       &::after {opacity:1;background:linear-gradient(102deg,#edb754,#fff7d5,#f5ce83)}
++       & .fg-slot-portrait::before {opacity:.62}
++     }
++   }
++   & #character-roster .character-card {
++     --rays:#6f9aab88;
++     --corners:#e4ce9a;
++     --plate:#0c1b2dee;
++     grid-template-rows:minmax(48px,1fr) auto auto; padding:0 3px 4px;
++     clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);
++     border:0;box-shadow:none;isolation:isolate;
++     background:linear-gradient(180deg,#0c1a26cf,var(--plate) 75%),var(--wire) bottom center/100% 1px no-repeat;
++     &::before {
++       content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
++       background:radial-gradient(ellipse at 50% 38%,var(--rays),transparent 65%),
++         linear-gradient(90deg,#d8bb704f,transparent 1px calc(100% - 1px),#d8bb7050);
++     }
++     &::after {
++       content:"";position:absolute;inset:0 0 17%;pointer-events:none;
++       background:linear-gradient(160deg,#e2c07c,var(--corners) 25%,#ad865085 81%,transparent);
++       mask:var(--fg-arch) top center/100% 100% no-repeat;opacity:.74;
++     }
++     & .character-art {
++       max-height:none;border-radius:0;mask-image:linear-gradient(0deg,transparent,#000 18%);background:none;
++     }
++     & .character-art img[data-appearance-character=healer] {mask-image:linear-gradient(90deg,transparent 28%,#000 39% 73%,transparent)}
++     & .character-art::before {
++       content:"";position:absolute;top:19%;left:50%;translate:-50%;height:85%;aspect-ratio:1;opacity:.69;
++       border-radius:50%;border:1px solid #ffd697a1;
++       background:repeating-conic-gradient(#fabd5c8c 0deg .61deg,transparent .85deg 5deg);
++       mask-image:radial-gradient(closest-side,transparent 75%,#000 94%);
++     }
++     & h3 {position:relative;line-height:1.24;letter-spacing:.03em;gap:3px;text-shadow:0 1px 5px #010611}
++     & .lv-badge {color:#d3c19a}
++     & button {position:static;padding-inline:0;min-height:34px;background:linear-gradient(90deg,transparent,#31547580,transparent);border-top:1px solid #c8b48654}
++     /* Keep the hit area anchored to the card throughout the button's hover state. */
++     & button:enabled {filter:none;transform:none;transition:background-color .18s,color .18s}
++     & button:enabled::after {content:"";position:absolute;inset:0;z-index:2;pointer-events:auto;cursor:pointer}
++     & button:disabled {color:#c6ced3;opacity:.75}
++     &.fg-focused {
++       --rays:#e7ad579c;--plate:#261c18ef;
++       background:linear-gradient(180deg,#533821ab,#231d1ae6 82%);
++       box-shadow:inset 0 -2px #fdd489,inset 0 0 14px #ffdb8142;
++       &::after {opacity:1;background:#ffdd86}
++       & button {color:#ffedc9;background:linear-gradient(90deg,transparent,#9c642e7d,transparent);border-color:#f5cf88}
++     }
++     &:has(button:enabled):is(:hover,:focus-within) {
++       box-shadow:inset 0 0 0 1px #ffd98e,inset 0 0 18px #ffd2754d;
++       &::after {opacity:1;background:#ffedba}
++     }
++   }
++   & .fg-side {grid-template-rows:max-content max-content}
++   @media (max-width:1200px) {
++     & .fg-workspace #selected-party .fg-detail .fg-equipment-rows .equip-row {grid-template-columns:var(--size) 3.8em minmax(0,1fr);gap:.4em}
++   }
++   @media (max-height:740px) {
++     & .fg-workspace #selected-party .fg-detail {gap:6px}
++     & .fg-workspace #selected-party .fg-detail .fg-equipment-rows .equip-row {--size:32px}
++   }
++   @media (max-height:665px) {
++     & #character-roster .character-art > img[data-appearance-character] {
++       height:calc(var(--face-height,var(--fz,340%)) * 1.36)!important;
++       top:calc(var(--face-top,var(--fy,2%)) * 1.36);
++     }
++   }
++   @media (max-height:610px) {
++     & #character-roster .character-card {
++       grid-template-rows:minmax(40px,1fr) auto auto;
++       & button {height:32px;min-height:32px;padding-block:2px}
++     }
++     & .fg-side {gap:6px}
++     & .fg-side .fg-roster {min-height:174px;height:32dvh}
++     & .fg-side .fg-board {grid-template-rows:auto repeat(2,50px) auto}
++     & .fg-workspace #selected-party .fg-detail {
++       gap:3px;padding-block:5px;
++       & .fg-vitals {gap:3px}
++       & .fg-vital {gap:3px;line-height:1.3}
++       & .character-stats span {padding-block:1px;line-height:1.35}
++       & .fg-equipment-rows {gap:3px;padding-block:2px}
++       & .fg-equipment-rows .equip-row {--size:28px}
++       & .fg-equipment-rows .equip-row select {padding-block:1px}
++     }
++   }
++ }
++}
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) and (prefers-reduced-motion:no-preference) {
++ body.town-shell[data-screen=formation]:not([data-ui-effects=reduced]) #formation.formation-gallery.active {
++   & #character-roster .character-card.fg-focused::after {animation:oriel-sketch .44s cubic-bezier(.2,.6,.2,1)}
++   & #formation-gallery-rail .fg-row button.fg-slot[aria-pressed=true]::after {animation:oriel-glint .39s ease-out}
++   & #character-roster .character-card:hover .character-art::before {transition:rotate .8s ease;rotate:15deg}
++ }
++}
++@keyframes oriel-sketch {from{clip-path:inset(0 0 82%);opacity:.3}to{clip-path:inset(0);opacity:1}}
++@keyframes oriel-glint {from{clip-path:inset(0 95% 0 0)}to{clip-path:inset(0)}}
++
++</style>
++<style id="oriel-dialogue">
++/* Keep transcript, reply shortcuts and their moving seal on one reading axis. */
++@media (min-width:1000px) and (min-height:601px) {
++  body.town-shell:not([data-town-intro],[data-screen=training][data-training-context=skills]) #npc-talk-dialog[open] {
++    --oriel-star:polygon(50% 0,59% 35%,72% 28%,65% 41%,100% 50%,65% 59%,72% 72%,59% 65%,50% 100%,41% 65%,28% 72%,35% 59%,0 50%,35% 41%,28% 28%,41% 35%);
++    --oriel-accent:#ebc98b;
++    &[data-actor="noel"] {--oriel-accent:#a8e2dc}
++    /* Reserve the same line lengths before and after the choices open.
++       Only the right edge of the wash extends under the scenery. */
++    & .talk-history {
++      left:0;
++      width:min(42.5%,795px);
++      max-height:min(57%,630px);
++      bottom:max(19.5%,161px);
++      @media(min-width:1721px) {bottom:max(15%,144px)}
++      padding:1.52em .4em 1.48em 0;
++      color:#fff7e3;
++      font-size:clamp(14px,min(1.17vw,2.09vh),21px);
++      text-shadow:0 1px 3px #03050d,0 0 6px #02070d,0 0 3px #051018;
++      line-height:1.6;
++      line-break:strict;
++      mask-image:linear-gradient(0deg,transparent,#000 1.4em calc(100% - 1.4em),transparent),linear-gradient(90deg,#000 95%,transparent);
++      mask-composite:intersect;
++      background:
++        radial-gradient(ellipse 111% 61% at 0% 50%,#07121eff 29%,#05132294 64%,transparent),
++        radial-gradient(ellipse 62% 53% at 43% 50%,#071420ea 47%,transparent 96%);
++      & li {
++        --jewel:3.06em;
++        width:100%;
++        position:relative;
++        min-width:0;
++        max-width:none;
++        border:0;
++        box-shadow:none;
++        margin:0;
++        padding:.62em 3.7em .83em 4.8em;
++        background:linear-gradient(90deg,transparent,#fbd7938e 10%,#f3d3995c 25%,transparent 72%) left bottom / 100% 1px no-repeat!important;
++        &:not(:last-child) {margin-bottom:0}
++        &:nth-last-child(n+3) {opacity:1}
++        &:first-child {max-width:var(--oriel-width,32.1vw)}
++        &:not(.from-player) {
++          border:0;
++          &::after {
++            content:"";position:absolute;pointer-events:none;
++            inset:0 auto 0 var(--jewel);width:1px;
++            background:linear-gradient(180deg,#c8a77786,transparent 1em 2em,#ecc984bd 3em,#c8a77786);
++          }
++          &:first-child::after {
++            background:linear-gradient(180deg,transparent 2em,#ecc984bd 3em,#c8a77786);
++          }
++          &:last-child::after {
++            background:linear-gradient(180deg,transparent 2em,#ecc984bd 3em,transparent);
++          }
++          & strong {
++            display:flex;align-items:center;gap:.66em;
++            &::before,&::after {
++              content:"";position:absolute;pointer-events:none;
++              top:1.52em;left:calc(var(--jewel) / .83);translate:-50% -50%;
++            }
++            &::before {
++              width:1.06em;height:1.06em;rotate:45deg;
++              background:#071628;box-shadow:0 0 9px #ce9d5757;
++              border:1px solid var(--oriel-accent);
++            }
++            &::after {
++              width:1.2em;height:1.2em;background:#fff0bc;clip-path:var(--oriel-star);
++            }
++          }
++        }
++        & strong {
++          font:600 .83em/1.5 var(--room-serif);
++          color:var(--oriel-accent);letter-spacing:.13em;margin:0 0 .21em;
++        }
++        & span {display:block;text-wrap:pretty}
++        &[data-topic] {
++          min-width:0;
++          &::before {
++            float:right;color:#e8d4ad;font-size:.74em;
++            background:linear-gradient(90deg,transparent,#f0c281) left center/1.14em 1px no-repeat;
++          }
++        }
++        &.from-player[data-mark] {
++          width:fit-content;min-width:41%;max-width:84%;
++          margin-left:auto;margin-right:4%;margin-top:.68em;
++          padding:.53em 2.7em .65em 4em;
++          border:0;
++          color:#fff7dc;
++          background:
++            radial-gradient(circle at 1.975em 50%, transparent 1.29em,#f3d18ebe 1.32em,transparent 1.4em),
++            radial-gradient(circle at 1.975em 50%, var(--thread,#0c171d) -.6em,#0c171d 1.13em,#cfaf727a 1.19em,#18212a 1.25em,transparent 1.31em),
++            linear-gradient(90deg,transparent,#ddac6d 27%,#e9c1808a 58%,transparent 100%) left top/100% 1px no-repeat,
++            linear-gradient(90deg,transparent,#ddac6d78 34%,#edc882 69%,transparent 100%) left bottom/100% 1px no-repeat,
++            linear-gradient(99deg,transparent,#311f11dc 15%,#51371ce1 42%,#382316d9 79%,transparent)!important;
++          & strong {color:#ffe1a6}
++          & strong::after {
++            position:absolute;content:"";right:1.05em;top:50%;translate:0 -50%;
++            width:1.04em;height:1.42em;clip-path:var(--oriel-star);background:#fbe5b4;
++          }
++        }
++      }
++    }
++    &[data-choosing] .talk-history {width:min(var(--oriel-width,32.1vw),795px);padding-right:0}
++    @media(max-aspect-ratio:17/10) {
++      --oriel-width:27.5vw;
++      & .talk-history li {--jewel:2.28em;padding-inline:4em 2.45em}
++    }
++    /* A burnished dial sits on the fork of each answer; keep the existing
++       shared glyph atlas and the fixed target used by pointer and keyboard. */
++    & .reply-tray:not(:empty) {
++      --outline:polygon(0 50%,1.18em 0,calc(100% - 1.18em) 0,100% 50%,calc(100% - 1.18em) 100%,1.18em 100%);
++      gap:clamp(15px,2.5vh,26px);
++      & button[data-answer] {
++        --surface:linear-gradient(105deg,#091520,#112637f5 42%,#071723e8 79%,#101d28);
++        --rim:#eaca8c99;
++        --beam:#b2996b68;
++        --shine:#8ecdee27;
++        --groove:#f7d49e9e;
++        --edge:linear-gradient(94deg,#ebcd94 4%,#795a36 22%,#c0985b 32%,#8f7646 68%,#c9a469 81%,#ffe8b2);
++        background:var(--edge);
++        color:#fff5dc;
++        line-height:1.36;
++        min-height:clamp(59px,7.85vh,90px);
++        &::before {
++          inset:1px 1.4px;
++          background:
++            radial-gradient(circle at 2em 50%,transparent 1.23em,var(--groove) 1.26em,transparent 1.33em),
++            radial-gradient(circle at 2em 50%,transparent 1.04em,var(--rim) 1.06em,transparent 1.15em),
++            radial-gradient(circle at 2em 50%,var(--thread,#293947) -.7em,#071320 1.04em,transparent 1.095em),
++            radial-gradient(ellipse 2px 40% at 3.75em center,var(--groove),transparent),
++            radial-gradient(ellipse 21% 2px at 43% 0,var(--beam),transparent),
++            linear-gradient(90deg,transparent,var(--beam) 12%,transparent 68%,var(--groove)) center top 4px/calc(100% - 3.94em) 1px,
++            linear-gradient(90deg,transparent,var(--beam) 12%,transparent 68%,var(--groove)) center bottom 4px/calc(100% - 3.94em) 1px,
++            radial-gradient(ellipse 62% 131% at 50% 106%,var(--shine),transparent),
++            var(--surface);
++          background-repeat:no-repeat;
++        }
++        & i {
++          right:1.47em;
++          &::before {inset:.17em;border-color:var(--groove);box-shadow:inset 0 0 0 2px #2a211333, inset 0 0 7px #efba6844}
++          &::after {font-size:.88em}
++        }
++        &:is(:hover,:focus-visible) {
++          --surface:linear-gradient(100deg,#291f15,#694017 37%,#553518 72%,#1b1713);
++          --groove:#ffe9b4;
++          --rim:#ffe7ae;
++          --beam:#ffffda;
++          --shine:#ffc64878;
++          --edge:linear-gradient(90deg,#fff6ce 4%,#efa33f 17%,#ffffe4 42%,#efb350 83%,#ffffd7);
++          & i::before {background:#73491c;box-shadow:0 0 11px #ffb94096,inset 0 0 8px #ffe09c93}
++        }
++      }
++    }
++  }
++}
++@media(min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
++  body.town-shell:not([data-ui-effects=reduced],[data-town-intro]) #npc-talk-dialog[open] {
++    & .talk-history li:not(.from-player):last-child {
++      & strong::after {animation:oriel-star-in .44s cubic-bezier(.23,.68,.33,1) backwards}
++      &::after {transform-origin:top;animation:oriel-rail-in .52s .11s cubic-bezier(.23,.68,.33,1) backwards}
++    }
++    & .reply-tray:not(:empty) button[data-answer] {
++      &::before { transition:filter .21s ease }
++      &:is(:hover,:focus-visible)::before {filter:brightness(1.14)}
++    }
++  }
++}
++@keyframes oriel-rail-in {from {scale:1 0}}
++@keyframes oriel-star-in {from {rotate:-60deg;scale:.28;opacity:.25}}
++</style>
++<style id="oriel-journal">
++#lumiere-journal[open]{
++  width:min(1060px,91vw);display:grid;grid-template-columns:44% minmax(0,1fr);padding:0;
++  & .dispatch-copy{padding:clamp(24px,3.1vw,50px);align-self:center}
++  & .dispatch-scene{position:relative;isolation:isolate;overflow:hidden;display:grid;align-content:end;gap:.85em;
++    min-height:21em;border-right:1px solid #c7a468a1;background:#0a1a26}
++  & figure{position:absolute;inset:0;z-index:-1;margin:0;background:linear-gradient(0deg,#03111f 2%,#031220eb 34%,#07122200 75%),var(--view) center/cover}
++  & [data-place=association]{--view:url("./assets/ui/command-hq-20261222.webp")}
++  & [data-place=shop]{--view:url("./assets/ui/shop-steampunk-20261224.webp")}
++  & [data-place=inn]{--view:url("./assets/ui/inn-steampunk-20261224.webp")}
++  & [data-place=training]{--view:url("./assets/ui/workshop-steampunk-20261224.webp")}
++  & blockquote{margin:0 1.6em;line-height:1.83;color:#f8f2e6;text-shadow:0 1px 4px #000,0 0 10px #000}
++  & blockquote b{display:flex;align-items:center;gap:.7em;letter-spacing:.11em;color:#ffdda0}
++  & blockquote b::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#dcab67,transparent)}
++  & q{quotes:none;font-size:.94em}
++  & .dispatch-places{display:grid;grid-template-columns:repeat(4,1fr);padding:0 4% .7em}
++  & [data-letter]{border:0;background:transparent;line-height:1.45;color:#e1d5bb}
++  & [data-letter]::before{content:"";display:block;margin:0 auto .24em;width:2.1em;height:2.1em;background:url('./assets/ui/meridian-marks.webp') var(--mark)/400% 400% no-repeat;filter:url(#meridian-line-gilt)}
++  & [data-letter=association]{--mark:34.25% 1.681%}
++  & [data-letter=shop]{--mark:1.891% 33.514%}
++  & [data-letter=inn]{--mark:33.304% 33.199%}
++  & [data-letter=training]{--mark:65.348% 33.304%}
++  & [aria-pressed=true],& nav button:first-child{background:linear-gradient(0deg,#eeb56736,transparent);box-shadow:inset 0 -1px #ffd88c;color:#fff1cc;text-shadow:0 0 .7em #ffbe6b91}
++}
++@media(prefers-reduced-motion:no-preference){
++  body:not([data-ui-effects=reduced]) #lumiere-journal[open]{
++    & figure{animation:oriel-view .65s ease-out backwards}
++    & .dispatch-copy, & [data-letter] {animation:oriel-ink .42s .06s ease-out backwards}
++    & [data-letter]{transition:color .2s,box-shadow .3s}
++    & [data-letter]:nth-child(2){animation-delay:.11s}
++    & [data-letter]:nth-child(3){animation-delay:.16s}
++    & [data-letter]:nth-child(4){animation-delay:.21s}
++    & [data-letter]::before{transition:transform .3s}
++    & [data-letter]:is(:hover,:focus-visible,[aria-pressed=true])::before{transform:translateY(-2px) scale(1.12)}
++  }
++}
++@keyframes oriel-ink{from{opacity:0;translate:0 9px}}
++@keyframes oriel-view{from{opacity:.3;clip-path:inset(0 20% 0 0)}to{opacity:1;clip-path:inset(0)}}
++@media(max-width:800px){#lumiere-journal[open]{grid-template-columns:1fr}}
++/* A sliding hairline always follows the control, without moving its hit box. */
++@media(min-width:900px) and (min-height:540px) and (prefers-reduced-motion:no-preference){
++  body.town-shell:not([data-ui-effects=reduced]) {
++    & :is(#list-menu,#settings.active .settings-rail,#compendium.active #compendium-categories,#lumiere-journal nav) > button{
++      position:relative;
++      &::after{
++        content:"";position:absolute;inset:auto 0 0 0;height:2px;pointer-events:none;
++        background:linear-gradient(90deg,transparent,#edbc72 16%,#fff8cf 33%,#e6b670 52%,transparent);
++        filter:drop-shadow(0 0 4px #ffb847aa);transform:scaleX(0);opacity:0;transform-origin:left;
++        transition:transform .33s cubic-bezier(.17,.7,.23,1),opacity .17s;
++      }
++      &:enabled:is(:focus-visible,:hover,[aria-pressed=true])::after{opacity:1;transform:none}
++    }
++    & #list-menu button:enabled:is(:hover,:focus-visible)::before{animation:oriel-facet .43s ease-out}
++    & :is(#settings-display,#settings-game,#settings-data):not([hidden]) .settings-row-label > small{animation:oriel-ink .34s .09s backwards}
++    & #compendium.active #compendium-details img{animation:oriel-facet .52s ease-out}
++  }
++}
++@keyframes oriel-facet{from{scale:.86;filter:brightness(1.7)}65%{scale:1.04;filter:brightness(1.14)}to{scale:1}}
++</style>
  </body>
  </html>
  
@@ -2677,6 +3233,15 @@
    const lock=new AbortController();
    const swallow=e=>{
      if(e.type==="keydown"&&(e.altKey||e.ctrlKey||e.metaKey))return;
+@@ -1025,7 +1058,7 @@
+   setTimeout(()=>{
+     try{if(state.screen===from&&!activeEvent&&!townIntroPhase())showScreen(name);}
+     finally{lock.abort();curtain.hidden=true;townTravelPending=false;}
+-  },reducedUiEffects()?0:265);
++  },reducedUiEffects()?0:curtain.classList.contains("lm-etched")?336:265);
+ }
+ 
+ // New adventures only. Existing saves without this opt-in flag are never rewound.
 @@ -1105,33 +1138,54 @@
    const arrival=phase==="arrival";
    if(arrival&&townArrivalOpeningPending){townArrivalOpeningPending=false;playTownArrivalOpening(()=>townIntroResume());return;}
@@ -2953,14 +3518,14 @@
  }
  function renderCommand(){
    if($("command"))$("command").dataset.townLight=townLight();
-@@ -1395,7 +1617,49 @@
+@@ -1395,7 +1617,99 @@
    const storage=$("inn-storage-button");if(storage){storage.hidden=!KotamaReleaseScope.limited;storage.onclick=()=>window.KotamaInnScene?.openStorage();}
    if(quote){quote.hidden=!KotamaReleaseScope.limited;if(KotamaReleaseScope.limited){const q=economyInnQuote();quote.textContent="宿代 "+q.price+"G"+(q.reason?"（"+q.reason+"）":"")+" ｜ "+q.room;}}
  }
 +// This field book reflects existing exploration and contract state only.
 +// Opening it, reading and closing it never accept a quest or touch a save.
 +function lumiereDispatch(){
-+  const page=story6fPendingReport(), first=!fieldState.flags["floor:1-0"]&&!stageCleared[1];
++  const page=story6fPendingReport(), first=![0,1,2].some(n=>fieldState.flags["floor:1-"+n])&&!stageCleared[1];
 +  const contracts=economyDirectiveRows();
 +  const done=contracts.find(q=>q.status==="completed");
 +  const active=contracts.find(q=>q.status==="accepted");
@@ -2974,6 +3539,50 @@
 +  else if(contracts.some(q=>q.status==="available"))entry=["新しい依頼","探索の足跡","僕らが歩いた階にも、組合から依頼が出たみたいだ。次に潜る前に、掲示板をのぞいておこう。","組合で依頼を確認する"];
 +  else entry=["探索中","翠滴る森の奥へ","あの鐘の音、もっと下の階でも聞こえるかな。今度はもう少し先まで行ってみよう。","次の探索に備える"];
 +  return entry;
++}
++// The city sends notes to the party. They are projections of the existing
++// campaign and inventory, independent of dialogue and quest acceptance.
++function bindDispatchNotes(journal) {
++  const flags=fieldState.flags, duty=story6fPendingReport();
++  const rows=economyDirectiveRows();
++  const notice=duty ? "調査を終えた隊は冒険者組合へ。道の変化を後続の隊に伝えるため、聞き取りを行う。"
++    : rows.some(r=>r.status==="completed") ? "達成した依頼は組合で報告を。次の隊が通れる道を、報告に合わせて地図に記す。"
++    : rows.some(r=>r.status==="accepted") ? "現地では受けた依頼を優先せよ。道中の異変は帰還後、依頼の報告とともに組合へ。"
++    : stageCleared[2] ? "先遣隊の記録を各施設に回覧中。帰還した隊には、街で気づいた変化も聞かせてほしい。"
++    : stageCleared[1] ? "銀灯級の隊へ。森の先を調べたい。水辺で使う装備を整え、奥へ進める道を探ってくれ。"
++    : flags["floor:1-0"] || flags["floor:1-1"] || flags["floor:1-2"] ? "森から届いた記録をもとに依頼を掲示した。歩いた階の仕事は冒険者組合で確認できる。"
++    : "迷宮の活性化に伴い、奥から響いた鐘の出どころを探る。まず森の入口へ。初回の調査に受注は要らない。";
++  const held=inventory["return-scroll"]||0, stored=economyLedger.innStorage?.items?.["return-scroll"]||0;
++  const shop=held ? "お主、帰還の書を"+held+"冊持っておるな。いざという時、荷の底を探るでないぞ。"
++    : stored ? "帰還の書なら宿に"+stored+"冊預けておるじゃろ。二度買わせるほど、わらわも欲張りではないわ。"
++    : "本部の使いが買いに来たのは帰還の書じゃ。お主、宝を持ち帰るところまでが一攫千金じゃぞ？";
++  const price=economyInnQuote().price;
++  const notes={
++    association:["探索本部の通達",notice,"冒険者組合へ"],
++    shop:["星屑　ミルカ",shop,"よろず商会へ"],
++    inn:["陽だまり荘　ノエル",price ? "……トキがね、『今夜は"+price+"Gです』って。荷物も預かれるよ。……わたしの枕は、しまわなくていいからねぇ。" : "……トキ、もう鍵持ってきたの？　今夜は宿代いらないって。……ふぁ、わたしも寝ていい？","陽だまり荘へ"],
++    training:["工房職人",Object.values(materials).some(n=>n>0) ? "いい土産があるんだって？　素材を見せてくれよ。俺の腕も炉も、朝からあったまってるぞ！" : "二度目の鐘に、うちの金床が返事をしてな！　森で変わった素材を拾ったら、こいつに聞かせてやってくれ！","工房へ"]
++  };
++  const buttons=[...journal.querySelectorAll("[data-letter]")];
++  const current=journal.querySelector(".dispatch-scene");
++  const go=journal.querySelector("nav [data-visit]:first-child");
++  function display(which) {
++    const [name,copy,label]=notes[which];
++    current.dataset.place=which;
++    current.querySelector("b").textContent=name;
++    current.querySelector("q").textContent=copy;
++    go.dataset.visit=which;
++    go.textContent=label;
++    for(const b of buttons)b.setAttribute("aria-pressed",String(b.dataset.letter===which));
++    if(journal.open&&!reducedUiEffects()){
++      for(const item of current.querySelectorAll("figure,blockquote")){
++        item.getAnimations().forEach(a=>a.cancel());
++        item.animate([{opacity:.35,transform:item.tagName==="FIGURE"?"scale(1.05)":"translateY(6px)"},{opacity:1,transform:"none"}],{duration:360,easing:"cubic-bezier(.2,.7,.2,1)"});
++      }
++    }
++  }
++  for(const b of buttons)b.onclick=()=>display(b.dataset.letter);
++  display("association");
 +}
 +function refreshLumiereJournal(){
 +  const book=$("lumiere-journal-button");
@@ -2990,9 +3599,15 @@
 +    journal.querySelector("p").textContent=body;
 +    journal.querySelector("strong").textContent=next;
 +    journal.querySelector("small").textContent=story6fTeamName(state.teamName)+"　／　"+chapter;
++    bindDispatchNotes(journal);
 +    for(const b of journal.querySelectorAll("[data-visit]"))b.onclick=()=>{
 +      const dest=document.querySelector('#home-service-menu [data-screen="'+b.dataset.visit+'"]');
 +      if(dest&&!dest.disabled){journal.close();dest.click();}
++      else if(["shop","training","inn"].includes(b.dataset.visit)&&!townIntroPhase()&&!activeEvent&&state.screen==="home"){
++        journal.close();
++        requestTownTravel(b.dataset.visit);
++        sound("select");
++      }
 +    };
 +    journal.showModal();
 +  };
@@ -3003,7 +3618,7 @@
    const home = $("home");
    if (home) {
      home.dataset.townLight=townLight();
-@@ -1588,8 +1852,9 @@
+@@ -1588,8 +1902,9 @@
      // Automatic dialogue, with a per-page advance instead of skipping the whole introduction.
      // 元の自動進行のまま、文字だけ一文字ずつ流す。送り途中のクリックで全文、
      // 全文表示後のクリックで次ページへ。
@@ -3014,7 +3629,7 @@
        setStorySpeakerPortrait(page);
        const line=splitDialogueSpeaker(page);
        setDialogueNameTab($("story-event-name"),line.name);
-@@ -1646,6 +1911,7 @@
+@@ -1646,6 +1961,7 @@
    storyRun++;storySkip=false;storyTyping?.cancel();storyTyping=null;if(storyWake)storyWake();
    const id=activeEvent.id;if(markRead)eventRead[id]=true;activeEvent=null;
    setStorySeniorPortrait(null);setStorySpeakerPortrait(null);
@@ -3022,7 +3637,7 @@
    const modal=$("story-event");if(modal){modal.hidden=true;modal.classList.remove("story-visible");modal.removeAttribute("data-town-intro-dialogue");modal.removeAttribute("data-floor-entry-story");}if($("town-intro-next"))$("town-intro-next").hidden=true;
    const text=$("story-event-text");if(text){text.textContent="";text.classList.remove("story-text-fade","story-text-enter");}
    setDialogueNameTab($("story-event-name"),"");
-@@ -1669,6 +1935,20 @@
+@@ -1669,6 +1985,20 @@
  function playStageEvent(stage,done){const ids={1:"forest-intro",2:"goblin-intro",3:"wolf-intro",4:"dragon-intro",5:"maou-intro"};const ev=stageEvents.find(e=>e.id===ids[stage]&&!e.trigger);if(ev&&!eventRead[ev.id])openEvent(ev,done);else if(done)done();}
  function playStageClearEvent(stage,hiddenBoss,done){const ev=stageEvents.find(e=>e.trigger==="clear"&&(hiddenBoss?e.hiddenBoss===true:e.stage===stage));if(ev&&!eventRead[ev.id])openEvent(ev,done);else if(done)done();}
  function setupStoryEvents(){
@@ -3043,7 +3658,36 @@
    const skip=()=>{if(!activeEvent||activeEvent.nonSkippable)return;if(storyTyping?.isTyping()){storyTyping.finish();return;}if(activeEvent.townIntro){storyWake?.();return;}storySkip=true;if(storyWake)storyWake();};
    $("story-event")?.addEventListener("click",skip);
    $("town-intro-retry")?.addEventListener("click",()=>townIntroRetry?.());
-@@ -1877,6 +2157,7 @@
+@@ -1759,8 +2089,27 @@
+   if(typeof levelApplyStats==="function")levelApplyStats(c,base);// [LEVEL]
+   return base;
+ }
++/* Formation equipment portraits */
++// Use the shop's icon families and the workshop's existing upgrade levels.
++// Keep the native selector as the only input for each row.
++function formationEquipmentMark(characterId, slot) {
++  const item = itemById(equipment[characterId]?.[slot]);
++  if (!item) return ' data-gear-empty';
++  const kind = itemP0Kind(item);
++  const family = String(item.icon || "").toLowerCase();
++  const source = kind ? "./assets/ui/item-icons-p0/" + kind + ".png"
++    : ["sword", "katana", "staff", "knuckle", "armor", "shield", "charm"].includes(family)
++      ? "./assets/ui/shop-processed/shop-" + family + ".webp" : "";
++  const level = item.category === "weapon" && weaponLevels[item.id];
++  const badge = level ? " +" + level : "";
++  let attributes = ' title="' + esc(item.name + badge) + '"';
++  if (source) attributes += ' style="--gear-art:url(' + source + ')" data-gear-art';
++  if (level) attributes += ' data-forged="+' + level + '"';
++  return attributes;
++}
++/* End equipment portraits */
+ function renderFormation(){const selected=$("selected-party"),roster=$("character-roster"),count=$("party-count");if(!selected||!roster)return;if(count)count.textContent=`${state.party.filter(Boolean).length} / ${PARTY_LIMIT}`;
+-  selected.innerHTML=Array.from({length:PARTY_LIMIT},(_,index)=>{const id=state.party[index],c=getCharacter(id);if(!c)return `<article class="character-card selected-character empty-party-slot"><h3>空き枠 ${index+1}</h3><p>下の仲間候補から配置できます。</p><button class="secondary-button" data-select-slot="${index}">この枠に配置</button></article>`;const s=effectiveStats(c),base=formationBaseStats(c),bonus={maxHp:s.maxHp-base.maxHp,attack:s.attack-base.attack,spAttack:s.spAttack-base.spAttack,defense:s.defense-base.defense,spDefense:s.spDefense-base.spDefense,maxSp:s.maxSp-base.maxSp};return `<article class="character-card selected-character"><div class="character-art">${getCharacterImage(c)}</div><h3>${esc(c.name)} ${typeof levelBadge==="function"?levelBadge(c):""}</h3>${typeof levelExpBar==="function"?levelExpBar(c):""}<div class="character-stats"><span>HP ${base.maxHp}${bonus.maxHp?` <b class="stat-bonus">+${bonus.maxHp}</b>`:""}</span><span>攻撃 ${base.attack}${bonus.attack?` <b class="stat-bonus">+${bonus.attack}</b>`:""}</span><span>SP攻撃 ${base.spAttack}${bonus.spAttack?` <b class="stat-bonus">+${bonus.spAttack}</b>`:""}</span><span>防御 ${base.defense}${bonus.defense?` <b class="stat-bonus">+${bonus.defense}</b>`:""}</span><span>SP防御 ${base.spDefense}${bonus.spDefense?` <b class="stat-bonus">+${bonus.spDefense}</b>`:""}</span><span>最大SP ${base.maxSp}${bonus.maxSp?` <b class="stat-bonus">+${bonus.maxSp}</b>`:""}</span><span>速さ ${s.speed}</span></div>${equipmentSlots(c).map(([slot,label])=>`<label class="equip-row">${label}<select data-equip="${slot}" data-character="${c.id}">${equipmentOptions(slot,c.id)}</select></label>`).join("")}<button class="secondary-button" data-remove-character="${c.id}" ${townIntroPhase()==="recruit"&&c.id==="kotama"?"disabled":""}>編成から外す</button></article>`;}).join("");
++  selected.innerHTML=Array.from({length:PARTY_LIMIT},(_,index)=>{const id=state.party[index],c=getCharacter(id);if(!c)return `<article class="character-card selected-character empty-party-slot"><h3>空き枠 ${index+1}</h3><p>下の仲間候補から配置できます。</p><button class="secondary-button" data-select-slot="${index}">この枠に配置</button></article>`;const s=effectiveStats(c),base=formationBaseStats(c),bonus={maxHp:s.maxHp-base.maxHp,attack:s.attack-base.attack,spAttack:s.spAttack-base.spAttack,defense:s.defense-base.defense,spDefense:s.spDefense-base.spDefense,maxSp:s.maxSp-base.maxSp};return `<article class="character-card selected-character"><div class="character-art">${getCharacterImage(c)}</div><h3>${esc(c.name)} ${typeof levelBadge==="function"?levelBadge(c):""}</h3>${typeof levelExpBar==="function"?levelExpBar(c):""}<div class="character-stats"><span>HP ${base.maxHp}${bonus.maxHp?` <b class="stat-bonus">+${bonus.maxHp}</b>`:""}</span><span>攻撃 ${base.attack}${bonus.attack?` <b class="stat-bonus">+${bonus.attack}</b>`:""}</span><span>SP攻撃 ${base.spAttack}${bonus.spAttack?` <b class="stat-bonus">+${bonus.spAttack}</b>`:""}</span><span>防御 ${base.defense}${bonus.defense?` <b class="stat-bonus">+${bonus.defense}</b>`:""}</span><span>SP防御 ${base.spDefense}${bonus.spDefense?` <b class="stat-bonus">+${bonus.spDefense}</b>`:""}</span><span>最大SP ${base.maxSp}${bonus.maxSp?` <b class="stat-bonus">+${bonus.maxSp}</b>`:""}</span><span>速さ ${s.speed}</span></div>${equipmentSlots(c).map(([slot,label])=>`<label class="equip-row"${formationEquipmentMark(c.id,slot)}>${label}<select data-equip="${slot}" data-character="${c.id}">${equipmentOptions(slot,c.id)}</select></label>`).join("")}<button class="secondary-button" data-remove-character="${c.id}" ${townIntroPhase()==="recruit"&&c.id==="kotama"?"disabled":""}>編成から外す</button></article>`;}).join("");
+   roster.innerHTML=characters.filter(extIsJobAvailable).map(c=>{const unlocked=extIsJobAvailable(c),chosen=state.party.includes(c.id),full=state.party.filter(Boolean).length>=PARTY_LIMIT,lockNote=!unlocked?extJobUnlockRequirement(c.id):"";return `<article class="character-card selectable ${chosen?"selected":""} ${!unlocked?"locked":""}"><div class="character-art">${getCharacterImage(c)}</div><h3>${esc(c.name)} ${typeof levelBadge==="function"?levelBadge(c):""}</h3><div class="character-stats"><span>HP ${effectiveStats(c).maxHp}</span><span>攻撃 ${effectiveStats(c).attack}</span><span>防御 ${effectiveStats(c).defense}</span><span>速さ ${effectiveStats(c).speed}</span></div>${lockNote?`<p class="job-unlock-note">${esc(lockNote)}</p>`:""}<button class="${chosen?"secondary-button":"primary-button"}" data-toggle-character="${c.id}" ${!unlocked||(!chosen&&full)?"disabled":""}>${!unlocked?"未解放":chosen?"選択中":"編成に加える"}</button></article>`;}).join("");
+   selected.querySelectorAll("[data-remove-character]").forEach(b=>b.onclick=()=>removeCharacter(b.dataset.removeCharacter));selected.querySelectorAll("[data-select-slot]").forEach(b=>b.onclick=()=>{formationTargetSlot=Number(b.dataset.selectSlot);setSystemMessage(`空き枠${formationTargetSlot+1}を選択しました。仲間候補を選んでください。`);});roster.querySelectorAll("[data-toggle-character]").forEach(b=>b.onclick=()=>toggleCharacter(b.dataset.toggleCharacter));selected.querySelectorAll("[data-equip]").forEach(sel=>sel.onchange=()=>equipItem(sel.dataset.character,sel.dataset.equip,sel.value));}
+ function equipmentSlots(c){return c.id==="samurai"?[["katana1","刀1"],["katana2","刀2"],["accessory1","装飾品1"],["accessory2","装飾品2"]]:[["weapon","武器"],["armor","防具"],["accessory1","装飾品1"],["accessory2","装飾品2"]];}
+@@ -1877,6 +2226,7 @@
   return "neutral";
  }
  function skillIconMarkup(charId,entry){
@@ -3051,7 +3695,7 @@
   if(!entry)return "";
   const tree=skillTreeDefinitions[charId];
   const nodes=treeNodes(charId);
-@@ -1969,6 +2250,11 @@
+@@ -1969,6 +2319,11 @@
      if(charId==="knight")return [{label:"防御力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
      if(charId==="mage")return [{label:"SP攻撃力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
      if(charId==="warrior"||charId==="samurai")return [{label:"基礎能力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
@@ -3063,7 +3707,7 @@
    }
    if(charId==="kotama"&&node.id==="kotama-shock-spark")return [{label:"SP攻撃の基礎倍率",before:pct(.60+.10*level),after:pct(.60+.10*nextLevel)}];
    if(charId==="kotama"&&node.id==="kotama-shock-bolt")return [{label:"SP攻撃の基礎倍率",before:pct(.90+.10*level),after:pct(.90+.10*nextLevel)}];
-@@ -2136,6 +2422,8 @@
+@@ -2136,6 +2491,8 @@
    setTreeLevel(charId,nodeId,selected.level);
    unlockedSkills[charId]=treeNodes(charId).filter(n=>getTreeLevel(charId,n.id)>0).map(n=>n.id);
    selectedTrainingSkill=nodeId;renderAll();persistAutoSave();
@@ -3072,7 +3716,7 @@
    closeSkillUpgradeDialog({focusTarget:focusAfterRender});
    installSkillUpgradeCommitShield();
    setSystemMessage(c.name+"の「"+node.name+"」をLv."+selected.level+"まで"+(eligibility.level?"強化":"習得")+"しました（"+selected.cost+" 育成SP）。");
-@@ -2159,7 +2447,102 @@
+@@ -2159,7 +2516,102 @@
    setSystemMessage(c.name+"のスキルを振り直しました。育成SPを"+refund+"pt返還し、キャラクターレベルが"+level+"→"+(level-1)+"になりました。");
    return {ok:true,refund,level:level-1};
  }
@@ -3176,7 +3820,7 @@
   const nodes=[],links=[];
   const put=(node,x,y,icon)=>{const point={node,x,y,icon};nodes.push(point);return point;};
   const link=(from,to,requiredLevel=1)=>links.push({from,to,available:level(from.node)>=requiredLevel});
-@@ -2182,11 +2565,12 @@
+@@ -2182,11 +2634,12 @@
    const source=put(tree[route],11,50,route==="a"?"↯":"◇");
    roots(route).forEach((root,i,branch)=>{
     const band=84/branch.length,center=8+band*(i+.5),fork=put(root,40,center,"✦");
@@ -3190,7 +3834,7 @@
   return `<div class="training-ref-scroll"><div class="training-ref-graph" aria-label="スキルの前提関係">
    <div class="training-ref-rings" aria-hidden="true"></div>
    ${links.map(({from,to,available})=>{
-@@ -2215,13 +2599,15 @@
+@@ -2215,13 +2668,15 @@
   const conditionFor=node=>{const ex=(skillTreeExpansionDefinitions[c.id]||[]).find(n=>n.id===node.id);if(ex)return ex.kind==="root"?"派生元SPスキルLv.3・第4ステージ到達":ex.kind==="branch"?"前段階の派生スキルLv.3・第4ステージ到達":"基礎パッシブLv.1以上・第4ステージ到達";if(!isNewTree){if(node===passive)return "第1ステージ到達・キャラクターLv.1";if(node===a||node===b)return `基礎パッシブ取得後・第${stageForLevel(Math.max(getTreeLevel(c.id,node.id)+1,1))}ステージ到達・キャラクターLv.1以上`;return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";}if(node===passive)return "第1ステージ到達";if(node===a||node===b)return "基礎マスタリーLv.1以上・第2ステージ到達";return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";};
   const canUpgrade=node=>getTrainingUpgradeEligibility(c.id,node.id).allowed;
   const stateLabel=node=>{const lv=getTreeLevel(c.id,node.id),expansion=(skillTreeExpansionDefinitions[c.id]||[]).some(n=>n.id===node.id),max=expansion?(node.kind==="root"?3:1):(isNewTree?10:(node===a||node===b?5:1));if(lv>=max)return "最大レベル";return canUpgrade(node)?(lv>0?"強化可能":"取得可能"):"条件未達成";};
@@ -3207,7 +3851,7 @@
    }
    return `<button type="button" class="skill-node-select skill-${available?"available":lv>0?"opened":"locked"} ${selected?"selected":""}" data-select-skill="${node.id}" aria-pressed="${selected}" title="${esc(node.name)} Lv.${lv}/${max}"><span class="skill-node-name">${skillIconMarkup(c.id,node)}${esc(node.name)}</span><span class="skill-node-level"><span class="skill-level-current">${lv}</span><span class="skill-level-divider"> / </span>${max}</span></button>`;
   };
-@@ -2239,6 +2625,21 @@
+@@ -2239,6 +2694,21 @@
    // Inventory training uses the same skill-tree design as home; only the
    // roster (party members) and the gear workshop stay field-specific.
    const expansions=skillTreeExpansionDefinitions[c.id]||[];
@@ -3229,7 +3873,7 @@
    const routes=[["base","基本ルート"],...["a","b"].filter(side=>expansions.some(n=>n.kind==="root"&&n.sourceNode===side)).map(side=>[side,`SP ${side.toUpperCase()}`]),...(expansions.some(n=>n.kind==="solo")?[["solo","独立スキル"]]:[])];
    if(!routes.some(([route])=>route===trainingTownRoute))trainingTownRoute="base";
    const learned=treeNodes(c.id).filter(n=>getTreeLevel(c.id,n.id)>0);
-@@ -2246,7 +2647,9 @@
+@@ -2246,7 +2716,9 @@
    if(!fieldTraining){if(trainingContext==="skills"&&trainingTownView==="gear")trainingTownView="tree";if(trainingContext!=="skills")trainingTownView="gear";}
    const refView=fieldTraining?(trainingTownView==="learned"?"learned":"tree"):trainingTownView;
    const description=selectedNode.desc||selectedExpansion?.skill?.description||"";
@@ -3240,7 +3884,7 @@
      <div class="training-ref-roster">
       <div class="training-character-tabs" aria-label="強化する仲間">${characterTabs}</div>
       <span class="training-ref-points">育成SP <b>${points}</b></span>
-@@ -2261,18 +2664,19 @@
+@@ -2261,18 +2733,19 @@
       </aside>
       ${refView==="tree"?`<section class="training-ref-tree" aria-label="${esc(c.name)}のスキルツリー">
        <div class="training-ref-routes" aria-label="スキル系統">${routes.map(([route,label])=>`<button type="button" data-training-route="${route}" aria-pressed="${route===trainingTownRoute}">${label}</button>`).join("")}</div>
@@ -3265,7 +3909,7 @@
      </div>
     </div>`;
    const scroll=box.querySelector(".training-ref-scroll");
-@@ -2298,6 +2702,11 @@
+@@ -2298,6 +2771,11 @@
    selectedTrainingSkill=null;
    if(!fieldTraining)trainingTownRoute="base";
   }));
@@ -3277,7 +3921,7 @@
   box.querySelectorAll("[data-select-skill]").forEach(btn=>btn.onclick=()=>selectTrainingControl("select-skill",btn.dataset.selectSkill,()=>{
    selectedTrainingSkill=btn.dataset.selectSkill;
   }));
-@@ -2592,7 +3001,18 @@
+@@ -2592,7 +3070,18 @@
  });$("start-button")?.addEventListener("click",()=>{if(townIntroPhase()||state.screen!=="home")return;if(state.party.filter(Boolean).length<4){$("start-warning").textContent="戦闘を始めるには仲間を4〜5人編成してください。";sound("error");return;}if(typeof fieldStartFromHome==="function"){fieldStartFromHome();return;}// [FIELD] フィールドから冒険を始める
  if(!state.firstStageStarted){startBattle(1);return;}openStageSelectDialog();});setupAudioSettings();$("save-button")?.addEventListener("click",saveGame);$("load-button")?.addEventListener("click",openLoadDialog);$("skip-button")?.addEventListener("click",()=>{battleSpeed=battleSpeed===1?2:1;battleState.fast=battleSpeed===2;syncBattleSpeedUI();persistAudioSettings();setSystemMessage(battleSpeed===2?"戦闘速度を2.0倍にしました。":"戦闘速度を1.0倍に戻しました。");});$("list-button")?.addEventListener("click",()=>{const m=$("list-menu");m.hidden=!m.hidden;$("list-button").setAttribute("aria-expanded",String(!m.hidden));updateListMenuForScreen();});document.addEventListener("click",e=>{const m=$("list-menu"),b=$("list-button");if(!m||m.hidden)return;const target=e.target;if(m.contains(target)||b?.contains(target))return;m.hidden=true;b?.setAttribute("aria-expanded","false");});const openSkills=view=>{if(townIntroPhase()||!townScreens.has(state.screen))return;showScreen("training",view==="learned"?"learned":"tree");};
  $("skills-menu-button")?.addEventListener("click",()=>{openSkills("tree");$("list-menu").hidden=true;});
@@ -3297,7 +3941,7 @@
  document.querySelectorAll("[data-skills-view]").forEach(b=>b.addEventListener("click",()=>{trainingTownView=b.dataset.skillsView;document.querySelectorAll("[data-skills-view]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderProgressionPanel();}));
  $("compendium-menu-button")?.addEventListener("click",()=>{showScreen("compendium");$("list-menu").hidden=true;});$("achievements-menu-button")?.addEventListener("click",()=>{showScreen("achievements");$("list-menu").hidden=true;});$("save-dialog-close")?.addEventListener("click",()=>$("save-dialog").hidden=true);$("load-dialog-close")?.addEventListener("click",()=>$("load-dialog").hidden=true);$("new-game-button")?.addEventListener("click",startNewGameFromLoad);$("save-dialog")?.addEventListener("click",e=>{if(e.target===$("save-dialog"))$("save-dialog").hidden=true;});$("load-dialog")?.addEventListener("click",e=>{if(e.target===$("load-dialog"))$("load-dialog").hidden=true;});}
  
-@@ -4943,6 +5363,7 @@
+@@ -4943,6 +5432,7 @@
  function townMissionPurpose(areaNumber){
   if(story6fPendingReport())return "組合へ帰還を報告する";
   if(stageCleared[areaNumber])return "迷宮へ再出発する";
@@ -3305,7 +3949,7 @@
   return "迷宮へ出発する";
  }
  function missionSummaryHtml(summary){
-@@ -5325,3 +5746,539 @@
+@@ -5325,3 +5815,539 @@
    if(receipt.words)original.append(part("span","receipt-words",receipt.words));
    return choice;
  }
@@ -3403,7 +4047,7 @@
 +    curtain.classList.add("lm-etched");
 +    document.body.append(node);
 +    passage = node;
-+    expiry = setTimeout(clear,1000);
++    expiry = setTimeout(clear,1250);
 +  }
 +
 +  // Paint from the gutter toward the contents. The mask never changes hit
