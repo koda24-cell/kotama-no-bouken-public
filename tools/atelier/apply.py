@@ -44,7 +44,7 @@ script=sub(script,'window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matc
 from voices import apply_voices, apply_shop_fallback
 from inn import inject
 npc,scene,script,html=apply_voices(npc,scene,script,html)
-npc,scene,script,html=inject(npc,scene,script,html,json.loads(read("choices.json")),read("chronicle.js"))
+npc,scene,script,html=inject(npc,scene,script,html,json.loads(read("choices.json")),read("view-scene.js")+read("chronicle.js"))
 npc=sub(npc,'page=sequence?.[step]', 'page=(sequence||thread)?.[step]')
 npc=sub(npc,'d.querySelector(".npc-talk-name").textContent=actor.name;', '''d.dataset.chime=String(!!page?.owl||!!page?.text?.match(/チリリッ|キリ、チリン|チリ、って/));
     currentName=page?.owl?"トキ":actor.name;
@@ -58,9 +58,21 @@ npc=sub(npc,'active=face.id;step=0;', 'resetConversation();\n    active=face.id;
 npc=sub(npc,'if(step===(sequence?.length??actors[active].lines.length)-1){','if(pendingChoices)return;\n    if(step===(sequence?.length??thread?.length??actors[active].lines.length)-1){')
 npc=sub(npc,'}else{step++;paint();}', '}else{remember();step++;paint();}')
 npc=sub(npc,'active=null;step=0;sequence=null;', 'resetConversation();active=null;step=0;sequence=null;')
+# A native close event can arrive after Escape and an immediate reopen.
+npc=sub(npc,'if(d.open&&sequence)return false;', 'if((d.open&&sequence)||pendingCompletion)return false;')
+npc=sub(npc,'dialog()?.addEventListener("close",()=>{','dialog()?.addEventListener("close",()=>{\n      if(dialog()?.open)return;')
 owl='<span class="magi-owl" role="img" aria-label="鍵を預かるマギ人形、トキ"><i></i><b></b></span>'
 html=sub(html,'<figure class="facility-npc-art"><img src="./assets/characters/noel-scene/',owl+'<figure class="facility-npc-art"><img src="./assets/characters/noel-scene/')
 html=sub(html,'<div class="npc-talk-body">',owl+'<ol class="talk-history" aria-label="この会話の履歴"></ol><section aria-label="コタマの返答" class="reply-tray"></section><div class="npc-talk-body">')
+html=sub(html,'type="button" data-npc-next aria-label="次へ"','type="button" autofocus data-npc-next aria-label="次へ"')
+npc=sub(npc,'page?.mood||expressions[step]||"normal"','page?.mood||(active==="serina"&&step===2?"normal":expressions[step])||"normal"')
+npc=sub(npc,'d.dataset.actor=active;','''if(active==="miruka"&&Number.isInteger(page?.pose)&&page.pose>=0&&page.pose<=5){
+      face.portrait="./assets/characters/miruka-scene-v2/miruka-P"+page.pose+".webp";
+    }
+    d.dataset.actor=active;''')
+eye='<button type="button" class="scene-hide" aria-keyshortcuts="H" aria-label="会話表示を隠す" title="会話表示を隠す（H）　クリックで元に戻す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg><kbd>H</kbd></button>'
+html=sub(html,'<div class="npc-talk-controls">','<div class="npc-talk-controls">'+eye)
+html=sub(html,'<ol class="talk-history"','<button class="scene-return" type="button" aria-label="会話表示を戻す" hidden></button><ol class="talk-history"')
 html=sub(html,'shop-shelf.js?v=20261222-miruka-v2','shop-shelf.js?v=20270101-lumiere')
 html=sub(html,'workshop-scene.js?v=20261222-workshop-gear-only','workshop-scene.js?v=20270101-lumiere')
 shelf=apply_shop_fallback((base/'shop-shelf.js').read_text())

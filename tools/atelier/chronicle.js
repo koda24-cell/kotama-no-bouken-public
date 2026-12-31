@@ -7,7 +7,7 @@
     if(!pool)return null;
     const i=visits.get(id)||0, tale=pool[i%pool.length];
     visits.set(id,i+1);
-    return [{text:tale.lead,mood:"normal"},{text:tale.prompt,options:tale.options,mood:id==="noel"?"worried":"happy"}];
+    return [{text:tale.lead,mood:"normal"},{text:tale.prompt,options:tale.options,pose:tale.pose,mood:id==="noel"?"worried":"happy"}];
   }
   function resetConversation(){
     const d=dialog();
@@ -16,6 +16,9 @@
     d.querySelector("[data-npc-next]").hidden=false;
     pendingChoices=null;thread=null;currentLine=currentName="";
     delete d.dataset.choosing;
+    delete d.dataset.scenery;
+    d.querySelector(".scene-return").hidden=true;
+    lastControl=null;
     delete d.dataset.chime;
   }
   function remember(speaker=currentName,text=currentLine,mine=false){
@@ -28,6 +31,7 @@
     const words=document.createElement("span");
     words.textContent=text;
     row.append(who,words);history.append(row);
+    followHistory=true;
     history.scrollTop=history.scrollHeight;
     if(!reducedUiEffects()){
       const offset=Math.min(row.offsetHeight+8,110);
@@ -47,7 +51,7 @@
     d.querySelector(".reply-tray").replaceChildren();
     delete d.dataset.choosing;
     remember();remember("コタマ",chosen[0],true);
-    thread.push({text:chosen[1],mood:"happy"});
+    thread.push({text:chosen[1],mood:"happy",pose:chosen[2]});
     step++;paint();
     d.querySelector("[data-npc-next]").focus({preventScroll:true});
   }
@@ -69,6 +73,11 @@
     });
   }
   document.addEventListener("keydown",e=>{
+    // Holding a key after a reply must not activate the newly focused ▼ or
+    // the talk button that regains focus when the native dialog closes.
+    if(e.repeat&&(e.key==="Enter"||e.code==="Space")&&(dialog()?.open||e.target.closest?.("[data-npc-talk]"))){
+      e.preventDefault();e.stopImmediatePropagation();return;
+    }
     if(!pendingChoices||!dialog()?.open||e.altKey||e.ctrlKey||e.metaKey)return;
     const options=[...dialog().querySelectorAll("[data-answer]")];
     if(options.length!==2)return;

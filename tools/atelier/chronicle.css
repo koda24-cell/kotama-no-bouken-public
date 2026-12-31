@@ -82,3 +82,41 @@ body:has(dialog[open]) #inn>.magi-owl,
   }
   #npc-talk-dialog[data-actor=noel]>.magi-owl {bottom:32%}
 }
+/* Choice controls disappear under the pointer. A second press must not
+   select the actor image or start an image drag on the illustrated scene. */
+#npc-talk-dialog[open],#npc-talk-dialog[open] :is(.npc-talk-body,.npc-talk-body *,.npc-talk-face,.reply-tray,.reply-tray button){
+  -webkit-user-select:none;user-select:none
+}
+#npc-talk-dialog[open] .npc-talk-face {-webkit-user-drag:none}
+#npc-talk-dialog[open] .talk-history {-webkit-user-select:text;user-select:text}
+#npc-talk-dialog[open] {
+  & .npc-talk-controls {align-items:center;gap:6px}
+  & .npc-talk-controls .scene-hide {
+    color:#f9eaca;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    font:500 13px/1 system-ui,sans-serif;opacity:.78;min-width:58px;min-height:38px;
+    background:none;border:none;box-shadow:none;outline-offset:0;padding:0 6px;
+    &:is(:hover,:focus-visible) {opacity:1;filter:drop-shadow(0 0 6px #ffc760);color:#ffda8f}
+    & kbd {font:inherit;border:1px solid #eddcb187;padding:.17em .28em;border-radius:2px}
+    & svg {display:block;width:21px;stroke-width:1.6;fill:none;stroke:currentColor}
+  }
+  & .scene-return[hidden] {display:none!important}
+  &[data-scenery] {
+    & .npc-talk-body>div,& .reply-tray,& .talk-history{visibility:hidden!important;pointer-events:none!important}
+    & .scene-return:not([hidden]) {position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:30;
+      outline:none!important;background:transparent!important;border:0!important;box-shadow:none!important;
+      padding:0;margin:0;cursor:pointer;transform:none!important}
+    & .scene-return::after,& .scene-return::before {content:none!important}
+  }
+}
+@media(min-width:900px) and (max-aspect-ratio:3/2) {
+  body.town-shell #npc-talk-dialog[open][data-choosing] .reply-tray {left:44%;width:min(32vw,400px)}
+  body.town-shell #npc-talk-dialog[open][data-choosing] .talk-history {width:23%;bottom:23%}
+}
+@media(max-width:899px),(max-height:540px) {
+  #npc-talk-dialog[open] .npc-talk-controls .scene-hide {display:none}
+}
+@media(min-width:900px) and (min-height:541px) {
+  body.town-shell:not([data-town-intro]):has(#npc-talk-dialog[open]) #npc-talk-dialog[open] .npc-talk-body>div {
+    padding-right:max(148px,8vw)!important
+  }
+}

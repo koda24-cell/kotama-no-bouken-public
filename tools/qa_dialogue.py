@@ -96,6 +96,7 @@ with sync_playwright() as pw:
     def answer(screen, actor, index, keyboard):
         save_shot = sum(r["actor"]==actor for r in report["conversations"])<2
         before = speak(screen, actor)
+        assert arrow.evaluate("(el) => el === document.activeElement"), ("unexpected focus", actor)
         greeting = finish()
         assert buttons.count() == 0
         assert arrow.is_visible()
@@ -132,13 +133,38 @@ with sync_playwright() as pw:
             assert dialog.is_visible() and buttons.count() == 2 and text() == question and log() == prior
         if not index and save_shot:
             shot(actor + "-question")
+            face=dialog.locator(".npc-talk-face")
+            origin=face.bounding_box()
+            dialog.locator(".scene-hide").click()
+            assert dialog.locator(".scene-return").is_visible() and speech.is_hidden()
+            assert history.is_hidden() and buttons.count()==0
+            assert face.bounding_box()==origin
+            if actor=="noel": shot(actor + "-view")
+            p.mouse.click(277,319)
+            assert dialog.is_visible() and speech.is_visible() and text()==question and buttons.count()==2
+            unchanged(before)
+            for k in ["Escape","Space","h"]:
+                p.keyboard.press("h")
+                assert speech.is_hidden()
+                p.keyboard.press(k)
+                assert dialog.is_visible() and speech.is_visible() and text()==question and buttons.count()==2
+                assert log()==prior
         if keyboard:
             if index:
                 p.keyboard.press("ArrowUp")
                 assert buttons.nth(index).evaluate("el=>el===document.activeElement")
-                p.keyboard.press("Space")
+                if actor=="noel":
+                    p.keyboard.down("Enter")
+                    for _ in range(4):
+                        p.keyboard.down("Enter")
+                    p.keyboard.up("Enter")
+                else:
+                    p.keyboard.press("Space")
             else:
                 p.keyboard.press("1")
+        elif actor=="miruka" and not index:
+            buttons.nth(index).dblclick(delay=35)
+            assert p.evaluate("getSelection().type!=='Range'")
         else:
             buttons.nth(index).click()
         next_line(question)
