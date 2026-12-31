@@ -3,6 +3,9 @@
 (() => {
   "use strict";
   const desktop = matchMedia("(min-width: 1000px) and (min-height: 601px)");
+  const reduceMotion = () => document.body.dataset.uiEffects === "reduced" ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const arrowRails = new WeakSet();
 
   // Each service gets its own outline at the same optical size. CSS paints the
   // brass and the focus glint; text and keyboard targets stay with the game.
@@ -25,6 +28,8 @@
     ["#economy-loan-button, #story-report-button, #economy-report-button, #command-report-button, #command-economy-report-button", "M3 5h18v14H3ZM3 6l9 7 9-7M3 18l6-7m6 0 6 7"]
   ];
   function enableArrows(rail, horizontal = false) {
+    if (!rail || arrowRails.has(rail)) return;
+    arrowRails.add(rail);
     const keys = horizontal ? ["ArrowLeft","ArrowRight"] : ["ArrowUp","ArrowDown"];
     rail.addEventListener("keydown", event => {
       if (!desktop.matches || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
@@ -43,6 +48,7 @@
   function placeSigns() {
     const rails = document.querySelectorAll("#town-service-menu,#guild-service-menu,#command-service-menu,#inn-service-menu,#shop-service-menu,#workshop-service-menu,#association .town-room-actions");
     rails.forEach(rail => enableArrows(rail));
+    enableArrows(document.getElementById("shop-category-tabs"), true);
     for (const [selector, path] of signs) {
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="black" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="' + path + '"/></svg>';
       const mask = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
@@ -89,9 +95,7 @@
       if (current === button) return;
       current = button;
       [name.textContent, note.textContent] = button ? describe(button.dataset.screen) : street;
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        note.animate([{opacity: .5, transform: "translateY(3px)"}, {opacity: 1, transform: "none"}], {duration: 145, easing: "ease-out"});
-      }
+      reveal(note, "translateY(3px)", 145);
     }
     function point(event) {
       if (!desktop.matches || document.body.hasAttribute("data-town-intro") || document.body.dataset.screen !== "town") return;
@@ -102,6 +106,74 @@
     nav.addEventListener("pointerleave", () => preview(null));
     nav.addEventListener("focusout", () => preview(null));
     nav.addEventListener("click", () => preview(null));
+    desktop.addEventListener("change", () => preview(null));
+    new MutationObserver(() => {
+      if (document.body.dataset.screen !== "town") preview(null);
+    }).observe(document.body, {attributes: true, attributeFilter: ["data-screen"]});
+  }
+
+  // Only a chosen control animates its own new contents. The underlying
+  // buttons never move and there is no overlay, timeout or deferred action.
+  function reveal(node, from, duration = 225) {
+    if (!node?.animate || !desktop.matches || reduceMotion() || !node.offsetHeight) return;
+    node.getAnimations().filter(animation => animation.id === "salon-switch")
+      .forEach(animation => animation.cancel());
+    node.animate([
+      {opacity: .54, transform: from, transformOrigin: "left center"},
+      {opacity: 1, transform: "none", transformOrigin: "left center"}
+    ], {id: "salon-switch", duration, easing: "cubic-bezier(.19,.76,.3,1)"});
+  }
+
+  function preparePanelMotion() {
+    const shop = document.getElementById("shop");
+    const bench = document.getElementById("training");
+    for (const root of [shop, bench]) {
+      if (!root) continue;
+      const commands = root === shop
+        ? "[data-shop-service=buy],[data-shop-service=sell],[data-category],.shop-shelf-product,[data-buyer-prev],[data-buyer-next]"
+        : "[data-training-character],[data-forge-mode]";
+      let frame;
+      root.addEventListener("click", event => {
+        const button = event.target.closest(commands);
+        if (!button || button.disabled || !desktop.matches || document.body.hasAttribute("data-town-intro") ||
+            (root === bench && document.body.dataset.trainingContext !== "workshop")) return;
+        const changed = button.getAttribute("aria-pressed") !== "true";
+        cancelAnimationFrame(frame);
+        // The base shop replaces its category and ledger buttons on choice.
+        // Reattach keyboard focus to their successor, never to a hidden rail.
+        frame = requestAnimationFrame(() => {
+          if (document.body.dataset.screen !== root.id || document.querySelector("dialog[open]")) return;
+          if (root === shop && !event.detail && !button.isConnected && document.activeElement === document.body) {
+            const target = button.matches("[data-category]") ? "#shop-category-tabs [aria-pressed=true]"
+              : button.matches("[data-buyer-prev]") ? "[data-buyer-prev]"
+              : button.matches("[data-buyer-next]") ? "[data-buyer-next]"
+              : ".shop-shelf-product[aria-pressed=true]";
+            root.querySelector(target)?.focus();
+          }
+          if (!changed || reduceMotion()) return;
+          const find = selector => root.querySelector(selector);
+          if (root === bench) {
+            const make = find("[data-salon-task=make]");
+            if (button.matches("[data-training-character]")) {
+              reveal(find(".training-ref-portrait"), "translateX(-7px)");
+              reveal(find(".training-ref-stats"), "translateX(6px)");
+              if (make) return; // Recipes are shared across party members.
+            }
+            reveal(find(".progression-grid"), "none", 185);
+            const section = make ? "first-child" : "last-child";
+            const art = find(".progression-grid > section:" + section + " .salon-weapon");
+            reveal(art, make ? "translateX(9px)" : "translateX(-9px)", 270);
+          } else {
+            if (!button.matches(".shop-shelf-product")) reveal(find(".shop-shelf"), "none", 195);
+            const detail = find(".shop-counter-detail");
+            reveal(detail, "none", 170);
+            reveal(detail?.querySelector(".shop-item:not([hidden]) h3, .shop-ledger-title"), "translateX(9px)");
+            detail?.querySelectorAll(".shop-item:not([hidden]) .shop-preview-track")
+              .forEach(track => reveal(track, "scaleX(.68)", 290));
+          }
+        });
+      }, true);
+    }
   }
 
   // The board on the background follows the very same count as the rail.
@@ -132,9 +204,34 @@
     after?.classList.add("salon-boost");
   }
 
+  // The game remains authoritative about availability. For a disabled
+  // action, feed the existing button hint the exact shortfall, if known.
+  function explainShortfall(button) {
+    if (!button.disabled || button.dataset.uiReason || button.dataset.unavailableReason) return;
+    const id = button.dataset.enhance;
+    const level = id ? (weaponLevels[id] || 0) + 1 : 0;
+    if (level > 5) return;
+    const spec = id ? {
+      cost: enhancementCosts[level],
+      needs: {[enhancementMaterials[id] || "slime_jelly"]: level}
+    } : recipes.find(recipe => recipe.id === button.dataset.craft);
+    if (!spec?.needs) return;
+    const missing = [];
+    for (const [key, count] of Object.entries(spec.needs)) {
+      const short = count - (materials[key] || 0);
+      if (short > 0) missing.push((materialNames[key] || key) + " ×" + short);
+    }
+    if (spec.cost > state.gold) missing.push((spec.cost - state.gold) + " G");
+    if (missing.length) {
+      button.dataset.salonReason = "不足　" + missing.join(" ・ ");
+      button.dataset.uiReason = button.dataset.salonReason;
+    }
+  }
+
   function showWeapon(button) {
     const id = button.dataset.enhance || button.dataset.craft;
     if (!id || typeof itemById !== "function") return;
+    explainShortfall(button);
     const item = itemById(id);
     if (!item) return;
     previewEnhancement(button, item);
@@ -169,12 +266,29 @@
       if (!desktop.matches) {
         content.querySelectorAll(".salon-forge-tabs, .salon-weapon, .salon-current").forEach(node => node.remove());
         content.querySelectorAll(".salon-boost").forEach(node => node.classList.remove("salon-boost"));
+        content.querySelectorAll("[data-salon-reason]").forEach(button => {
+          if (button.dataset.uiReason === button.dataset.salonReason) delete button.dataset.uiReason;
+          delete button.dataset.salonReason;
+        });
         const details = content.querySelector(".salon-materials");
         if (details) details.replaceWith(details.querySelector(".material-line"));
         delete content.dataset.salonTask;
         return;
       }
       if (content.querySelector(".salon-forge-tabs")) return;
+
+      enableArrows(panel.querySelector(".training-character-tabs"), true);
+      // Reuse the job-specific face positions from recruitment. A little
+      // extra breathing room keeps hair and chin inside the circular mask.
+      const face = panel.querySelector(".training-ref-portrait [data-appearance-character]");
+      const crop = window.kotamaFaceCrop?.[face?.dataset.appearanceCharacter];
+      if (face && crop) {
+        const [height, anchor, top] = crop;
+        face.classList.add("salon-portrait");
+        face.style.setProperty("--salon-zoom", height * .75 + "%");
+        face.style.setProperty("--salon-offset", top * .75 + 12.5 + "%");
+        face.style.setProperty("--salon-anchor", -anchor + "%");
+      }
 
       // renderProgressionPanel replaces the roster and recipes together.
       // Keep the selected task when the member changes or an action succeeds.
@@ -225,6 +339,7 @@
 
   function install() {
     placeSigns();
+    preparePanelMotion();
     prepareWorkshop();
     prepareStreet();
     prepareBoard();

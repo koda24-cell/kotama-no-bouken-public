@@ -139,17 +139,17 @@
     color:var(--folio-gold); letter-spacing:.12em; text-align:center; font:600 clamp(13px,1vw,17px)/2 var(--folio-serif);
     border-bottom:1px solid var(--folio-rule); padding:2px 2px 9px;
   }
-  body.town-shell .topbar #list-menu button {
-    width:100%; text-align:left; padding:8px 12px; min-height:clamp(40px,5dvh,57px) !important;
+  body.town-shell .topbar #list-button ~ #list-menu button:not([hidden]) {
+    display:flex; align-items:center; justify-content:flex-start; gap:.84em;
+    width:100%; text-align:left; padding:8px 10px; min-height:clamp(40px,5dvh,57px) !important;
     font:500 clamp(15px,1.11vw,20px)/1.45 var(--folio-serif); letter-spacing:.049em; color:#f4ebd9;
     background:transparent; box-shadow:none; border:0; border-radius:0; border-bottom:1px solid #e5bf8033;
   }
-  body.town-shell .topbar #list-menu button::before { width:.44em; height:.44em; }
-  body.town-shell .topbar #list-menu button:enabled:is(:hover,:focus-visible) {
+  body.town-shell .topbar #list-button ~ #list-menu button:enabled:is(:hover,:focus-visible) {
     color:#fff9df; text-shadow:0 0 10px #f8b65b80; border-bottom-color:var(--folio-gold);
     background:linear-gradient(90deg,#d79e4344,#c47d1b0a); box-shadow:inset 2px 0 #edce94;
   }
-  body.town-shell .topbar #list-menu button:enabled:is(:hover,:focus-visible)::before {
+  body.town-shell .topbar #list-button ~ #list-menu button:enabled:is(:hover,:focus-visible)::before {
     background:var(--folio-light); box-shadow:0 0 9px #ffb337;
   }
   body.town-shell #home #event-gallery:not([hidden]) {
@@ -298,8 +298,14 @@
   body[data-screen="home"] #field-inventory-dialog .field-formation-slots button strong {
     font:600 clamp(16px,1.25vw,23px)/1.35 var(--folio-serif); letter-spacing:.08em; color:var(--folio-light);
   }
-  body[data-screen="home"] #field-inventory-dialog .field-formation-art { height:clamp(60px,calc(31dvh - 116px),250px); }
-  body[data-screen="home"] #field-inventory-dialog .field-formation-art img { filter:drop-shadow(0 5px 10px #0108109c); }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-art {
+    position:relative; min-width:0; min-height:0; height:clamp(60px,calc(31dvh - 116px),250px);
+    grid-template:minmax(0,1fr) / minmax(0,1fr);
+  }
+  body[data-screen="home"] #field-inventory-dialog .field-formation-art img {
+    position:absolute; inset:0; object-fit:contain; object-position:center;
+    filter:drop-shadow(0 5px 10px #0108109c);
+  }
   /* Fine-line icons stay outside button text so translated labels and aria
      names continue to be owned by the existing handlers. */
   body[data-screen="home"] #field-inventory-items-tab { --folio-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.45' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M3 8L6 4H18L21 8V20H3ZM3 8H21M10 8V12H14V8M3 16H21'/%3E%3C/svg%3E"); }
@@ -322,7 +328,7 @@
     content:""; display:inline-block; vertical-align:middle; width:1.22em; height:1.22em; flex:none; transform:none; border:0;
     background-color:var(--folio-gold); mask:var(--folio-icon) center / contain no-repeat; box-shadow:none;
   }
-  body.town-shell .topbar #list-menu button::before { margin-bottom:.21em; }
+  body.town-shell .topbar #list-menu button::before { margin:0; }
   body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab]>nav button[aria-current=true]::before { background-color:#ffdf9d; }
 
   /* Adventurer profile: the vignette is behind the portrait. Its name and
@@ -332,12 +338,12 @@
     border:0; padding:0 !important; margin:0; min-height:0;
   }
   body[data-screen="home"] #field-inventory-dialog[open] .field-status-party { gap:4px; }
-  body[data-screen="home"] #field-inventory-dialog[open] .field-status-party button {
+  body[data-screen="home"] #field-inventory-dialog[open] #field-inventory-list .field-status-party button {
     padding:5px clamp(13px,1.7vw,30px); min-height:40px !important; border:0; border-bottom:1px solid #e9c99b50;
     background:transparent; color:#e5e9e9; box-shadow:none; font:500 clamp(15px,1.06vw,20px)/1.5 var(--folio-serif);
     letter-spacing:.05em; text-shadow:0 2px 6px #020b12;
   }
-  body[data-screen="home"] #field-inventory-dialog[open] .field-status-party button[aria-pressed=true] {
+  body[data-screen="home"] #field-inventory-dialog[open] #field-inventory-list .field-status-party button:is([aria-pressed=true],:hover,:focus-visible) {
     color:var(--folio-light) !important; border-color:var(--folio-gold) !important;
     background:var(--folio-glint); box-shadow:inset 0 -1px #eabc77;
   }
@@ -420,6 +426,18 @@
       #081a28 var(--folio-scene) center / cover no-repeat;
   }
   body.town-shell[data-screen="formation"] .game { grid-template-rows:minmax(0,1fr) auto; }
+  body.town-shell:is([data-screen="settings"],[data-screen="compendium"],[data-screen="achievements"],[data-screen="training"][data-training-context="skills"]) .game>.topbar {
+    padding-inline:clamp(20px,3.2vw,90px);
+    border:0 !important; border-radius:0 !important; box-shadow:none !important;
+    background:linear-gradient(180deg,#04111fc2,#0413225c 67%,transparent) !important;
+  }
+  body.town-shell:is([data-screen="settings"],[data-screen="compendium"],[data-screen="achievements"],[data-screen="training"][data-training-context="skills"]) .topbar :is(#list-button,#adventure-fullscreen,.gold-display) {
+    border:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important;
+    color:#ffefd1 !important; text-shadow:0 2px 6px #020912;
+  }
+  body.town-shell:is([data-screen="settings"],[data-screen="compendium"],[data-screen="achievements"],[data-screen="training"][data-training-context="skills"]) .topbar :is(#list-button,#adventure-fullscreen):is(:hover,:focus-visible,[aria-expanded="true"]) {
+    background:var(--folio-glint) !important; box-shadow:inset 0 -2px var(--folio-gold) !important;
+  }
   body.town-shell main > :is(#formation,#achievements,#settings,#compendium).active,
   body.town-shell[data-training-context="skills"] main > #training.active {
     padding:clamp(12px,2.5dvh,32px) clamp(20px,3.2vw,90px); background:transparent !important;
@@ -694,8 +712,13 @@
   body.town-shell #formation .fg-registration-dialog[open] .fg-registration-header strong {
     font:600 clamp(20px,1.65vw,32px)/1.5 var(--folio-serif); color:var(--folio-light); letter-spacing:.08em;
   }
+  body.town-shell #formation .fg-registration-header .folio-desk {
+    display:inline-block; color:var(--folio-gold); padding-right:1em; margin-right:1em;
+    border-right:1px solid var(--folio-rule); font-size:.75em; letter-spacing:.09em;
+    vertical-align:.08em;
+  }
   body.town-shell #formation .fg-recruit-dialog[open]:has(.fg-job-list) {
-    height:auto; width:min(1040px,88vw); max-height:89dvh; grid-template-rows:auto minmax(0,1fr); gap:6px;
+    height:fit-content; width:min(1040px,88vw); max-height:89dvh; grid-template-rows:auto minmax(0,auto); gap:6px;
   }
   body.town-shell #formation .fg-recruit-dialog .fg-recruit-body:has(.fg-job-list) {
     align-content:start; grid-template-rows:auto auto auto; gap:clamp(12px,2dvh,28px);
@@ -709,7 +732,26 @@
   body.town-shell #formation .fg-recruit-dialog .fg-job-card {
     padding:12px; gap:9px; justify-items:center; width:100%; max-width:240px; font-family:var(--folio-serif);
   }
-  body.town-shell #formation .fg-recruit-dialog .fg-face-frame { width:100%; height:clamp(105px,17dvh,190px); border-radius:0; }
+  body.town-shell #formation .fg-recruit-dialog .fg-face-frame {
+    width:100%; height:clamp(105px,17dvh,190px); border-radius:0;
+    background:radial-gradient(ellipse at 50% 60%,#ab845d55,transparent 68%);
+    mask-image:linear-gradient(0deg,transparent,#000 9%);
+  }
+  /* Different amounts of transparent padding surround each original
+     illustration. Align the eyes, leaving the full-size preview intact. */
+  body.town-shell #formation img[data-appearance-character="kotama"] { --face-height:182%; --face-x:53%; --face-top:-8%; }
+  body.town-shell #formation img[data-appearance-character="knight"] { --face-height:445%; --face-x:47%; --face-top:-34%; }
+  body.town-shell #formation img[data-appearance-character="healer"] { --face-height:480%; --face-x:49%; --face-top:-48%; }
+  body.town-shell #formation img[data-appearance-character="warrior"] { --face-height:340%; --face-x:43%; --face-top:-3%; }
+  body.town-shell #formation img[data-appearance-character="mage"] { --face-height:154%; --face-x:40%; --face-top:0%; }
+  body.town-shell #formation img[data-appearance-character="samurai"] { --face-height:198%; --face-x:56%; --face-top:-15%; }
+  body.town-shell #formation :is(#character-roster .character-art,#formation-gallery-rail .fg-slot-portrait,.fg-job-card .fg-face-frame)
+    >img[data-appearance-character] {
+    position:absolute; inset:var(--face-top,var(--fy,2%)) auto auto 50%; margin:0; padding:0;
+    width:auto !important; max-width:none !important; max-height:none !important;
+    height:var(--face-height,var(--fz,340%)) !important;
+    transform:translateX(calc(-1 * var(--face-x,var(--fx,50%))));
+  }
   body.town-shell #formation .fg-recruit-dialog :is(.fg-job-card,.fg-look-card,.fg-personality-card):is(.is-selected,:hover,:focus-visible) {
     border-color:#efc57c; background:var(--folio-glint); box-shadow:inset 0 -2px #efc57c;
   }
@@ -730,13 +772,13 @@
     padding:0; gap:0; align-self:start; max-height:100%; background:linear-gradient(95deg,#081625a8,transparent);
     border:0; box-shadow:none; border-radius:0; text-shadow:0 1px 6px #0009;
   }
-  body.town-shell :is(#settings.active .settings-rail,#compendium.active .compendium-categories) button {
+  body.town-shell :is(#settings.active .settings-rail,#compendium.active #compendium-categories) button {
     border:0; border-radius:0; border-bottom:1px solid var(--folio-rule); background:transparent;
     box-shadow:none; color:#f4f0e2; text-shadow:0 1px 5px #020913;
     padding:11px clamp(9px,1vw,19px); min-height:clamp(45px,6.7dvh,66px) !important;
-    font:600 clamp(15px,1.17vw,23px)/1.38 var(--folio-serif); letter-spacing:.045em;
+    font:600 calc(clamp(15px,1.18vw,22px) + var(--folio-step))/1.38 var(--folio-serif); letter-spacing:.045em;
   }
-  body.town-shell :is(#settings.active .settings-rail,#compendium.active .compendium-categories) button:is([aria-pressed=true],:hover,:focus-visible) {
+  body.town-shell :is(#settings.active .settings-rail,#compendium.active #compendium-categories) button:is([aria-pressed=true],:hover,:focus-visible) {
     background:linear-gradient(90deg,#cd99495c,#be955020); color:#fff0c8; border-color:var(--folio-gold);
     box-shadow:inset 2px 0 var(--folio-gold);
   }
@@ -802,6 +844,12 @@
     padding:8px; gap:6px; border:1px solid #d6b37355; border-radius:1px; background:radial-gradient(circle,#344a597d,#081b296e);
     box-shadow:none; color:#edf1ea; font-size:clamp(13px,1.04vw,19px);
   }
+  body.town-shell #compendium.active .compendium-art {
+    position:relative; min-width:0; grid-template:minmax(0,1fr) / minmax(0,1fr);
+  }
+  body.town-shell #compendium.active .compendium-art img {
+    position:absolute; inset:0; height:100%; width:100%; object-fit:contain;
+  }
   body.town-shell #compendium.active #compendium-list .compendium-card:is([aria-pressed=true],:hover,:focus-visible) {
     background:var(--folio-glint); color:#ffecbd; border-color:var(--folio-gold); box-shadow:inset 0 -2px var(--folio-gold);
   }
@@ -862,8 +910,6 @@
     border-color:var(--folio-light); background:var(--folio-focus);
   }
   body.town-shell #settings.active .settings-row-label :is(span,strong),
-  body.town-shell #settings.active .settings-rail button,
-  body.town-shell #compendium.active .compendium-categories button,
   body.town-shell #achievements.active #achievement-list .achievement-copy>strong,
   body.town-shell #field-inventory-dialog[open][data-menu-tab]>nav button {
     font-size:calc(clamp(15px,1.18vw,22px) + var(--folio-step));
@@ -909,17 +955,32 @@
     body[data-screen="home"] #field-inventory-dialog[open][data-menu-tab]>nav button { gap:.32em; letter-spacing:.03em; }
   }
   @media (prefers-reduced-motion:no-preference) {
+    /* Screen and dialog entrances belong to the shared city layer. Reveal
+       only the newly rendered detail, leaving the controls under the pointer. */
     body.town-shell:not([data-ui-effects="reduced"]) :is(
-      #list-menu:not([hidden]),#event-gallery:not([hidden]),#formation .fg-registration-dialog[open],
-      #save-dialog:not([hidden]) .game-dialog-panel,#load-dialog:not([hidden]) .game-dialog-panel,
-      #settings [data-settings-panel]:not([hidden]),#compendium-details>.compendium-feature,#formation #selected-party .selected-character
+      #list-menu:not([hidden]),#event-gallery:not([hidden]),#formation .fg-board-message,
+      #formation .fg-recruit-steps .is-current,#compendium-details details[open]>p
+    ),
+    body[data-screen="home"]:not([data-ui-effects="reduced"]) #field-inventory-list :is(
+      .field-item-inline-detail,.field-formation-slots [aria-pressed="true"] .field-formation-art
+    ) {
+      animation:folio-arrive .2s cubic-bezier(.2,.74,.25,1);
+    }
+    body.town-shell:not([data-ui-effects="reduced"]) :is(
+      #settings [data-settings-panel]:not([hidden]),#compendium-details>.compendium-feature,
+      #compendium-details>.compendium-stats,#formation #selected-party .fg-detail
     ),
     body[data-screen="home"]:not([data-ui-effects="reduced"]) #field-status-detail .field-status-info,
-    body[data-screen="start-select"]:not([data-ui-effects="reduced"]) .opening-select-panel {
-      animation:folio-arrive .22s cubic-bezier(.2,.74,.25,1) both;
+    body[data-screen="home"]:not([data-ui-effects="reduced"]) #field-inventory-list>:is(h3,h4,p,label,.field-audio-settings),
+    body[data-screen="home"]:not([data-ui-effects="reduced"]) #field-skill-options>*,
+    body[data-screen="home"]:not([data-ui-effects="reduced"]) [data-menu-tab="field-inventory-items-tab"] #field-inventory-list,
+    body:not([data-ui-effects="reduced"]) :is(.town-shell[data-training-context="skills"] #training,[data-screen="home"] #field-inventory-dialog)
+      #progression-panel :is(.training-ref-detail-scroll,.training-ref-content) {
+      animation:folio-detail .21s cubic-bezier(.2,.74,.25,1);
     }
+    body.town-shell:not([data-ui-effects="reduced"]) #formation #selected-party .character-art img,
     body[data-screen="home"]:not([data-ui-effects="reduced"]) #field-status-detail .field-status-art img {
-      animation:folio-portrait .26s cubic-bezier(.2,.74,.25,1) both;
+      animation:folio-portrait .26s cubic-bezier(.2,.74,.25,1);
     }
     body.town-shell:not([data-ui-effects="reduced"]) :is(#list-menu,#field-inventory-dialog,#settings,#achievements,#compendium,#formation) button,
     body[data-screen="start-select"]:not([data-ui-effects="reduced"]) #start-select button {
@@ -927,5 +988,6 @@
     }
   }
 }
-@keyframes folio-arrive { from { opacity:.15; translate:0 6px; } to { opacity:1; translate:0 0; } }
-@keyframes folio-portrait { from { opacity:.22; translate:13px 0; } to { opacity:1; translate:0 0; } }
+@keyframes folio-arrive { from { opacity:.42; translate:0 6px; } }
+@keyframes folio-detail { from { opacity:.54; translate:7px 0; } }
+@keyframes folio-portrait { from { opacity:.43; translate:13px 0; } }

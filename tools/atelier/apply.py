@@ -27,14 +27,18 @@ scene=between(scene,'  function onIdle(){','  const activity=',read('idle.js'))
 scene=sub(scene,'name,symbol,title,detail','name,title,detail')
 scene=sub(scene,'d.querySelector(".rest-symbol").textContent=symbol;','')
 scene=sub(sub(scene,'"night","☾",','"night",'),'"morning","☀",','"morning",')
+scene=sub(scene,'reduced=matchMedia("(prefers-reduced-motion: reduce)").matches','reduced=reducedUiEffects()')
 scene+='\n'+read('salon.js')+'\n'+read('ledger.js')
 html=(base/'index.html').read_text()
 assert html.count('20261231-inn-workshop')==3
 html=html.replace('20261231-inn-workshop','20270101-lumiere')
+html=sub(html,'Dungeon Dawner ｜ 迷宮都市ルミエール','Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール')
 sheet='\n'.join(read(n+'.css') for n in ['salon','ledger','lumiere'])
 html=sub(html,'</body>','<style id="lumiere-city">\n'+sheet+'\n</style>\n</body>')
 script=(base/'script.js').read_text()
 script=between(script,'    $("home-chapter-progress").textContent =','  }\n  const box=$("home-party")',read('route.js'))
+script=between(script,'function animateTownTravel(el,from,to){','// Navigation-only location caption',read('travel.js'))
+script=sub(script,'window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?90:380','reducedUiEffects()?0:265')
 for name,s in [('script.js',script),('facility-scene.js',scene),('npc-portraits.js',npc),('index.html',html)]:
     (base/name).write_text(s,encoding="utf-8")
 image='assets/ui/inn-celestial.webp'

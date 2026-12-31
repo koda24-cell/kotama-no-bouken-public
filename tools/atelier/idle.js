@@ -8,7 +8,7 @@
       line&&!line.closest("[hidden]")&&line.getClientRects().length&&getComputedStyle(line).visibility==="visible";
     if(!visible())return;
     const original=line.textContent;
-    const motion=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion=!reducedUiEffects();
     const reveal=()=>{
       if(!visible()||line.textContent!==original)return;
       idleFired=true;

@@ -9,6 +9,24 @@
     const list = byId('list-menu');
     const desktop = matchMedia('(min-width:900px) and (min-height:540px)');
     if (!gallery || !toggle || !menu || !list) return;
+    // Separate the desk name from the task with a hairline, including when
+    // the Japanese webfont has no full-width vertical bar. The dialog's
+    // original accessible name and the recruitment controls are unchanged.
+    const formation = byId('formation');
+    if (formation) new MutationObserver(records => {
+      if (!desktop.matches || document.body.dataset.screen !== 'formation') return;
+      for (const record of records) for (const el of record.addedNodes) {
+        if (!el.matches?.('dialog.fg-registration-dialog')) continue;
+        const title = el.querySelector('.fg-registration-header strong');
+        if (!title || title.children.length) continue;
+        const [desk, task] = title.textContent.split('｜');
+        if (!desk || !task) continue;
+        const label = document.createElement('span');
+        label.className = 'folio-desk';
+        label.textContent = desk;
+        title.replaceChildren(label, ' ' + task);
+      }
+    }).observe(formation, {childList:true});
     function closeGallery() {
       if (gallery.hidden || document.body.dataset.screen !== 'home') return;
       toggle.click();
@@ -71,12 +89,19 @@
       } else if (screen === 'compendium') {
         parent = target.closest('#compendium-list');
         if (parent && down) stride = getComputedStyle(parent).gridTemplateColumns.split(' ').length;
+        if (!parent && down) parent = target.closest('#compendium-categories');
       }
       if (!parent) return;
       const choices = [...parent.querySelectorAll(':scope>button:enabled')].filter(b => b.getClientRects().length);
       if (!choices.length) return;
       const current = choices.indexOf(target);
-      const index = current < 0 ? (direction === 1 ? 0 : choices.length - 1) : current + direction * stride;
+      let index = current < 0 ? (direction === 1 ? 0 : choices.length - 1) : current + direction * stride;
+      // Stay in the same column when the final row has fewer cards.
+      if (current >= 0 && stride > 1) {
+        const column = current % stride;
+        if (index >= choices.length) index = column;
+        if (index < 0) index = column + Math.floor((choices.length - 1 - column) / stride) * stride;
+      }
       const next = choices[(index + choices.length) % choices.length];
       if (!next) return;
       e.preventDefault();

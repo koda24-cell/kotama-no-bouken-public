@@ -153,7 +153,7 @@ jobs:
           python3 tools/qa_desktop.py || ret=1
           python3 tools/qa_salon.py || ret=1
           python3 tools/qa_ledger.py || ret=1
-          echo "Desktop scenes captured."
+          python3 tools/qa_motion.py || ret=1
           exit "$ret"
       - uses: actions/upload-artifact@v4
         if: always()

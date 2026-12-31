@@ -8,6 +8,7 @@ out = Path("atelier-qa")
 out.mkdir(exist_ok=True)
 screens = {}
 errors = []
+motion = []
 with sync_playwright() as play:
     executable = os.environ.get("CHROMIUM_EXECUTABLE")
     browser = play.chromium.launch(headless=True, **({"executable_path": executable} if executable else {}), args=["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"])
@@ -34,6 +35,12 @@ with sync_playwright() as play:
         page.goto("http://127.0.0.1:8765/?skipOpening=1", wait_until="domcontentloaded", timeout=60000)
         page.wait_for_function("()=>typeof showScreen==='function' && document.body.dataset.screen==='home'",timeout=30000)
         candidate = bool(page.locator("#lumiere-city").count())
+        if candidate:
+            page.on("console", lambda msg: motion.append(msg.text) if msg.text.startswith("folio-") else None)
+            page.evaluate("""() => document.addEventListener('animationstart', e => {
+              if (e.animationName.startsWith('folio-'))
+                console.debug(e.animationName, document.body.dataset.screen, e.target.className || e.target.id);
+            })""")
         page.evaluate("""()=>{
           fieldState.flags[TOWN_INTRO.complete]=true;
           state.firstStageStarted=true;
@@ -83,6 +90,17 @@ with sync_playwright() as play:
         assert page.locator("[data-status-id=knight]").first.get_attribute("aria-pressed")=="true"
         shot("status-knight", "#field-status-detail")
         if candidate:
+            def portrait_motion():
+                return page.locator("#field-status-detail .field-status-art img").first.evaluate(
+                    "el=>getComputedStyle(el).animationName.includes('folio-portrait')")
+            assert portrait_motion()
+            page.emulate_media(reduced_motion="reduce")
+            assert not portrait_motion()
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("document.body.dataset.uiEffects='reduced'")
+            assert not portrait_motion()
+            page.evaluate("document.body.dataset.uiEffects=uiEffects")
+            assert portrait_motion()
             page.locator("#field-inventory-status-tab").focus()
             page.keyboard.press("ArrowRight")
             assert page.locator("#field-inventory-skills-tab").get_attribute("aria-current")=="true"
@@ -140,5 +158,5 @@ with sync_playwright() as play:
         page.screenshot(path=str(out/"ledger-failure.png"), timeout=15000)
         raise
     finally:
-        (out / "ledger-results.json").write_text(json.dumps({"screens":screens,"errors":errors},ensure_ascii=False,indent=2))
+        (out / "ledger-results.json").write_text(json.dumps({"screens":screens,"errors":errors,"motion":sorted(set(motion))},ensure_ascii=False,indent=2))
         browser.close()

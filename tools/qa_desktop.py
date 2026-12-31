@@ -25,6 +25,14 @@ with sync_playwright() as p:
  page.locator('#start-button').hover()
  snap('home-hover')
  page.mouse.move(2,2)
+ page.evaluate("""()=>{
+   fieldState.flags['floor:1-0']=true;
+   fieldState.flags['floor:1-1']=true;
+   showScreen('home');
+ }""")
+ assert page.locator('#home .city-trail i.visited').count()==2
+ snap("home-progress")
+ page.evaluate("""()=>{delete fieldState.flags['floor:1-0'];delete fieldState.flags['floor:1-1']}""")
  page.evaluate("showScreen('opening')")
  snap("title")
  result={}

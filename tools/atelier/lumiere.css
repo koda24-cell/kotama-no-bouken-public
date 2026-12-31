@@ -76,6 +76,7 @@ body #inn-rest-dialog[open] {
   #inn-rest-dialog[open] :is(.rest-symbol,.rest-scene)::before,
   #inn-rest-dialog[open] .rest-symbol::after {transition:none!important}
 }
+#home .city-split {display:inline-block;width:1px; height:.9em; background:linear-gradient(transparent,#ffe3ac 20% 80%,transparent); opacity:.85}
 #home .city-trail {display:none}
 #home .city-purpose::before {content:" ／ "}
 
@@ -165,3 +166,40 @@ body #inn-rest-dialog[open] {
     & #home-party .home-member-label {font-size:clamp(13px,.88vw,16px);text-shadow:0 1px 3px #020811,0 1px 9px #020812}
   }
 }
+/* City transitions never intercept the next interaction. Dialogs retain
+   native focus behaviour and their existing centring transform. */
+@keyframes lumiere-travel {
+  from{opacity:0}
+  70%,100%{opacity:1}
+}
+@keyframes lumiere-unfold {
+  from{opacity:.12;translate:0 8px}
+  to{opacity:1;translate:0 0}
+}
+@keyframes lumiere-lift {
+  from{opacity:.2;translate:9px 0}
+  to{opacity:1;translate:0 0}
+}
+@keyframes lumiere-dim {from{opacity:0}to{opacity:1}}
+@keyframes lumiere-glint {from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@keyframes lumiere-seal {from{opacity:.3;scale:.945}to{opacity:1;scale:1}}
+@media(prefers-reduced-motion:no-preference) {
+  body:not([data-ui-effects=reduced]):is(.town-shell,[data-screen=opening],[data-screen=start-select]) {
+    & #town-location-curtain:not([hidden]){animation:lumiere-travel .265s ease both}
+    & :is(#save-dialog,#load-dialog,#skill-upgrade-dialog):not([hidden]) .game-dialog-panel,
+    & dialog[open]:not(#inn-rest-dialog,#npc-talk-dialog,#opening-movie-dialog,#retreat-dialog) {
+      animation:lumiere-unfold .18s cubic-bezier(.21,.76,.28,1);
+    }
+    & dialog[open]:not(#inn-rest-dialog,#opening-movie-dialog,#retreat-dialog)::backdrop {
+      animation:lumiere-dim .16s ease-out;
+    }
+    & #npc-talk-dialog[open] .npc-talk-face {animation:lumiere-lift .245s cubic-bezier(.16,.77,.29,1)}
+    & #opening.active .opening-title-logo {animation:lumiere-seal .56s ease-out}
+    & #opening.active #opening-start:is(:hover,:focus-visible)::after {animation:lumiere-glint .58s ease-out}
+    & #home.active #home-party .home-party-portraits {animation:lumiere-dim .27s ease-out}
+    & #story-event[data-town-intro-dialogue]:not([hidden]) .story-event-text {animation:lumiere-dim .22s ease-out}
+  }
+}
+body[data-ui-effects=reduced] #inn-rest-dialog[open] :is(.rest-scene,.rest-symbol)::before,
+body[data-ui-effects=reduced] #inn-rest-dialog[open] .rest-symbol::after {transition:none!important}
+body[data-ui-effects=reduced] :is(#inn-rest-dialog,#inn-rest-dialog .rest-scene,#npc-talk-dialog[open] .npc-talk-body>div){animation:none!important}

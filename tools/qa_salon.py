@@ -1,5 +1,6 @@
 """PC visual regression, in an isolated, disposable browser session."""
 import json
+import os
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -9,7 +10,7 @@ out.mkdir(exist_ok=True)
 errors, metrics = [], {}
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(headless=True, args=[
+    browser = pw.chromium.launch(headless=True, executable_path=os.getenv("CHROMIUM_EXECUTABLE"), args=[
         "--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="ja-JP")
     page.set_default_timeout(8000)
@@ -41,6 +42,15 @@ with sync_playwright() as pw:
         page.locator(selector).first.click()
         page.mouse.move(670, 605)
 
+    def switch_motion(root):
+        # The selection updates synchronously. Sample its first paint while
+        # the controls are already clickable, not at the end of an animation.
+        return page.evaluate("""s=>new Promise(done=>requestAnimationFrame(()=>{
+          const work=document.querySelector(s);
+          done(work.getAnimations({subtree:true}).filter(a=>a.id==="salon-switch")
+            .map(a=>({target:a.effect.target.className, ms:a.effect.getTiming().duration})));
+        }))""", root)
+
     try:
         page.goto("http://127.0.0.1:8765/?skipOpening=1", wait_until="domcontentloaded", timeout=60000)
         page.wait_for_function("()=>typeof showScreen==='function' && document.body.dataset.screen==='home'", timeout=30000)
@@ -57,6 +67,11 @@ with sync_playwright() as pw:
           showScreen('home');
         }""")
         show("town", "#town-service-menu")
+        page.evaluate("economyLedger.firstStayed=false")
+        page.locator("#town-service-menu button[data-screen=inn]").hover()
+        assert "無料" in page.locator(".town-street-line p").inner_text()
+        page.mouse.move(670, 605)
+        page.evaluate("economyLedger.firstStayed=true")
         page.locator("#town-service-menu button[data-screen=inn]").hover()
         shot("town-hover", "#town-service-menu")
         assert page.evaluate("""()=>{
@@ -69,6 +84,10 @@ with sync_playwright() as pw:
         page.keyboard.press("ArrowDown")
         assert page.evaluate("()=>document.activeElement.dataset.screen==='association'")
         show("training", "#progression-panel")
+        page.locator("#progression-panel [data-training-character=kotama]").focus()
+        page.keyboard.press("ArrowRight")
+        assert page.evaluate("""()=>!!document.activeElement.dataset.trainingCharacter &&
+                          document.activeElement.dataset.trainingCharacter!=="kotama" """)
         assert page.evaluate("""()=>{
           const id=document.querySelector('#progression-panel [data-enhance]').dataset.enhance;
           const text=weaponEnhancementEffectText(itemById(id),weaponLevels[id]||0);
@@ -77,10 +96,18 @@ with sync_playwright() as pw:
         click("#progression-panel [data-training-character=mage]")
         shot("training-mage", "#progression-panel [data-training-character=mage][aria-pressed=true]")
         click("#progression-panel [data-training-character=kotama]")
-        click("#progression-panel button[data-forge-mode=make]")
+        page.locator("#progression-panel button[data-forge-mode=enhance]").focus()
+        page.keyboard.press("ArrowRight")
+        assert page.evaluate("()=>document.activeElement.dataset.forgeMode==='make'")
+        page.keyboard.press("Enter")
+        metrics["craft_motion"] = switch_motion("#progression-panel")
+        assert metrics["craft_motion"]
         shot("training-craft", "#progression-panel .progression-grid>section:first-child")
         assert not page.locator("#progression-panel .progression-grid>section:last-child").is_visible()
+        page.emulate_media(reduced_motion="reduce")
         click("#progression-panel button[data-forge-mode=enhance]")
+        assert not switch_motion("#progression-panel")
+        page.emulate_media(reduced_motion="no-preference")
         assert page.locator("#progression-panel .progression-grid>section:last-child").is_visible()
         show("guild", "#guild-service-menu")
         click("#guild [data-guild-document=registration]")
@@ -103,8 +130,17 @@ with sync_playwright() as pw:
         shot("storage", "#inn-storage-dialog[open]")
         dismiss()
         show("shop", "#shop-service-menu")
-        click("#shop-service-menu [data-shop-service=buy]")
+        page.locator("#shop-service-menu [data-shop-service=buy]").click()
+        metrics["shop_motion"] = switch_motion("#shop-items")
+        assert metrics["shop_motion"]
+        page.mouse.move(670, 605)
         shot("shop-buy", "#shop-items .shop-shelf")
+        page.locator("#shop-category-tabs [data-category=weapon]").focus()
+        page.keyboard.press("ArrowRight")
+        assert page.evaluate("""()=>!!document.activeElement.dataset.category &&
+                           document.activeElement.dataset.category!=="weapon" """)
+        page.keyboard.press("ArrowLeft")
+        assert page.evaluate("()=>document.activeElement.dataset.category==='weapon'")
         # Check both transaction paths against the game's own values. Only
         # the disposable Playwright context ever receives this test profile.
         first = "#shop-items .shop-item:not([hidden])"
@@ -128,6 +164,10 @@ with sync_playwright() as pw:
         page.wait_for_function("()=>!document.querySelector('#kotama-choice-dialog')")
         assert page.evaluate("id=>inventory[id]||0",item) == before[1]
         metrics["trade_checked"] = item
+        page.set_viewport_size({"width": 1024, "height": 640})
+        click("#shop-service-menu [data-shop-service=buy]")
+        shot("shop-laptop", "#shop-items .shop-shelf")
+        page.locator(buy).first.click(trial=True)
         page.set_viewport_size({"width": 1918, "height": 936})
         page.evaluate("""()=>{
           state.gold=600;
@@ -153,10 +193,31 @@ with sync_playwright() as pw:
         assert page.evaluate("id=>[state.gold,weaponLevels[id]||0]", enhanced) == [prior[0]-prior[2],prior[1]+1]
         click("#progression-panel button[data-forge-mode=make]")
         crafted = page.locator("#progression-panel [data-craft]").first.get_attribute("data-craft")
-        prior = page.evaluate("id=>[state.gold,inventory[id]||0,recipes.find(r=>r.id===id).cost]", crafted)
-        click("#progression-panel [data-craft]")
-        assert page.evaluate("id=>[state.gold,inventory[id]||0]", crafted) == [prior[0]-prior[2],prior[1]+1]
+        # The first craft awards the weapon_smith achievement immediately.
+        # Test that reward separately from the ordinary repeat craft charge.
+        assert page.evaluate("()=>!achievementUnlocked.weapon_smith && !economyLedger.tab")
+        reward = page.evaluate("()=>achievementDefinitions.find(a=>a.id==='weapon_smith').reward")
+        metrics["craft_balances"] = []
+        for bonus in [reward, 0]:
+            prior = page.evaluate("""id=>{
+              const recipe=recipes.find(r=>r.id===id);
+              const remaining=Object.entries(recipe.needs).map(([key,n])=>[key,materials[key]-n]);
+              return [state.gold,inventory[id]||0,recipe.cost,remaining];
+            }""", crafted)
+            click(f'#progression-panel [data-craft="{crafted}"]')
+            after = page.evaluate("""id=>[state.gold, inventory[id]||0, achievementUnlocked.weapon_smith,
+              Object.keys(recipes.find(r=>r.id===id).needs).map(key=>[key,materials[key]])]""", crafted)
+            metrics["craft_balances"].append({"before":prior[0], "cost":prior[2], "bonus":bonus, "after":after[0]})
+            assert after == [prior[0]-prior[2]+bonus, prior[1]+1, True, prior[3]], (prior, after)
         metrics["workshop_checked"] = [enhanced,crafted]
+        page.set_viewport_size({"width": 1024, "height": 640})
+        page.locator("#progression-panel [data-craft]").last.scroll_into_view_if_needed()
+        shot("recipes-laptop", "#progression-panel")
+        assert page.evaluate("""()=>{
+          const nodes=document.querySelectorAll("#progression-panel [data-craft]");
+          const button=nodes[nodes.length-1], box=button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+        }""")
         assert not errors, errors
     except Exception:
         page.screenshot(path=str(out / "salon-failure.png"))
