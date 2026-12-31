@@ -30,12 +30,12 @@ scene=sub(scene,'name,symbol,title,detail','name,title,detail')
 scene=sub(scene,'d.querySelector(".rest-symbol").textContent=symbol;','')
 scene=sub(sub(scene,'"night","☾",','"night",'),'"morning","☀",','"morning",')
 scene=sub(scene,'reduced=matchMedia("(prefers-reduced-motion: reduce)").matches','reduced=reducedUiEffects()')
-scene+='\n'+read('salon.js')+'\n'+read('ledger.js')
+scene+='\n'+read('salon.js')+'\n'+read('ledger.js')+'\n'+read('ledger-refine.js')
 html=(base/'index.html').read_text()
 assert html.count('20261231-inn-workshop')==3
 html=html.replace('20261231-inn-workshop','20270101-lumiere')
 html=sub(html,'Dungeon Dawner ｜ 迷宮都市ルミエール','Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール')
-sheet='\n'.join(read(n+'.css') for n in ['salon','ledger','lumiere','chronicle'])
+sheet='\n'.join(read(n+'.css') for n in ['salon','ledger','lumiere','chronicle','counter','ledger-refine'])
 html=sub(html,'</body>','<style id="lumiere-city">\n'+sheet+'\n</style>\n</body>')
 script=(base/'script.js').read_text()
 script=between(script,'    $("home-chapter-progress").textContent =','  }\n  const box=$("home-party")',read('route.js'))
@@ -46,10 +46,9 @@ from inn import inject
 npc,scene,script,html=apply_voices(npc,scene,script,html)
 npc,scene,script,html=inject(npc,scene,script,html,json.loads(read("choices.json")),read("chronicle.js"))
 npc=sub(npc,'page=sequence?.[step]', 'page=(sequence||thread)?.[step]')
-npc=sub(npc,'d.querySelector(".npc-talk-name").textContent=actor.name;', '''d.dataset.chime=String(!!page?.owl||!!page?.text?.match(/チリリッ/));
+npc=sub(npc,'d.querySelector(".npc-talk-name").textContent=actor.name;', '''d.dataset.chime=String(!!page?.owl||!!page?.text?.match(/チリリッ|キリ、チリン|チリ、って/));
     currentName=page?.owl?"トキ":actor.name;
-    d.querySelector(".npc-talk-name").textContent=currentName;
-    d.querySelector(".npc-talk-face").alt=actor.name;''')
+    d.querySelector(".npc-talk-name").textContent=currentName;''')
 npc=sub(npc,'textContent=actor.facility;', 'textContent=page?.owl?"マギ人形":actor.facility;')
 npc=sub(npc,'if(!sequence&&step===0', 'if(!sequence&&!thread&&step===0')
 npc=sub(npc,'const lineEl=d.querySelector', 'currentLine=line;\n    const lineEl=d.querySelector')
@@ -65,8 +64,19 @@ html=sub(html,'<div class="npc-talk-body">',owl+'<ol class="talk-history" aria-l
 html=sub(html,'shop-shelf.js?v=20261222-miruka-v2','shop-shelf.js?v=20270101-lumiere')
 html=sub(html,'workshop-scene.js?v=20261222-workshop-gear-only','workshop-scene.js?v=20270101-lumiere')
 shelf=apply_shop_fallback((base/'shop-shelf.js').read_text())
-shelf=sub(shelf,'title:action+"の確認",message,accept:', 'title:action+"の確認",message:message+"\\nミルカ「お主、これでよいな？」",accept:')
-script=sub(script,'+" Gで売却しますか？"', '+" G\\nミルカ「この値で買い取るが、よいかの？」"')
+shelf=sub(shelf,'function shopConfirm(message, trigger, action = "確定")','function shopConfirm(message, trigger, action = "確定", cost = 0, key)')
+shelf=sub(shelf,'return kotamaAskChoice({title:action+"の確認",message,accept:action+"する",danger:true});',
+  'return confirmAtCounter({title:action+"の確認",message,accept:action+"する",danger:true}, {place:"buy",difference:-cost,key,words:"ミルカ「お主、これでよいな？」"});')
+shelf=sub(shelf,'trigger, "購入") &&','trigger, "購入", cost, key) &&')
+script=sub(script,'const message=x.name+" ×"+n+" を "+total+" Gで売却しますか？";if(!await kotamaAskChoice({title:"売却の確認",message,accept:"売却する",danger:true}))return;',
+  '''const message=x.name+" ×"+n+"　／　"+total.toLocaleString("ja-JP")+" G";
+ const repay=KotamaReleaseScope.limited?Math.min(economyLedger.tab,total):0;
+ if(!await confirmAtCounter({title:"売却の確認",message,accept:"売却する",danger:true},
+    {place:"sell",key:x.id,difference:total-repay,account:repay?"組合への返済　−"+repay+" G":"",
+      words:total?"ミルカ「この値で買い取るが、よいかの？」":"ミルカ「この品は引き取りだけじゃ。銭は出せぬぞ？」"}))return;''')
+script=sub(script,'kotamaAskChoice({title:"宿泊の確認",message:stayMessage,accept:"宿泊する",danger:true})',
+   'confirmAtCounter({title:"宿泊の確認",message:stayMessage,accept:"宿泊する",danger:true}, {place:"inn",difference:q.tab-q.price,words:!economyLedger.firstStayed?"ノエル「今夜は、うちのおごり……。ほら、鍵だよ」":"ノエル「トキ、いつものお部屋……お願いねぇ」"})')
+script+='\n'+read('counter.js')
 work=(base/'workshop-scene.js').read_text()
 # The first-visit tutorial is owned by facility-scene. Never synthesize a talk click on entry.
 work='/* The forge opens on request. Skill progression retains its own routes. */\n'+work[work.index('(() => {'):work.index('  let wasTraining')]+'})();\n'

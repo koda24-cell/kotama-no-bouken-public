@@ -93,7 +93,8 @@ with sync_playwright() as pw:
           return value && value!==previous;
         }""", arg=previous)
 
-    def answer(screen, actor, index):
+    def answer(screen, actor, index, keyboard):
+        save_shot = sum(r["actor"]==actor for r in report["conversations"])<2
         before = speak(screen, actor)
         greeting = finish()
         assert buttons.count() == 0
@@ -112,7 +113,7 @@ with sync_playwright() as pw:
               b.disabled || b.closest('[inert]') || !b.getClientRects().length ||
               getComputedStyle(b).visibility==='hidden' || getComputedStyle(b).pointerEvents==='none');
         }"""), ("Typing guard missing", actor)
-        if index == 0 and actor == "miruka":
+        if not keyboard and index == 0 and actor == "miruka":
             # Also exercise a natural typewriter completion with no advance input.
             speech.locator(".dialogue-char-rest").wait_for(state="detached", timeout=10000)
         else:
@@ -129,9 +130,17 @@ with sync_playwright() as pw:
             event()
             p.wait_for_timeout(90)
             assert dialog.is_visible() and buttons.count() == 2 and text() == question and log() == prior
-        if not index:
+        if not index and save_shot:
             shot(actor + "-question")
-        buttons.nth(index).click()
+        if keyboard:
+            if index:
+                p.keyboard.press("ArrowUp")
+                assert buttons.nth(index).evaluate("el=>el===document.activeElement")
+                p.keyboard.press("Space")
+            else:
+                p.keyboard.press("1")
+        else:
+            buttons.nth(index).click()
         next_line(question)
         reply = finish()
         assert buttons.count() == 0 and arrow.is_visible()
@@ -139,15 +148,16 @@ with sync_playwright() as pw:
         transcript = log()
         label = re.sub(r"^(?:[12１２][.．、:：)]?|[①②])", "", options[index])
         assert label in transcript and question in transcript, (actor, label, question, transcript)
-        records = stories.get("milka" if actor == "miruka" else actor, [])
+        records = stories[actor]
         matching = [item for item in records if norm(item["prompt"]) == question]
+        assert len(matching)==1, (actor, question)
         if matching:
             expected_label, expected_text = matching[0]["options"][index]
             assert norm(expected_label) in label and norm(expected_text) == reply, (actor, index, reply)
         report["conversations"].append(dict(actor=actor, number=index+1, question=question,
                                              answers=options, reply=reply, history=transcript,
                                              checked_script=bool(matching)))
-        shot(actor + "-answer-" + str(index + 1))
+        if save_shot: shot(actor + "-answer-" + str(index + 1))
         if index:
             speech.click()
         else:
@@ -172,8 +182,9 @@ with sync_playwright() as pw:
         }""")
         for scene, npc in [("shop", "miruka"), ("training", "smith"), ("inn", "noel")]:
             show(scene)
-            for choice in (0, 1):
-                answer(scene, npc, choice)
+            for n,choice in enumerate((0,1,0,1,1,0,1,0)):
+                answer(scene, npc, choice, n>=4)
+            assert len({(r["question"],r["number"]) for r in report["conversations"] if r["actor"]==npc}) == 8
 
         # Ordinary linear dialogue still retains past lines with the standard ▼.
         show("guild")

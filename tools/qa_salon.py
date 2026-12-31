@@ -178,6 +178,12 @@ with sync_playwright() as pw:
         item = page.locator(buy).get_attribute("data-buy-item")
         before = page.evaluate("id=>[state.gold,inventory[id]||0,itemById(id).price]", item)
         click(buy)
+        def final_balance():
+            return int(page.locator("#kotama-choice-dialog .receipt-final").inner_text().replace(",", "").split()[0])
+        assert final_balance()==before[0]-before[2]
+        page.keyboard.press("Escape")
+        assert page.evaluate("id=>[state.gold,inventory[id]||0]", item) == before[:2]
+        click(buy)
         shot("shop-checkout", "#kotama-choice-dialog[open]")
         click("#kotama-choice-dialog [data-choice-accept]")
         page.wait_for_function("id=>!document.querySelector('#kotama-choice-dialog')",arg=item)
@@ -190,6 +196,8 @@ with sync_playwright() as pw:
         click(f'#shop-items button[data-product-key="{item}"]')
         click(first + " [data-sell-row]")
         page.locator("#kotama-choice-dialog[open]").wait_for()
+        assert final_balance()==before[0]-before[2]+max(1,before[2]//2)
+        shot("shop-sale","#kotama-choice-dialog[open]")
         click("#kotama-choice-dialog [data-choice-accept]")
         page.wait_for_function("()=>!document.querySelector('#kotama-choice-dialog')")
         assert page.evaluate("id=>inventory[id]||0",item) == before[1]
