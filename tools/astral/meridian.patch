@@ -1,5 +1,3 @@
-diff --git a/facility-scene.js b/facility-scene.js
-index 9ee5a7c..ae57f33 100644
 --- a/facility-scene.js
 +++ b/facility-scene.js
 @@ -3,6 +3,7 @@
@@ -357,8 +355,6 @@ index 9ee5a7c..ae57f33 100644
 +  else start();
 +})();
 +/* end city-atmosphere */
-diff --git a/index.html b/index.html
-index 449b343..9bfef95 100644
 --- a/index.html
 +++ b/index.html
 @@ -65,13 +65,13 @@
@@ -366,25 +362,25 @@ index 449b343..9bfef95 100644
    <script src="./ui-choice.js?v=20261221-ui-final-integration" defer></script>
    <script src="./save-transfer.js?v=20261221-ui-final-integration" defer></script>
 -  <script src="./script.js?v=20270101-lumiere2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
-+  <script src="./script.js?v=20270101-meridian1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
++  <script src="./script.js?v=20270101-zenith1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
    <script src="./guild-documents.js?v=20261222-guild-association-split" defer></script>
    <link rel="stylesheet" href="./css/15-formation-gallery.css?v=20261225-public">
    <script src="./formation-gallery.js?v=20261225-public" defer fetchpriority="low"></script>
    <link rel="stylesheet" href="./css/18-shop-shelf.css?v=20261225-public">
    <link rel="stylesheet" href="./css/24-npc-portraits.css?v=20261221-integration6f">
 -  <script src="./npc-portraits.js?v=20270101-lumiere" defer></script>
-+  <script src="./npc-portraits.js?v=20270101-meridian1" defer></script>
++  <script src="./npc-portraits.js?v=20270101-zenith1" defer></script>
    <script src="./shop-shelf.js?v=20270101-lumiere" defer></script>
    <script src="./tutorial.js?v=20261221-ui-final-integration" defer></script>
  
-@@ -644,8 +644,296 @@ body[data-screen="field"] #field-inventory-open,body[data-screen="field"] #field
+@@ -644,8 +644,302 @@
    <link rel="stylesheet" href="./css/35-association-unified.css?v=20261225-public">
    <link rel="stylesheet" href="./css/36-entrance-guard-story.css?v=20261222-floor-char-rise">
    <link rel="stylesheet" href="./css/37-inventory-current.css?v=20261222-inventory-current1">
 -  <script src="./facility-scene.js?v=20270101-lumiere2" defer></script>
 -  <script src="./workshop-scene.js?v=20270101-lumiere" defer></script>
-+  <script src="./facility-scene.js?v=20270101-meridian1" defer></script>
-+  <script src="./workshop-scene.js?v=20270101-meridian1" defer></script>
++  <script src="./facility-scene.js?v=20270101-zenith1" defer></script>
++  <script src="./workshop-scene.js?v=20270101-zenith1" defer></script>
 +<style id="forge-strike-style">
 +/* Keep all controls and the smith visible throughout the strike. */
 +#training > .forge-strike {
@@ -417,6 +413,12 @@ index 449b343..9bfef95 100644
 +    height: 38%;
 +    object-fit: contain;
 +    filter: drop-shadow(0 2px 4px #0009) drop-shadow(0 0 .32em #f8d18b6e);
++  }
++  & img.strike-item {
++    inset: 35.5% auto auto 50%;
++    translate: -50% -50%;
++    width: min(38%, 138px);
++    height: min(38%, 138px);
 +  }
 +  & .strike-spark {
 +    background: linear-gradient(to right,transparent,#ff8839 35%,#fff6c0);
@@ -676,7 +678,7 @@ index 449b343..9bfef95 100644
  </head>
  <body data-screen="opening">
   <dialog id="opening-movie-dialog" aria-label="オープニング動画"><video id="opening-movie" src="./assets/title/opening.mp4" preload="none" playsinline></video><button id="opening-movie-close" type="button" data-silent-sound>スキップ・タイトルへ戻る</button></dialog>
-@@ -783,6 +1071,7 @@ body[data-screen="field"] #field-inventory-open,body[data-screen="field"] #field
+@@ -783,6 +1077,7 @@
            <h1 class="home-title-logo">コタマの冒険</h1>
            <span>Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール</span>
          </div>
@@ -684,11 +686,10 @@ index 449b343..9bfef95 100644
          <nav id="home-service-menu" aria-label="ホームの行き先">
            <p class="facility-scene-name">ホーム</p>
            <button data-screen="guild" type="button">ギルド <small>仲間募集・編成</small></button>
-@@ -4552,6 +4841,458 @@ body[data-screen="home"][data-town-intro="arrival"] #home {
-   & #story-event-speaker[alt="コタマ"] {transform:translateY(min(5.4dvh,2.68vw,47px))}
+@@ -4553,6 +4848,827 @@
  }
  
-+</style>
+ </style>
 +<style id="salon-dialogue-frame">
 +/* Panorama dialogue rail. Preserve the illustration's 3:1 aspect for each
 +   separate brass inlay. The centre lines are always one CSS pixel wide. */
@@ -922,10 +923,24 @@ index 449b343..9bfef95 100644
 +    background:radial-gradient(ellipse at 50% 48%,#73e8f327 0%,transparent 35%),radial-gradient(circle at 84% 60%,#ffa9481a,transparent 33%);
 + }
 + & .meridian-dial {position:absolute;pointer-events:none;inset:2% 0 auto;margin:auto;width:94%;height:92%;opacity:.52;color:#d6b171;overflow:visible}
-+ & .meridian-scale, & .meridian-iris {transform-origin:0 0}
++ & .meridian-scale {transform-origin:50% 50%}
++ & .meridian-iris {transform-origin:0 0}
 + & .meridian-iris {color:#b5d6d6;opacity:.6}
 + & .meridian-wires {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 + & .meridian-track{stroke:#a4c5d69c;stroke-width:1.45}
++ & .meridian-track.traced {stroke:#ffdb8f;stroke-width:2.35}
++ & .meridian-track.traced .meridian-pulse {stroke:#fffcc8;stroke-width:4;opacity:1}
++ & .meridian-track.lit:not(.traced) {stroke:#78e0dc}
++ & .meridian-joint {fill:#122b42}
++ & .zenith-requirements{display:grid;gap:.3em;text-wrap:pretty}
++ & .zenith-test {display:flex;align-items:center;font-size:.96em;gap:.55em;color:#e3e8ee;line-height:1.45}
++ & .zenith-test>span {font-family:system-ui;color:#ebbb77}
++ & .zenith-test[data-met="true"]>span {color:#88f0d7}
++ & .zenith-test button[data-prerequisite] {flex:1;display:flex;align-items:center;gap:.4em;width:auto;min-width:0;min-height:2.4em;padding:.22em .42em;background:linear-gradient(100deg,#42618042,#6b99b018);border:none;border-bottom:1px solid #dfc08366;box-shadow:none;color:#fff3d6;font:inherit;letter-spacing:0;text-align:left;white-space:normal}
++ & .zenith-test button[data-prerequisite]:is(:hover,:focus-visible){color:white;background:#97683361;outline:1px solid #ffd384}
++ & .zenith-test button[data-prerequisite] .meridian-mark{width:1.55em;height:1.55em;flex:none}
++ & .zenith-test button[data-prerequisite] b{margin-left:auto;font:500 1em Georgia;white-space:nowrap;color:#f3c989}
++ & .zenith-test[data-met="true"] button[data-prerequisite] b{color:#8bf5da}
 + & .meridian-track.lit{stroke:#f4cb82;stroke-width:2.25;filter:drop-shadow(0 0 4px #ffb63186)}
 + & .meridian-pulse{stroke:#ccf3ff;stroke-width:2;stroke-dasharray:2 98;opacity:.7}
 + & .lit .meridian-pulse{stroke:#fffbd1;stroke-width:3.7;opacity:1}
@@ -943,7 +958,8 @@ index 449b343..9bfef95 100644
 + & .training-ref-node-icon {inset:0;overflow:visible}
 + & .training-ref-node-icon::after{display:none!important}
 + & .is-locked .training-ref-node-icon::after {content:"";display:block!important;position:absolute;left:auto;top:auto;right:-3px;bottom:0;width:30%;height:30%;border:1px solid #9ab3be;border-radius:50%;background:#0e2132 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3' fill='none' stroke='%23cce2ee' stroke-width='1.7'/%3E%3C/svg%3E") center/83% no-repeat;box-shadow:none}
-+ & .meridian-mark{width:62%;height:62%;color:inherit;overflow:visible}
++ & .meridian-mark{width:91%;height:91%;color:inherit;overflow:visible}
++ & :is(header h3,li strong) .meridian-mark{filter:url(#meridian-line-gilt)}
 + & .meridian-rank{position:absolute;right:-5px;bottom:-4px;display:grid;place-items:center;height:1.55em;min-width:1.55em;background:#0c2c37;border:1px solid #98eae6;border-radius:100%;font:600 clamp(11px,.82vw,16px)/1 Georgia;color:#d2fff7}
 + & .training-ref-detail {align-self:center;padding:clamp(16px,1.38vw,30px);gap:clamp(10px,1.9dvh,22px);max-height:100%;border-top:1px solid #ffde98;border-bottom:1px solid #ad835a9e;box-shadow:inset 0 10px 35px #92e4ff07,0 8px 35px #0003}
 + & .meridian-state {font-size:clamp(12px,.84vw,16px);letter-spacing:.16em;color:#ffdc9d;display:flex;align-items:center;gap:.6em}
@@ -1140,14 +1156,374 @@ index 449b343..9bfef95 100644
 +@keyframes survey-location {from {opacity:0;transform:translateX(-18px)}}
 +@keyframes survey-stroke {from {transform:scaleX(.1)}}
 +
- </style>
++</style>
++<style id="lumiere-replies">
++/* The seal follows the answer into the log. Reuse the city and skill emblems. */
++@media (min-width:1000px) and (min-height:601px) {
++  body.town-shell #npc-talk-dialog[open] {
++    & [data-mark=anchor] {--plate:url("./assets/ui/zenith-0.webp");--grid:600% 600%}
++    & :is([data-mark=cat], [data-mark=chamber], [data-mark=owl]) {--plate:url("./assets/ui/zenith-1.webp");--grid:600% 600%}
++    & :is([data-mark=echo], [data-mark=fire], [data-mark=ice], [data-mark=chart], [data-mark=telescope]) {--plate:url("./assets/ui/zenith-2.webp");--grid:600% 600%}
++    & [data-mark=echo]        {--emblem:79.474% 59.187%}
++    & [data-mark=fire]        {--emblem:20.526% 1.196%}
++    & [data-mark=ice]         {--emblem:99.569% 1.196%}
++    & [data-mark=anchor]      {--emblem:20.335% 78.325%}
++    & [data-mark=cat]         {--emblem:79.187% 97.847%}
++    & [data-mark=chart]       {--emblem:1.196% 1.196%}
++    & [data-mark=telescope]   {--emblem:99.569% 59.187%}
++    & [data-mark=chamber]     {--emblem:40.239% 40.048%}
++    & [data-mark=owl]         {--emblem:98.995% 0.813%}
++    & [data-mark=clock]   {--emblem:66.083% 1.996%}
++    & [data-mark=purse]   {--emblem:1.891% 33.514%}
++    & [data-mark=moon]    {--emblem:33.304% 33.199%}
++    & [data-mark=anvil]   {--emblem:65.348% 33.304%}
++    & [data-mark=speech]  {--emblem:97.181% 33.304%}
++    & [data-mark=letter]  {--emblem:1.891% 63.772%}
++    & [data-mark=group]   {--emblem:33.619% 63.142%}
++    & [data-mark=scroll]  {--emblem:65.558% 63.562%}
++    & [data-mark=arrow]   {--emblem:97.496% 63.247%}
++    & [data-mark=swords]  {--emblem:65.558% 94.765%}
++    & [data-mark=crystal] {--emblem:97.496% 94.555%}
++    & [data-mark=brown]   {--emblem:1.891% 63.772%;--thread:#d49864}
++    & [data-mark=red]     {--emblem:1.891% 94.555%;--thread:#fd5c54}
++    & [data-mark=blue]    {--emblem:33.304% 33.199%;--thread:#619aec}
++    & [data-mark=gold]    {--emblem:1.891% 94.555%;--thread:#ffcb43}
++
++    & .reply-tray {
++      --bronze:#d9b077;
++      --outline:polygon(0 50%,.88em 0,calc(100% - .6em) 0,100% .6em,100% calc(100% - .6em),calc(100% - .6em) 100%,.88em 100%);
++      filter:drop-shadow(0 4px 7px #090809a8);
++      gap:clamp(9px,1.8dvh,20px);
++      & button[data-answer] {
++        --shine:#b8d9ff14;
++        --surface:linear-gradient(102deg,#192a37,#0c1e2cf7 40%,#0b1827f3 84%,#152333);
++        --rim:#b6996680;
++        --point:#f0cd84;
++        --beam:#edcd8d52;
++        background:linear-gradient(99deg,#ffdea0,#857251 22%,#d3bd8d 54%,#8c7146bf 72%,#f3d9a5);
++        clip-path:var(--outline);
++        font-size:clamp(16px,min(1.32vw,2.52vh),24px);
++        letter-spacing:.055em;
++        text-wrap:balance;
++        line-break:strict;
++        min-height:clamp(59px,7.6dvh,85px);
++        padding-block:.5em;
++        color:#faeed3;
++        &::before {
++          inset:1px 1.35px;
++          background:
++            linear-gradient(var(--rim),var(--rim)) left 3.7em center / 1px 39%,
++            radial-gradient(circle at 2em 50%, transparent 1.065em,var(--rim) 1.08em,transparent 1.14em),
++            radial-gradient(circle at 2em 50%, transparent .93em,var(--rim) .956em,transparent 1.01em),
++            radial-gradient(circle at 2em 50%, var(--thread,#162a3b) -.7em,#050f1c 1.01em,transparent 1.105em),
++            linear-gradient(90deg,transparent,var(--beam) 20%,transparent 84%,var(--rim)) center top 4px / calc(100% - 2.6em) 1px,
++            linear-gradient(90deg,transparent,var(--beam) 20%,transparent 84%,var(--rim)) center bottom 4px / calc(100% - 2.6em) 1px,
++            radial-gradient(ellipse 71% 94% at 41% 100%,var(--shine),transparent),
++            var(--surface);
++          background-repeat:no-repeat;
++        }
++        & i {
++          pointer-events:none;position:absolute;right:1em;top:50%;transform:translateY(-50%);
++          width:1.62em;height:1.62em;display:grid;place-items:center;
++          color:var(--point);
++          &::before {
++            content:"";position:absolute;inset:.16em;rotate:45deg;
++            border:1px solid var(--rim);background:#0c1925ab;
++            box-shadow:inset 0 0 0 3px #14191c46, inset 0 0 7px #efba6838;
++          }
++          &::after {
++            content:attr(data-key);position:relative;
++            font:normal .79em/1 Georgia,serif;letter-spacing:0;
++          }
++        }
++        &:is(:hover,:focus-visible){
++          --shine:#ffd98947;
++          --point:#fff7d9;
++          --rim:#ffe3a3de;
++          --beam:#fff0d8b8;
++          --surface:linear-gradient(105deg,#2e261d,#64451ef7 34%,#2c2218f2 91%,#664c29);
++          background:linear-gradient(93deg,#fff3c1 2%,#ffc755 18%,#fffdeb 45%,#f0b054 76%,#ffebbe);
++          color:#fff9e7;text-shadow:0 1px 3px #1b110b,0 0 7px #fff2cf70;
++          & i::before {background:#7f5528;box-shadow:0 0 13px #ffc456ab,inset 0 0 7px #efba6880}
++        }
++        &:active {filter:brightness(1.36)}
++      }
++    }
++    & .talk-history[data-topic] {
++      bottom:max(24%,162px);
++      & li {
++        padding:.55em 1.45em .64em 1.08em;
++        &:first-child {max-width:min(29vw,490px)}
++        &:not(.from-player) {border-left:1px solid #dcb479}
++        &[data-topic] {
++          min-width:min(21vw,270px);
++          &::before {
++            content:attr(data-topic);float:right;
++            padding-left:1.56em;
++            font-size:.75em;letter-spacing:.09em;color:#e4d7b8;
++            background:linear-gradient(90deg,#ccab70,transparent) left center/1.22em 1px no-repeat;
++          }
++        }
++        &.from-player[data-mark] {
++          padding-left:3.8em;
++          background:linear-gradient(90deg,#251b13f2,#533721e8 72%,#302119f7);
++          border-block:1px solid #bba063a3;
++          &::before {
++            content:"";position:absolute;left:1em;top:50%;transform:translateY(-50%);
++            width:1.95em;height:1.95em;
++            background:var(--plate,url("./assets/ui/meridian-marks.webp")) var(--emblem) / var(--grid,415% 415%) no-repeat;
++            filter:url("#meridian-line-gilt");clip-path:inset(1.7% 1.2%);
++          }
++        }
++      }
++    }
++    /* Keep the choices clear of faces as illustrated portraits scale by height. */
++    @media (max-aspect-ratio:19/10) {
++      &[data-choosing] .reply-tray {left:48%;width:clamp(310px,30vw,560px)}
++      & .talk-history[data-topic] li:first-child {max-width:min(27vw,490px)}
++    }
++    @media (max-aspect-ratio:17/10) {
++      &[data-choosing] .reply-tray {left:44%;width:min(32vw,400px)}
++      & .talk-history[data-topic] li:first-child {max-width:min(22vw,410px)}
++    }
++  }
++}
++/* The existing emblem layer owns the important bounds for the plate. */
++@layer meridian-emblems {
++  @media (min-width:1000px) and (min-height:601px) {
++    body.town-shell:not([data-town-intro]) #npc-talk-dialog[open] .reply-tray button[data-answer] {
++      padding-inline:4.2em 3.28em!important;
++      &::after {
++        left:1.3em!important;
++        background:var(--plate,url("./assets/ui/meridian-marks.webp")) var(--emblem) / var(--grid,415% 415%) no-repeat!important;
++      }
++    }
++  }
++}
++@media(min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
++  body.town-shell:not([data-ui-effects=reduced]) #npc-talk-dialog[open] .reply-tray button[data-answer] {
++    animation:reply-etch .26s cubic-bezier(.19,.75,.25,1) backwards;
++    &+button {animation-delay:.055s}
++    &::after {transition:scale .2s ease;transform-origin:50% 0}
++    &:is(:hover,:focus-visible)::after {scale:1.14}
++    & i::before {transition:rotate .24s ease,box-shadow .18s ease}
++    &:is(:hover,:focus-visible) i::before {rotate:135deg}
++  }
++}
++@keyframes reply-etch {from {opacity:.15;translate:0 7px} to {opacity:1;translate:0 0}}
++</style>
++<style id="zenith-formation">
++/* Team details • the same brass instruments as the pages in the party journal.
++   No new controls, focus or ordering changes; native equipment selects stay in the flow. */
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) {
++  body.town-shell[data-screen=formation] #formation.formation-gallery.active {
++    --brass:#f2d397;
++    --wire:linear-gradient(90deg,transparent,#a57f4b 15%,#ffe5ab 49%,#957e53 76%,transparent);
++    padding-block:clamp(13px,2.5dvh,34px) clamp(18px,4dvh,50px);
++    gap:clamp(12px,2.6dvh,34px);
++    & #formation-gallery-toolbar {
++      border:0;position:relative;gap:clamp(10px,1.1vw,23px);
++      padding-bottom:clamp(8px,1.4dvh,17px);
++      &::after {content:"";position:absolute;inset:auto 0 0;height:1px;background:var(--wire);opacity:.66}
++      & h2 {display:flex;align-items:center;gap:.48em;letter-spacing:.11em;text-shadow:0 2px 7px #010508;white-space:nowrap}
++      & h2::before {content:"";display:block;width:1.38em;aspect-ratio:1;background:url('./assets/ui/meridian-marks.webp') 33.619% 63.142% /400% 400% no-repeat;filter:url(#meridian-line-gilt) drop-shadow(0 0 5px #eca24570)}
++      & .fg-serina-guide {background:linear-gradient(90deg,#051524a8,#091d28a3 64%,transparent);border-left:1px solid #f4c67f7a}
++      & .fg-serina-line {font-weight:500}
++      & .fg-count {font-weight:500;color:#f0dbad}
++      & #formation-done:enabled {clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px); background:linear-gradient(118deg,#e4ba72,#ffebbd 44%,#deb372 90%);text-shadow:0 1px 2px #fff9}
++      & #formation-skills {background:linear-gradient(110deg,#273848bf,#071623ca);border-inline-color:transparent;border-block-color:#e3c8947a}
++    }
++    & .fg-workspace {
++      gap:clamp(9px,1.6vw,36px);
++      & #selected-party .selected-character {grid-template-columns:minmax(0,1.07fr) minmax(255px,1fr)}
++      & #selected-party .character-art {
++        background:radial-gradient(ellipse closest-side,#599aa13d,transparent),linear-gradient(90deg,transparent,#111c2952,transparent);
++        container-type:inline-size;
++        &::before {
++          content:"";position:absolute;inset:49% auto auto 50%;translate:-50% -50%;
++          width:104%;height:auto;aspect-ratio:1;opacity:.74;
++          border:0;box-shadow:none;transform:none;transform-origin:center;z-index:-1;
++          background:url('./assets/ui/skills-orrery.webp') center/contain no-repeat;filter:url(#meridian-line-gilt);
++        }
++        &::after {
++          content:"";position:absolute;pointer-events:none;top:49%;left:50%;translate:-50% -50%;
++          width:78%;aspect-ratio:1;border-radius:50%;border:1px solid #efd09844;z-index:-1;
++          background:radial-gradient(ellipse,#132936bb 10%,#213c5091 65%,#e0bb5f36);
++          box-shadow:0 0 35px #c79e5129,inset 0 0 35px #e8cd7a29;
++        }
++        & .fg-art-name {
++          top:auto;left:3%;right:3%;bottom:6%;margin:0;position:absolute;
++          text-align:center;z-index:2;font:600 clamp(20px,9.8cqi,47px)/1.37 var(--folio-serif);
++          letter-spacing:.08em;color:#fff5d9;text-shadow:0 2px 7px #030914,0 0 12px #030914;
++          background:radial-gradient(ellipse,#0c1523c2 12%,transparent 72%);
++          &::before {content:"";display:block;width:94%;height:14px;margin:0 auto .32em;background:radial-gradient(closest-side,#ffedb7,#dcb878 54%,transparent 75%) center/12px 12px no-repeat,var(--wire) center/100% 1px no-repeat}
++          & .lv-badge {display:block;width:fit-content;margin:.26em auto 0;border:0;padding:0;letter-spacing:.09em;box-shadow:none;font:normal clamp(14px,5.5cqi,23px)/1.3 Georgia,serif;background:none;color:var(--brass)}
++        }
++        &>img {
++          position:absolute;inset:3% auto auto 50%;translate:-50% 0;
++          height:84%!important;max-height:none!important;width:100%!important;max-width:none!important;
++          transform:none;object-position:center;object-fit:contain;filter:drop-shadow(0 8px 10px #0007);
++          mask-image:linear-gradient(to top,transparent,#000 11% 100%);
++        }
++        &>img:is([data-appearance-character=kotama],[data-appearance-character=mage],[data-appearance-character=samurai]) {
++          width:136%!important;mask-image:radial-gradient(ellipse 42% 62% at center,#000 63%,transparent);
++        }
++      }
++      & #selected-party .fg-detail {
++        background:linear-gradient(108deg,#102230ce,#091324cf 60%,#0d1c28a6);
++        border:0;border-inline-start:1px solid #dfbd774a;
++        border-image:linear-gradient(0deg,transparent,#ecc46ba8 47%,transparent) 1;
++        border-radius:0;box-shadow:none;padding:clamp(10px,1.45vw,27px);
++        gap:clamp(9px,1.65dvh,24px);align-self:center;
++        max-height:100%;scrollbar-width:thin;scrollbar-color:#bda16d57 transparent;
++        & .fg-vital {font:600 clamp(14px,1.12vw,19px)/1.5 Georgia,serif;letter-spacing:.03em;gap:5px}
++        & .fg-vital strong {color:var(--brass);letter-spacing:.1em}
++        & .fg-meter {border-radius:0;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);height:6px}
++        & .fg-meter-hp::-webkit-meter-optimum-value {background:linear-gradient(90deg,#4caaa0,#9dedcf 85%,#ebffcf)}
++        & .fg-meter-sp::-webkit-meter-optimum-value {background:linear-gradient(90deg,#4190bb,#9ae1ee 85%,#e2fdf8)}
++        & .character-stats span {font-weight:500;line-height:1.52;font-size:clamp(13px,1.06vw,19px);padding-block:clamp(3px,.70dvh,9px);text-shadow:0 1px 3px #0009;white-space:nowrap}
++        & .lv-exp {font:500 clamp(12px,.94vw,16px)/1.5 Georgia,serif;letter-spacing:.04em}
++        & .fg-equipment-title {display:flex;align-items:center;gap:.72em;text-align:start;font:600 clamp(17px,1.37vw,26px)/1.5 var(--folio-serif);letter-spacing:.14em;color:var(--brass)}
++        & .fg-equipment-title::after, & .fg-equipment-title::before {content:"";background:var(--wire);height:1px;flex:1}
++        & .fg-equipment-title::before {flex:0 0 8%}
++        & .fg-equipment-rows {gap:clamp(5px,.94dvh,12px);padding-block:.5em .1em}
++        & .equip-row {display:grid;grid-template-columns:1.55em 4.2em minmax(0,1fr);align-items:center;padding:0;min-height:0;gap:.46em;border:0;background:transparent;color:#ded4bd;white-space:nowrap;font:500 clamp(13px,.99vw,17px)/1.5 var(--folio-serif)}
++        & .equip-row::before {
++          content:"";display:block;width:1.55em;aspect-ratio:1;opacity:.87;background:url('./assets/ui/meridian-marks.webp') 97.496% 94.555%/400% 400% no-repeat;
++          filter:url(#meridian-line-gilt)
++        }
++        & .equip-row:has([data-equip=weapon])::before {background-position:65.558% 94.765%}
++        & .equip-row:has([data-equip=armor])::before {background-position:34.250% 1.681%}
++        & .equip-row select {
++          min-height:clamp(36px,4.85dvh,56px);padding-inline:.52em;color:#fff5dd;
++          background:linear-gradient(90deg,#819aa629,#17293854);border:0;border-bottom:1px solid #c6c1a854;
++          text-overflow:ellipsis;font-family:var(--folio-serif);font-weight:500;
++        }
++        & .equip-row select:is(:hover,:focus-visible) {background-color:#8e692854;box-shadow:inset 0 -1px #ffd585}
++        & .fg-profile-actions:empty {display:none}
++      }
++    }
++    & .fg-side {align-content:safe center;gap:clamp(10px,2.7dvh,36px);scrollbar-width:thin;scrollbar-color:#bda16d57 transparent}
++    & .fg-side:has(.fg-move[aria-pressed=true]) {align-content:start}
++    & .fg-side :is(.fg-board,.fg-roster) {
++      border:0;box-shadow:none;backdrop-filter:none;
++      background:linear-gradient(90deg,transparent,#091729ba 25%,#0a1424c2 72%,transparent);
++      padding:0;overflow:visible;
++    }
++    & .fg-board-toolbar, & .fg-roster-heading {
++      border-bottom:1px solid #ebd0995c;padding-bottom:.5em;
++      background:linear-gradient(90deg,#0915218c,transparent);text-shadow:0 1px 6px #030d1b;
++    }
++    & .fg-board-toolbar-name, & .fg-roster-heading h3 {display:flex;align-items:center;gap:.6em;white-space:nowrap}
++    & .fg-board-toolbar-name::before, & .fg-roster-heading h3::before {
++      content:"";width:1.25em;aspect-ratio:1;background:url('./assets/ui/meridian-marks.webp') 1.891% 63.772%/400% 400% no-repeat;filter:url(#meridian-line-gilt)
++    }
++    & .fg-board-toolbar-name::before {background-position:1.891% 94.555%}
++    & #formation-gallery-rail .fg-board-toolbar button {
++      background:linear-gradient(110deg,#243449cd,#081725b3);border:1px solid #b9a27842;
++      border-bottom:1px solid #c5aa74aa;color:#ece4cf;
++    }
++    & .fg-row-label {color:#eacc96;text-align:center;font:600 clamp(14px,1.08vw,18px)/1.42 var(--folio-serif);text-shadow:0 1px 7px black}
++    & .fg-row-label::after {content:"";display:block;opacity:.75;width:100%;height:1px;background:var(--wire);margin-top:5px}
++    & .fg-row .fg-slots {gap:clamp(7px,.69vw,14px)}
++    & #formation-gallery-rail .fg-row button.fg-slot:not(.fg-slot-guide) {
++      gap:0 3px;padding:0;overflow:hidden;
++      background:linear-gradient(115deg,#183249cf,#112338da 56%,#08172bc2);
++      border:0;border-bottom:1px solid #c6b99173;
++      clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
++      & .fg-slot-portrait {background:radial-gradient(ellipse at bottom,#7c99a57d,transparent 70%);mask-image:linear-gradient(90deg,#000 76%,transparent)}
++      & strong {font:600 clamp(14px,1.19vw,20px)/1.55 var(--folio-serif);letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis;padding-right:.3em;color:#fff4d8}
++      & small {font:500 clamp(13px,1vw,17px)/1.55 Georgia,var(--folio-serif);letter-spacing:.06em;color:#bccdd5}
++      &.fg-slot-empty:disabled {background:#08131ba0;border:1px dashed #b0b5b049}
++      &:enabled:is([aria-pressed=true],:hover,:focus-visible) {
++        box-shadow:inset 0 0 15px #ffeeb33c,inset 0 -1px #ffdd94;
++        background:radial-gradient(ellipse at 16% 85%,#bf995499,transparent 66%),linear-gradient(115deg,#886f4aca,#2a2826e6);
++        border-color:#f2cc7c;
++        & small {color:#f8dda8}
++      }
++      &.fg-slot-destination {background:linear-gradient(115deg,#236457bb,#0b2a39c9);border-bottom:1px solid #8ae8ce}
++      &.fg-slot-destination small {color:#b6ffef}
++    }
++    & #formation-gallery-rail .fg-row button.fg-slot.fg-slot-guide {
++      border-radius:0;border:0;border-bottom:1px solid #deb36a9e;
++      background:radial-gradient(ellipse at bottom,#9b764939,transparent 70%),#161f28bf;
++      box-shadow:inset 0 1px #deb36a47;
++      color:#ffdf9d;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
++      &:is(:hover,:focus-visible) {background-color:#995e29b3;box-shadow:inset 0 -1px #ffe8a4,inset 0 0 19px #ffc36848}
++    }
++    & #character-roster {scrollbar-color:#c6a56e8c #06111c5c;scrollbar-width:thin}
++    & #character-roster .character-card {
++      background:linear-gradient(180deg,#203b5085,#091522de 72%);
++      border-width:0 0 1px;border-color:#a0957a70;padding:4px;
++      clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
++      & .character-art {background:radial-gradient(ellipse at 50% 68%,#6c94b575,transparent 69%);mask-image:linear-gradient(0deg,transparent,#000 22%)}
++      & h3 {font-family:var(--folio-serif);color:#fff3d9;font-weight:600}
++      & button {background:linear-gradient(90deg,transparent,#3c596594,transparent);border:0;border-top:1px solid #d6ba866b;text-shadow:0 2px 5px #040a15}
++      &:is(.fg-focused,:hover,:focus-within) {
++        background:radial-gradient(circle at 50% 38%,#fdb95578,transparent 54%),linear-gradient(180deg,#644f34db,#241e19ec);
++        box-shadow:inset 0 -2px #f8da9c,inset 0 1px #f3d6a0;color:#fbd891;
++        & button {background:linear-gradient(90deg,transparent,#b78a4a57,transparent);border-color:#ffd57b}
++      }
++    }
++    @media (max-width:1200px) {
++      & .fg-workspace #selected-party .selected-character {grid-template-columns:minmax(0,1fr) minmax(225px,1.35fr)}
++      & .fg-workspace #selected-party .fg-detail {padding:9px}
++      & .fg-workspace #selected-party .fg-detail .equip-row {grid-template-columns:4.1em minmax(0,1fr)}
++      & .fg-workspace #selected-party .fg-detail .equip-row::before {display:none}
++      & #formation-gallery-rail .fg-row button.fg-slot:not(.fg-slot-guide) strong {font-size:13px;letter-spacing:0}
++      & #formation-gallery-toolbar h2 {font-size:22px}
++    }
++    @media (max-height:740px) {
++      & .fg-workspace #selected-party .fg-detail {gap:8px;padding-block:10px}
++      & .fg-workspace #selected-party .fg-detail .character-stats span {padding-block:3px}
++      & .fg-side {gap:12px;grid-template-rows:auto auto;align-content:safe center}
++      & .fg-side .fg-roster {min-height:195px;height:clamp(202px,34dvh,250px)}
++      & .fg-side .fg-board {grid-template-rows:auto repeat(2,clamp(55px,9.5dvh,70px)) auto}
++    }
++    @media (max-height:665px) {
++      & .fg-workspace #selected-party .fg-detail {
++        gap:4px;padding-block:7px;
++        & .fg-equipment-rows {gap:4px;padding-block:.25em}
++        & .equip-row select {min-height:32px}
++      }
++    }
++  }
++}
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) and (prefers-reduced-motion:no-preference) {
++  body.town-shell[data-screen=formation]:not([data-ui-effects=reduced]) #formation.formation-gallery.active {
++    & #selected-party .character-art::before {animation:fg-orrery 170s linear infinite}
++    & #formation-gallery-rail .fg-slot-portrait img, & #character-roster .character-art img {transition:scale .25s ease}
++    & #formation-gallery-rail button:enabled:is(:focus-visible,:hover) img, & #character-roster .character-card:is(:hover,:focus-within) img {scale:1.04}
++    & #formation-gallery-rail .fg-slot[aria-pressed=true] {animation:fg-selected .3s ease-out}
++  }
++  @keyframes fg-orrery{to{rotate:360deg}}
++  @keyframes fg-selected{from{filter:brightness(1.48)}}
++}
++
++</style>
++<style id="zenith-portraits">
++/* Keep centering separate from the existing folio-portrait translate animation. */
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) {
++  body.town-shell[data-screen=formation] #formation.formation-gallery.active {
++    & .fg-workspace #selected-party .character-art>img {transform:translateX(-50%);translate:none}
++    & .fg-side:has(.fg-move[aria-pressed=true]) {align-content:safe center}
++  }
++}
++
++</style>
  </body>
  </html>
-diff --git a/npc-portraits.js b/npc-portraits.js
-index 10cf457..ec9ef63 100644
+ 
 --- a/npc-portraits.js
 +++ b/npc-portraits.js
-@@ -95,9 +95,10 @@
+@@ -89,19 +89,23 @@
+     }).observe(history);
+   });
+   // Ephemeral conversation history. Choices never write to the save, shop or story ledger.
+-  const tales={"smith":[{"prompt":"俺が金槌を振ると、隣から一拍遅れてカンッて返ってくるんだ。何だと思う？","options":[["やまびこ？","はっはっは、街のど真ん中でか！　隣のちびがな、木のさじで鍋を叩いてるんだ。"],["弟子ができた？","おう、今年で三つだ！　金槌は木のさじ、金床はおふくろさんの鍋ときた。"]],"lead":"しーっ、ちょいと耳を貸しな。うちにゃ、もう一人、腕のいい鍛冶屋がいてな。"},{"prompt":"ちょうどひと息入れようと思ってたんだ。あったかいのと冷たいの、どっちがいい？","options":[["あったかいの","ほい、豆のスープだ！　よーく冷ませよ。俺は今、舌をやけどしたとこだ。"],["冷たいの","そこの水筒だ。井戸で冷やしといたぞ。重い荷物を背負ってりゃ、喉も渇くよな！"]],"lead":"おおい、こっちこっち！　今ちょうど、いいものを用意したんだ。"},{"lead":"おい、いい音だろ？　さっきからずっと、こいつとにらめっこよ。","prompt":"この釘一本、何に使うと思う？","options":[["大きな船を造る？","いいなあ、いつかやろうぜ！　手始めに今日は、うちの椅子の脚だ。座るたびに出航しやがる！"],["椅子の修理かな","大当たり！　がたつくもんだから、ずっと片脚浮かせて飯食ってた。おかげで腹筋は立派になったよ！"]]},{"lead":"そうだ、あんたに聞いておきたかったんだ！　工房の看板、そろそろ新しくしようと思ってな。","prompt":"俺の顔と、金槌を構えた俺。どっちがいい？","options":[["どっちも店主じゃないか","わははっ、ばれたか！　金槌だけにすると、裏の大工とおんなじ看板になっちまうんだよ。"],["笑っているところがいい","そいつはいい！　雨の日でもあそこにゃ陽が差してるってな。よし、描いてもらう間、くすぐってくれ！"]]}],"miruka":[{"prompt":"一日だけ店番を頼むなら、猫とフクロウ、どちらがよいかの？","options":[["猫に任せよう","客の膝で寝るぞ、あやつは。……そうか、客が帰れぬ！　なかなかの商才じゃ。",2],["フクロウにしよう","値切られるたびに「ほう？」と聞き返すのじゃな。ふむ、わらわも使おう。",1]],"lead":"お主、ちいと知恵を貸さぬか。明日は仕入れで店を空けるのじゃ。","pose":3},{"prompt":"迷宮の奥に宝箱がひとつ。お主なら、何が入っておるとうれしい？","options":[["ぎっしり詰まった金貨","よし、その時はうちの店を通り過ぎぬようにの。わらわが表で旗を振っておこう！",1],["次の宝のありかを示す地図","ひと箱では足りぬと申すか。ふふっ、わらわより欲張りな者がここにおったわ。",2]],"lead":"ほう、その袋……まだずいぶんと余裕があるようじゃの。","pose":3},{"lead":"おや、気づいたか。あの秤は、先代の頃からここにあるのじゃ。","prompt":"昔、わらわがあれで量って、こっぴどく叱られたものがある。さて、何じゃろう？","options":[["金貨の重さ？","金貨ならよい。載せたのは、わらわじゃ。釣り合うまで豆を積めば、夕飯に何杯食えるかと思うての。",3],["ミルカ自身？","……お主、どこで聞いた？　片方の皿に乗るとな、もう片方に積んだ豆が、こう、ぱぁっと……。",2]],"pose":1},{"lead":"お主、袖を出せ。……ほれ、ここの縫い目、もうほどけかけておるぞ。","prompt":"針も糸もある。そこへ座るがよい。糸は紺と金、どちらにするかの？","options":[["目立たない紺で","うむ。商いも繕い物も、裏を見れば腕がわかるものじゃ。……ほれ、どちらが表かわからぬじゃろ？",0],["せっかくだから金で","任せておけ。星をひとつ刺してやろう。ふふ、これでお主も、うちの看板を背負う仲じゃな。",1]],"pose":3}],"noel":[{"lead":"……あのね。今朝、枕元に目覚ましが三つも並んでたの。","prompt":"チリリッ、カチン！　……『四つです』だって。ねぇ、ひとつ、もらってくれない？","options":[["ひとつ借りようかな","あ、トキが首振ってる。……『お客様には、私が起こしに行きます』。きみ、ほんと働くねぇ。"],["四つ目はどこに？","……え。トキ、自分を数えてたの？　それは……貸せないなぁ。わたしが起きられなくなるもん。"]]},{"lead":"……ちょっと、声、落として。今ね、トキがやっと眠ったとこ。","prompt":"あ、片目だけ開けた。……今のうちに、何かしてあげよっか。","options":[["小さな毛布を掛けよう","……ふふ。羽の先まで、ぴしっと畳み直してる。寝てるときまで几帳面なんだから。"],["代わりに帳場に立とう","……チリ、って。『二人なら任せます』だって。うん……今日はわたし、起きてるよ。"]]},{"lead":"……トキ。鍵、ひとつ多くない？　あれ……それ、わたしの部屋の。","prompt":"キリ、チリン。……『本日のお仕事はおしまいです』。ねえ、もう少しここにいちゃ、だめかなぁ。","options":[["一緒に休憩しよう","……じゃ、半分こしよ。トキが焼いたビスケット。大きいほうがきみの……あ、きっちり同じだ。"],["トキの言うとおりだよ","……ふたりがかりは、ずるいよ。じゃあ、おやすみ……。トキ、明日はわたしが起こす番ね。"]]},{"lead":"……あのね。夜中、廊下をとことこ歩く音がしても、怖がらないでね。","prompt":"トキ、何してると思う？　あんなに小さな足で、毎晩、全部屋を回るんだよ。","options":[["見回り？","うん……扉の前で、靴をそろえてくれてるの。朝、迷わず一歩めを出せるように、だって。"],["眠れないのかな","……ふふ。そう思って、子守唄を歌ったらね……。朝、廊下で毛布にくるまってた。わたしが。"]]}]};
++  const tales={"smith":[{"prompt":"俺が金槌を振ると、隣から一拍遅れてカンッて返ってくるんだ。何だと思う？","marks":["echo","group"],"options":[["やまびこ？","はっはっは、街のど真ん中でか！　隣のちびがな、木のさじで鍋を叩いてるんだ。"],["弟子ができた？","おう、今年で三つだ！　金槌は木のさじ、金床はおふくろさんの鍋ときた。"]],"lead":"しーっ、ちょいと耳を貸しな。うちにゃ、もう一人、腕のいい鍛冶屋がいてな。"},{"prompt":"ちょうどひと息入れようと思ってたんだ。あったかいのと冷たいの、どっちがいい？","marks":["fire","ice"],"options":[["あったかいの","ほい、豆のスープだ！　よーく冷ませよ。俺は今、舌をやけどしたとこだ。"],["冷たいの","そこの水筒だ。井戸で冷やしといたぞ。重い荷物を背負ってりゃ、喉も渇くよな！"]],"lead":"おおい、こっちこっち！　今ちょうど、いいものを用意したんだ。"},{"lead":"おい、いい音だろ？　さっきからずっと、こいつとにらめっこよ。","prompt":"この釘一本、何に使うと思う？","marks":["anchor","anvil"],"options":[["大きな船を造る？","いいなあ、いつかやろうぜ！　手始めに今日は、うちの椅子の脚だ。座るたびに出航しやがる！"],["椅子の修理かな","大当たり！　がたつくもんだから、ずっと片脚浮かせて飯食ってた。おかげで腹筋は立派になったよ！"]]},{"lead":"そうだ、あんたに聞いておきたかったんだ！　工房の看板、そろそろ新しくしようと思ってな。","prompt":"俺の顔と、金槌を構えた俺。どっちがいい？","marks":["group","speech"],"options":[["どっちも店主じゃないか","わははっ、ばれたか！　金槌だけにすると、裏の大工とおんなじ看板になっちまうんだよ。"],["笑っているところがいい","そいつはいい！　雨の日でもあそこにゃ陽が差してるってな。よし、描いてもらう間、くすぐってくれ！"]]}],"miruka":[{"prompt":"一日だけ店番を頼むなら、猫とフクロウ、どちらがよいかの？","marks":["cat","owl"],"options":[["猫に任せよう","客の膝で寝るぞ、あやつは。……そうか、客が帰れぬ！　なかなかの商才じゃ。",2],["フクロウにしよう","値切られるたびに「ほう？」と聞き返すのじゃな。ふむ、わらわも使おう。",1]],"lead":"お主、ちいと知恵を貸さぬか。明日は仕入れで店を空けるのじゃ。","pose":3},{"prompt":"迷宮の奥に宝箱がひとつ。お主なら、何が入っておるとうれしい？","marks":["purse","chart"],"options":[["ぎっしり詰まった金貨","よし、その時はうちの店を通り過ぎぬようにの。わらわが表で旗を振っておこう！",1],["次の宝のありかを示す地図","ひと箱では足りぬと申すか。ふふっ、わらわより欲張りな者がここにおったわ。",2]],"lead":"ほう、その袋……まだずいぶんと余裕があるようじゃの。","pose":3},{"lead":"おや、気づいたか。あの秤は、先代の頃からここにあるのじゃ。","prompt":"昔、わらわがあれで量って、こっぴどく叱られたものがある。さて、何じゃろう？","marks":["purse","crystal"],"options":[["金貨の重さ？","金貨ならよい。載せたのは、わらわじゃ。釣り合うまで豆を積めば、夕飯に何杯食えるかと思うての。",3],["ミルカ自身？","……お主、どこで聞いた？　片方の皿に乗るとな、もう片方に積んだ豆が、こう、ぱぁっと……。",2]],"pose":1},{"lead":"お主、袖を出せ。……ほれ、ここの縫い目、もうほどけかけておるぞ。","prompt":"針も糸もある。そこへ座るがよい。糸は紺と金、どちらにするかの？","marks":["blue","gold"],"options":[["目立たない紺で","うむ。商いも繕い物も、裏を見れば腕がわかるものじゃ。……ほれ、どちらが表かわからぬじゃろ？",0],["せっかくだから金で","任せておけ。星をひとつ刺してやろう。ふふ、これでお主も、うちの看板を背負う仲じゃな。",1]],"pose":3}],"noel":[{"lead":"……あのね。今朝、枕元に目覚ましが三つも並んでたの。","prompt":"チリリッ、カチン！　……『四つです』だって。ねぇ、ひとつ、もらってくれない？","marks":["clock","telescope"],"options":[["ひとつ借りようかな","あ、トキが首振ってる。……『お客様には、私が起こしに行きます』。きみ、ほんと働くねぇ。"],["四つ目はどこに？","……え。トキ、自分を数えてたの？　それは……貸せないなぁ。わたしが起きられなくなるもん。"]]},{"lead":"……ちょっと、声、落として。今ね、トキがやっと眠ったとこ。","prompt":"あ、片目だけ開けた。……今のうちに、何かしてあげよっか。","marks":["moon","letter"],"options":[["小さな毛布を掛けよう","……ふふ。羽の先まで、ぴしっと畳み直してる。寝てるときまで几帳面なんだから。"],["代わりに帳場に立とう","……チリ、って。『二人なら任せます』だって。うん……今日はわたし、起きてるよ。"]]},{"lead":"……トキ。鍵、ひとつ多くない？　あれ……それ、わたしの部屋の。","prompt":"キリ、チリン。……『本日のお仕事はおしまいです』。ねえ、もう少しここにいちゃ、だめかなぁ。","marks":["moon","owl"],"options":[["一緒に休憩しよう","……じゃ、半分こしよ。トキが焼いたビスケット。大きいほうがきみの……あ、きっちり同じだ。"],["トキの言うとおりだよ","……ふたりがかりは、ずるいよ。じゃあ、おやすみ……。トキ、明日はわたしが起こす番ね。"]]},{"lead":"……あのね。夜中、廊下をとことこ歩く音がしても、怖がらないでね。","prompt":"トキ、何してると思う？　あんなに小さな足で、毎晩、全部屋を回るんだよ。","marks":["telescope","moon"],"options":[["見回り？","うん……扉の前で、靴をそろえてくれてるの。朝、迷わず一歩めを出せるように、だって。"],["眠れないのかな","……ふふ。そう思って、子守唄を歌ったらね……。朝、廊下で毛布にくるまってた。わたしが。"]]}]};
+   const visits=new Map();
+   let thread=null, currentLine="", currentName="", pendingChoices=null;
    function nextStory(id){
      const pool=tales[id];
      if(!pool)return null;
@@ -1157,15 +1533,72 @@ index 10cf457..ec9ef63 100644
 +    const special=window.KotamaCounterVoices?.tale(id);
 +    const i=visits.get(id)||0, tale=special||pool[i%pool.length];
 +    if(!special) visits.set(id,i+1);
-+    return [{text:tale.lead,mood:"normal",owl:!!tale.owl},{text:tale.prompt,options:tale.options,pose:tale.pose,mood:id==="noel"?"worried":"happy"}];
++    dialog().querySelector(".talk-history").dataset.topic=tale.topic||"";
++    return [{text:tale.lead,mood:"normal",owl:!!tale.owl},{text:tale.prompt,options:tale.options,marks:tale.marks,pose:tale.pose,mood:id==="noel"?"worried":"happy"}];
    }
    function resetConversation(){
      const d=dialog();
-diff --git a/script.js b/script.js
-index 71309b6..a4d109c 100644
+-    d.querySelector(".talk-history").replaceChildren();
++    const log=d.querySelector(".talk-history");
++    log.replaceChildren();
++    delete log.dataset.topic;
+     d.querySelector(".reply-tray").replaceChildren();
+     d.querySelector("[data-npc-next]").hidden=false;
+     pendingChoices=null;thread=null;currentLine=currentName="";
+@@ -111,11 +115,13 @@
+     lastControl=null;
+     delete d.dataset.chime;
+   }
+-  function remember(speaker=currentName,text=currentLine,mine=false){
++  function remember(speaker=currentName,text=currentLine,mine=false,mark){
+     if(!text)return;
+     const history=dialog().querySelector(".talk-history");
+     const row=document.createElement("li");
+     if(mine)row.classList.add("from-player");
++    if(mark)row.dataset.mark=mark;
++    if(!history.childElementCount && history.dataset.topic)row.dataset.topic=history.dataset.topic;
+     const who=document.createElement("strong");
+     who.textContent=speaker;
+     const words=document.createElement("span");
+@@ -123,8 +129,11 @@
+     row.append(who,words);history.append(row);
+     followHistory=true;
+     history.scrollTop=history.scrollHeight;
+-    if(!reducedUiEffects()){
+-      const offset=Math.min(row.offsetHeight+8,110);
++    // Append prompt and reply as one movement so the first line never jumps.
++    if(!reducedUiEffects()&&(mine||!thread?.[step]?.options)){
++      const offset=mine&&row.previousElementSibling
++        ? row.offsetTop-row.previousElementSibling.offsetTop+row.offsetHeight+8
++        : Math.min(row.offsetHeight+8,110);
+       history.getAnimations({subtree:true}).filter(a=>a.id==="lumiere-log").forEach(a=>a.cancel());
+       for(const piece of history.children){
+         piece.animate([{translate:"0 "+offset+"px"},{translate:"0 0"}],
+@@ -140,7 +149,7 @@
+     const d=dialog();
+     d.querySelector(".reply-tray").replaceChildren();
+     delete d.dataset.choosing;
+-    remember();remember("コタマ",chosen[0],true);
++    remember();remember("コタマ",chosen[0],true,thread[step].marks?.[i]);
+     thread.push({text:chosen[1],mood:"happy",pose:chosen[2]});
+     step++;paint();
+     d.querySelector("[data-npc-next]").focus({preventScroll:true});
+@@ -157,6 +166,12 @@
+       pendingChoices.forEach(([label],i)=>{
+         const b=document.createElement("button");b.type="button";b.dataset.answer=String(i);
+         b.textContent=label;b.onclick=()=>choose(i);
++        if(page.marks?.[i]) b.dataset.mark=page.marks[i];
++        b.setAttribute("aria-keyshortcuts", String(i+1));
++        const key=document.createElement("i");
++        key.setAttribute("aria-hidden","true");
++        key.dataset.key=String(i+1);
++        b.append(key);
+         tray.append(b);
+       });
+       d.dataset.choosing="true";
 --- a/script.js
 +++ b/script.js
-@@ -540,6 +540,14 @@ function economyReturnRelic(id){
+@@ -540,6 +540,14 @@
    return true;
  }
  // UI-only selection, intentionally not saved.
@@ -1180,7 +1613,7 @@ index 71309b6..a4d109c 100644
  let economyGuildSelection=null;
  function economyRenderGuild(){
    const panel=$("economy-guild-panel"),box=$("economy-guild-content"),dialog=$("economy-guild-dialog");if(!panel||!box||!dialog)return;
-@@ -549,7 +557,11 @@ function economyRenderGuild(){
+@@ -549,7 +557,11 @@
    if(boardObject)boardObject.hidden=panel.hidden;
    if(panel.hidden){if(dialog.open)dialog.close();return;}
    // The physical board and left-side accessible control open the same existing board in the room.
@@ -1193,7 +1626,7 @@ index 71309b6..a4d109c 100644
    panel.onclick=openGuild;
    if(boardObject)boardObject.onclick=openGuild;
    if(commandBoard)commandBoard.onclick=openGuild;
-@@ -560,26 +572,45 @@ function economyRenderGuild(){
+@@ -560,26 +572,45 @@
    const active=rows.filter(q=>q.status!=="paid"),paid=rows.filter(q=>q.status==="paid");
    const selections=[...active,...paid];
    const selected=selections.find(q=>q.id===economyGuildSelection)||selections[0];
@@ -1243,7 +1676,7 @@ index 71309b6..a4d109c 100644
    for(const b of box.querySelectorAll("button[data-guild-select]"))b.onclick=()=>{
      economyGuildSelection=b.dataset.guildSelect;
      economyRenderGuild();
-@@ -955,6 +986,7 @@ let townFormationReturn="home";
+@@ -955,6 +986,7 @@
  // Keep scene changes on the existing synchronous showScreen path. Animations
  // are cosmetic and cancellable, not a condition of saving or taking input.
  function animateTownTravel(el,from,to){
@@ -1251,7 +1684,7 @@ index 71309b6..a4d109c 100644
    const inCity=name=>townScreens.has(name)||name==="opening"||name==="start-select";
    if(from===to||!inCity(to)||!inCity(from)||reducedUiEffects()||!el.animate)return;
    const enter=(node,tag,frames,duration)=>{
-@@ -1013,6 +1045,7 @@ function requestTownTravel(name){
+@@ -1013,6 +1045,7 @@
      showScreen(name);return;
    }
    townTravelPending=true;curtain.textContent=TOWN_LOCATION_NAMES[name];curtain.hidden=false;
@@ -1259,7 +1692,7 @@ index 71309b6..a4d109c 100644
    const lock=new AbortController();
    const swallow=e=>{
      if(e.type==="keydown"&&(e.altKey||e.ctrlKey||e.metaKey))return;
-@@ -1105,33 +1138,54 @@ function townIntroResume(){
+@@ -1105,33 +1138,54 @@
    const arrival=phase==="arrival";
    if(arrival&&townArrivalOpeningPending){townArrivalOpeningPending=false;playTownArrivalOpening(()=>townIntroResume());return;}
    const id=arrival?"town-arrival-intro":"town-arrival-preparation";
@@ -1331,7 +1764,7 @@ index 71309b6..a4d109c 100644
  function townIntroConfirmFormation(){
    if(townIntroPhase()!=="recruit")return false;
    if(!state.party.includes("kotama") || state.party.filter(Boolean).length<4){
-@@ -1154,19 +1208,180 @@ function townIntroConfirmFormation(){
+@@ -1154,19 +1208,186 @@
  
  // Facility greetings rotate per visit and can be dismissed by tapping,
  // so the same line does not pin the screen on every entry.
@@ -1424,6 +1857,7 @@ index 71309b6..a4d109c 100644
 +      smith:{
 +        lead:"あの二度目の鐘な。こいつまで、びぃんと鳴りだしたんだ。ほら、この金床だよ。",
 +        prompt:"探索本部の調べ役が「同じ音を出せますか」ってな。俺がどうしたと思う？",
++        topic:"二度目の鐘",marks:["anvil","speech"],
 +        options:[
 +          ["金槌で叩いた？","そうとも！　叩いて叩いて……音より先に、隣の親父が飛んできた！　はっはっは！"],
 +          ["口で真似した？","びぃぃん！　……な、似てるだろ？　本部の記録にゃ「職人、すこぶる元気」だとさ！"]
@@ -1432,6 +1866,7 @@ index 71309b6..a4d109c 100644
 +      noel:{
 +        owl:true, lead:"チリリッ。カチ、カチン！",
 +        prompt:"……『あの朝、起こしに行ったのは一度です』だって。二度目の鐘、わたし、またトキが来たのかと……。",
++        topic:"二度目の鐘",marks:["echo","moon"],
 +        options:[
 +          ["森で耳を澄ませてみる","……うん。帰ったら、ここで聞かせて。トキ、今から椅子並べなくていいってば……。"],
 +          ["二度とも起きた？","……トキ、首振らないで。二度目は……ちょっとだけ、片目、開けたもん……。"]
@@ -1440,6 +1875,7 @@ index 71309b6..a4d109c 100644
 +      miruka:{
 +        pose:3, lead:"鐘が二度鳴ってから、探索本部の使いが何度も来ての。たった今も、ひと箱運んでいったわい。",
 +        prompt:"さて、お主。迷宮を調べに行く者に、一人一つずつ持たせるそうじゃ。何じゃと思う？",
++        topic:"二度目の鐘",marks:["scroll","swords"],
 +        options:[
 +          ["帰還の書かな","当たりじゃ！　行きの支度に、帰りの支度。お主もそのつもりでよいな？",1],
 +          ["新しい武器？","惜しいのう。帰還の書じゃ。送り出した数だけ帰ってきてほしい。……わらわも、そう思うておるよ。",0]
@@ -1450,6 +1886,7 @@ index 71309b6..a4d109c 100644
 +      smith:{
 +        lead:"宿のトキがな、泥だらけの靴べらを一つ、ここへ運んできたんだ。",
 +        prompt:"新しいのを打ってやるんだが、柄に何を彫ろうか。森帰りのあんた、ひとつ知恵を貸してくれ！",
++        topic:"森からの帰り道",marks:["owl","letter"],
 +        options:[
 +          ["トキの顔","よし来た！　目ん玉は真鍮の鋲で……ははっ、靴を履くたび見張られそうだな！"],
 +          ["「おかえり」","……いいな、それ。よし、靴箱の横に掛けたとき、ちょうど読める向きに彫るぞ！"]
@@ -1458,6 +1895,7 @@ index 71309b6..a4d109c 100644
 +      noel:{
 +        lead:"森から帰ってきた靴、トキが一足ずつ揃えてるの。……向きがばらばらに見えるでしょ。",
 +        prompt:"チリ、って。……『ちゃんと理由があります』。わかる？",
++        topic:"森からの帰り道",marks:["chamber","arrow"],
 +        options:[
 +          ["持ち主の部屋を向いてる？","……正解。迷宮から帰って、宿でまた迷わないように、だって。……わたし、一度だけだよぉ。"],
 +          ["明日行くほう？","……ううん。今夜帰る、お部屋のほう。ほら、きみたちの靴は、ちゃんと並んでる。"]
@@ -1466,6 +1904,7 @@ index 71309b6..a4d109c 100644
 +      miruka:{
 +        pose:3,lead:"森の泥はな、乾くと靴の紐がちぎれやすい。で、わらわは紐を二色仕入れたのじゃ。",
 +        prompt:"お主なら、どちらを結ぶ？",
++        topic:"森からの帰り道",marks:["brown","red"],
 +        options:[
 +          ["泥が目立たない茶色","堅実じゃの。じゃが、泥が見えぬのと、泥がついておらぬのは違うぞ。……ほれ、そこもじゃ。",1],
 +          ["森でも目立つ赤","よいな。仲間が先を歩くお主を見失わずに済む。……ふむ、これはよい売り文句じゃ！",2]
@@ -1516,7 +1955,7 @@ index 71309b6..a4d109c 100644
   el.hidden=false;el.title="タップで閉じる";
   el.onclick=()=>{el.hidden=true;};
  }
-@@ -1346,9 +1561,10 @@ function renderAssociation(){
+@@ -1346,9 +1567,10 @@
    const canReport=rows.filter(q=>q.status==="completed").length;
    const hasReport=!!pending||!!town||economyLedger.pendingReports.length>0||canReport>0;
    const board=$("economy-guild-panel");
@@ -1529,7 +1968,7 @@ index 71309b6..a4d109c 100644
  }
  function renderCommand(){
    if($("command"))$("command").dataset.townLight=townLight();
-@@ -1395,7 +1611,49 @@ function renderInnRoom(){
+@@ -1395,7 +1617,49 @@
    const storage=$("inn-storage-button");if(storage){storage.hidden=!KotamaReleaseScope.limited;storage.onclick=()=>window.KotamaInnScene?.openStorage();}
    if(quote){quote.hidden=!KotamaReleaseScope.limited;if(KotamaReleaseScope.limited){const q=economyInnQuote();quote.textContent="宿代 "+q.price+"G"+(q.reason?"（"+q.reason+"）":"")+" ｜ "+q.room;}}
  }
@@ -1579,7 +2018,7 @@ index 71309b6..a4d109c 100644
    const home = $("home");
    if (home) {
      home.dataset.townLight=townLight();
-@@ -1588,8 +1846,9 @@ async function playStorySequence(event,run){
+@@ -1588,8 +1852,9 @@
      // Automatic dialogue, with a per-page advance instead of skipping the whole introduction.
      // 元の自動進行のまま、文字だけ一文字ずつ流す。送り途中のクリックで全文、
      // 全文表示後のクリックで次ページへ。
@@ -1590,7 +2029,7 @@ index 71309b6..a4d109c 100644
        setStorySpeakerPortrait(page);
        const line=splitDialogueSpeaker(page);
        setDialogueNameTab($("story-event-name"),line.name);
-@@ -1646,6 +1905,7 @@ function closeStoryEvent(markRead=true){
+@@ -1646,6 +1911,7 @@
    storyRun++;storySkip=false;storyTyping?.cancel();storyTyping=null;if(storyWake)storyWake();
    const id=activeEvent.id;if(markRead)eventRead[id]=true;activeEvent=null;
    setStorySeniorPortrait(null);setStorySpeakerPortrait(null);
@@ -1598,7 +2037,7 @@ index 71309b6..a4d109c 100644
    const modal=$("story-event");if(modal){modal.hidden=true;modal.classList.remove("story-visible");modal.removeAttribute("data-town-intro-dialogue");modal.removeAttribute("data-floor-entry-story");}if($("town-intro-next"))$("town-intro-next").hidden=true;
    const text=$("story-event-text");if(text){text.textContent="";text.classList.remove("story-text-fade","story-text-enter");}
    setDialogueNameTab($("story-event-name"),"");
-@@ -1669,6 +1929,20 @@ function playEventById(id){const ev=stageEvents.find(e=>e.id===id);if(eventGalle
+@@ -1669,6 +1935,20 @@
  function playStageEvent(stage,done){const ids={1:"forest-intro",2:"goblin-intro",3:"wolf-intro",4:"dragon-intro",5:"maou-intro"};const ev=stageEvents.find(e=>e.id===ids[stage]&&!e.trigger);if(ev&&!eventRead[ev.id])openEvent(ev,done);else if(done)done();}
  function playStageClearEvent(stage,hiddenBoss,done){const ev=stageEvents.find(e=>e.trigger==="clear"&&(hiddenBoss?e.hiddenBoss===true:e.stage===stage));if(ev&&!eventRead[ev.id])openEvent(ev,done);else if(done)done();}
  function setupStoryEvents(){
@@ -1619,7 +2058,7 @@ index 71309b6..a4d109c 100644
    const skip=()=>{if(!activeEvent||activeEvent.nonSkippable)return;if(storyTyping?.isTyping()){storyTyping.finish();return;}if(activeEvent.townIntro){storyWake?.();return;}storySkip=true;if(storyWake)storyWake();};
    $("story-event")?.addEventListener("click",skip);
    $("town-intro-retry")?.addEventListener("click",()=>townIntroRetry?.());
-@@ -1877,6 +2151,7 @@ function skillIconElement(skill,node){
+@@ -1877,6 +2157,7 @@
   return "neutral";
  }
  function skillIconMarkup(charId,entry){
@@ -1627,7 +2066,7 @@ index 71309b6..a4d109c 100644
   if(!entry)return "";
   const tree=skillTreeDefinitions[charId];
   const nodes=treeNodes(charId);
-@@ -2136,6 +2411,8 @@ function openSkillUpgradeDialog(charId,nodeId,returnFocus){
+@@ -2136,6 +2417,8 @@
    setTreeLevel(charId,nodeId,selected.level);
    unlockedSkills[charId]=treeNodes(charId).filter(n=>getTreeLevel(charId,n.id)>0).map(n=>n.id);
    selectedTrainingSkill=nodeId;renderAll();persistAutoSave();
@@ -1636,13 +2075,47 @@ index 71309b6..a4d109c 100644
    closeSkillUpgradeDialog({focusTarget:focusAfterRender});
    installSkillUpgradeCommitShield();
    setSystemMessage(c.name+"の「"+node.name+"」をLv."+selected.level+"まで"+(eligibility.level?"強化":"習得")+"しました（"+selected.cost+" 育成SP）。");
-@@ -2159,7 +2436,54 @@ function respecCharacterSkillTree(charId){
+@@ -2159,7 +2442,91 @@
    setSystemMessage(c.name+"のスキルを振り直しました。育成SPを"+refund+"pt返還し、キャラクターレベルが"+level+"→"+(level-1)+"になりました。");
    return {ok:true,refund,level:level-1};
  }
 -function trainingGraph(tree,expansions,route,nodeCard,level){
 +// Power sigils are etched on a 4 x 4 plate. Preserve the original control's accessible name.
++// Three illustrated 6 x 6 plates. Each entry is tied to its skill, not its branch position.
++const zenithSkills = new Map([
++ ["剣マスタリー", "ショックスパーク", "ショックボルト", "バーストブレイド", "雷刃の構え", "電光連鎖"],
++ ["魔弾強化", "天雷の印", "雷光突き", "轟雷撃", "連鎖放電", "雷鳴爆ぜ"],
++ ["魔弾連射", "魔力収束", "雷光障壁", "電磁結界", "集中詠唱", "魔導の護り"],
++ ["盾マスタリー", "防衛陣地", "マジックガード", "フルガード", "盾撃の構え", "鉄壁の陣"],
++ ["守護の誓い", "不動の構え", "シールドバッシュ", "重盾打ち", "鉄壁陣", "堅牢守護"],
++ ["守護反撃", "騎士の鼓舞", "防衛線", "不屈の盾", "最後の砦", "戦線鼓舞"],
++ ["回復マスタリー", "ラインヒール", "リフレッシュ", "聖なる光", "癒光の祈り", "聖撃の構え"],
++ ["浄化の心得", "慈愛の誓い", "光の矢", "聖なる審判", "守護の波", "聖域の祈り"],
++ ["浄化の加護", "祈りの鼓舞", "聖域", "慈愛の光", "聖なる加護", "慈愛の祈り"],
++ ["封殺の基礎", "腕封じの拳", "脚封じの拳", "頭封じの拳", "猛攻の構え", "破砕の構え"],
++ ["闘志の連鎖", "剛力の誓い", "疾風斬", "嵐斬り", "破砕撃", "渾身砕き"],
++ ["狂モンクの咆哮", "戦場の雄叫び", "処刑斬", "吸命撃", "闘争本能", "鋼の肉体"],
++ ["術マスタリー", "フレア", "マジックボム", "術式圧縮", "炎術強化", "氷術強化"],
++ ["雷術強化", "魔力増幅", "インフェルノ", "フレイムレイン", "フロストランス", "ブリザード"],
++ ["サンダーストーム", "雷槍", "魔力増幅陣", "エーテル吸収", "属性転換", "マナシールド"],
++ ["剣技の基礎", "流水の太刀", "鋭刃", "一刀両断の極意", "流水の構え", "抜刀の極意"],
++ ["二刀の心得", "無明の太刀", "十文字斬り", "月影", "抜刀", "閃光一閃"],
++ ["鎧通し", "無明斬", "燕返し", "明鏡止水", "武士の魂", "心眼"]
++].flat().map((name,index)=>[name,index]));
++const zenithCentres = [
++ [[109,317,519,730,938,1148],[108,312,517,726,923,1128]],
++ [[119,328,525,728,932,1139],[113,322,523,725,918,1127]],
++ [[117,319,524,728,935,1145],[117,321,519,723,925,1127]]
++];
 +function meridianGlyph(node){
++ const slot=zenithSkills.get(node.name);
++ if(slot!==undefined){
++  const plate=Math.floor(slot/36), [columns,rows]=zenithCentres[plate];
++  const percent=value=>((value-104.5)/10.45).toFixed(2)+"%";
++  const position=percent(columns[slot%6])+" "+percent(rows[Math.floor(slot/6)%6]);
++  return `<i class="meridian-mark" aria-hidden="true" style="background-image:url('./assets/ui/zenith-${plate}.webp');background-size:600% 600%;background-position:${position}"></i>`;
++ }
++ // Keep the original plate available for additional classes.
 + const special={"回復マスタリー":8,"ラインヒール":9,"リフレッシュ":7,"聖なる光":14,"浄化の心得":13,"聖撃の構え":4,"慈愛の誓い":11,"癒光の祈り":10,"ショックスパーク":14,"ショックボルト":0,"雷刃の構え":1,"剣マスタリー":2,"電光連鎖":6,"天雷の印":15,"魔弾強化":12,"バーストブレイド":3,"フルガード":5,"防衛陣地":4,"盾マスタリー":0,"マジックガード":15,"盾撃の構え":3,"鉄壁の陣":6,"守護の誓い":11,"不動の構え":13,"腕封じの拳":6,"脚封じの拳":7,"頭封じの拳":15,"闘志の連鎖":12,"剛力の誓い":4,"猛攻の構え":2,"フレア":12,"マジックボム":14,"炎術強化":10,"雷術強化":1,"魔力増幅":11,"剣技の基礎":0,"流水の太刀":13,"鋭刃":1,"一刀両断の極意":14,"流水の構え":7,"抜刀の極意":4,"二刀の心得":2,"無明の太刀":15};
 + const index=special[node.name]??[
 +  /剣マスタリー|剣技|鋭刃|抜刀|貫|撃の構え|光の矢/,
@@ -1679,7 +2152,10 @@ index 71309b6..a4d109c 100644
 + const wires=links.map(({from,to,available},i)=>{
 +  const x=from.x*10,y=from.y*6,end=to.x*10,v=to.y*6;
 +  const d=`M${x} ${y}C${x+(end-x)*.34} ${y} ${end-(end-x)*.35} ${v} ${end} ${v}`;
-+  return `<g class="meridian-track${to===focused||from===focused?" traced":""}${available?" lit":""}" style="--strand:${i*38}ms"><path d="${d}" pathLength="100"/><path class="meridian-pulse" d="${d}" pathLength="100"/></g>`;
++  // Tangent marker sits at t=.5 on the same cubic as the incoming path.
++  const joint=to===focused||from===focused
++    ? `<path class="meridian-joint" transform="translate(${x+.49625*(end-x)} ${(y+v)/2}) rotate(${Math.atan2(1.5*(v-y),.9825*(end-x))*180/Math.PI})" d="M-9 0 0 -5 9 0 0 5Z" fill="#102541" stroke-width="1.6"/>` : "";
++  return `<g class="meridian-track${to===focused||from===focused?" traced":""}${available?" lit":""}" style="--strand:${i*38}ms"><path d="${d}" pathLength="100"/><path class="meridian-pulse" d="${d}" pathLength="100"/>${joint}</g>`;
 + }).join("");
 + return `<div class="training-ref-scroll"><div class="training-ref-graph" aria-label="スキルの前提関係">
 +  ${meridianDial()}
@@ -1692,7 +2168,13 @@ index 71309b6..a4d109c 100644
   const nodes=[],links=[];
   const put=(node,x,y,icon)=>{const point={node,x,y,icon};nodes.push(point);return point;};
   const link=(from,to,requiredLevel=1)=>links.push({from,to,available:level(from.node)>=requiredLevel});
-@@ -2187,6 +2511,7 @@ function trainingGraph(tree,expansions,route,nodeCard,level){
+@@ -2182,11 +2549,12 @@
+   const source=put(tree[route],11,50,route==="a"?"↯":"◇");
+   roots(route).forEach((root,i,branch)=>{
+    const band=84/branch.length,center=8+band*(i+.5),fork=put(root,40,center,"✦");
+-   link(source,fork);
++   link(source,fork,atlas?3:1);
+    const children=expansions.filter(node=>node.parentId===root.id);
     children.forEach((child,index)=>link(fork,put(child,68+(index%2)*21,center+(index-(children.length-1)/2)*band/2,"✦"),3));
    });
   }
@@ -1700,7 +2182,7 @@ index 71309b6..a4d109c 100644
   return `<div class="training-ref-scroll"><div class="training-ref-graph" aria-label="スキルの前提関係">
    <div class="training-ref-rings" aria-hidden="true"></div>
    ${links.map(({from,to,available})=>{
-@@ -2215,13 +2540,15 @@ function renderProgressionPanelUnsafe(){
+@@ -2215,13 +2583,15 @@
   const conditionFor=node=>{const ex=(skillTreeExpansionDefinitions[c.id]||[]).find(n=>n.id===node.id);if(ex)return ex.kind==="root"?"派生元SPスキルLv.3・第4ステージ到達":ex.kind==="branch"?"前段階の派生スキルLv.3・第4ステージ到達":"基礎パッシブLv.1以上・第4ステージ到達";if(!isNewTree){if(node===passive)return "第1ステージ到達・キャラクターLv.1";if(node===a||node===b)return `基礎パッシブ取得後・第${stageForLevel(Math.max(getTreeLevel(c.id,node.id)+1,1))}ステージ到達・キャラクターLv.1以上`;return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";}if(node===passive)return "第1ステージ到達";if(node===a||node===b)return "基礎マスタリーLv.1以上・第2ステージ到達";return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";};
   const canUpgrade=node=>getTrainingUpgradeEligibility(c.id,node.id).allowed;
   const stateLabel=node=>{const lv=getTreeLevel(c.id,node.id),expansion=(skillTreeExpansionDefinitions[c.id]||[]).some(n=>n.id===node.id),max=expansion?(node.kind==="root"?3:1):(isNewTree?10:(node===a||node===b?5:1));if(lv>=max)return "最大レベル";return canUpgrade(node)?(lv>0?"強化可能":"取得可能"):"条件未達成";};
@@ -1717,7 +2199,29 @@ index 71309b6..a4d109c 100644
    }
    return `<button type="button" class="skill-node-select skill-${available?"available":lv>0?"opened":"locked"} ${selected?"selected":""}" data-select-skill="${node.id}" aria-pressed="${selected}" title="${esc(node.name)} Lv.${lv}/${max}"><span class="skill-node-name">${skillIconMarkup(c.id,node)}${esc(node.name)}</span><span class="skill-node-level"><span class="skill-level-current">${lv}</span><span class="skill-level-divider"> / </span>${max}</span></button>`;
   };
-@@ -2246,7 +2573,9 @@ function renderProgressionPanelUnsafe(){
+@@ -2239,6 +2609,21 @@
+   // Inventory training uses the same skill-tree design as home; only the
+   // roster (party members) and the gear workshop stay field-specific.
+   const expansions=skillTreeExpansionDefinitions[c.id]||[];
++  const requirements=()=>{
++   const prev=selectedExpansion?.kind==="branch"?expansions.find(n=>n.id===selectedExpansion.parentId)
++     :selectedExpansion?.kind==="root"?tree[selectedExpansion.sourceNode]:passive;
++   const primary=selectedNode===a||selectedNode===b;
++   const stage=selectedNode===passive?1:primary?(isNewTree?2:stageForLevel(selectedLevel+1)):4;
++   const parents=selectedNode===passive?[]:selectedNode===derived?[a,b]:[prev].filter(Boolean);
++   const row=(met,label)=>`<span class="zenith-test" data-met="${met}"><span aria-label="${met?"達成":"未達成"}">${met?"✓":"◇"}</span>${label}</span>`;
++   const items=parents.map(parent=>{
++    const current=getTreeLevel(c.id,parent.id), target=parent===passive?1:3;
++    return row(current>=target,`<button type="button" data-prerequisite="${esc(parent.id)}" aria-label="${esc(parent.name)}を表示　現在Lv.${current}　必要Lv.${target}">${drawSkill(parent)}<span>${esc(parent.name)}</span><b>Lv.${current} / ${target}</b> ›</button>`);
++   });
++   items.push(row(!!stageEntered[stage],`第${stage}ステージ到達`));
++   if(points<selectedEligibility.cost && selectedLevel<selectedMax)items.push(row(false,`育成SP　${points} / ${selectedEligibility.cost}`));
++   return `<div class="training-ref-condition zenith-requirements"><small>${selectedLevel>=selectedMax?"習得済み":"解放条件"}</small>${items.join("")}</div>`;
++  };
+   const routes=[["base","基本ルート"],...["a","b"].filter(side=>expansions.some(n=>n.kind==="root"&&n.sourceNode===side)).map(side=>[side,`SP ${side.toUpperCase()}`]),...(expansions.some(n=>n.kind==="solo")?[["solo","独立スキル"]]:[])];
+   if(!routes.some(([route])=>route===trainingTownRoute))trainingTownRoute="base";
+   const learned=treeNodes(c.id).filter(n=>getTreeLevel(c.id,n.id)>0);
+@@ -2246,7 +2631,9 @@
    if(!fieldTraining){if(trainingContext==="skills"&&trainingTownView==="gear")trainingTownView="tree";if(trainingContext!=="skills")trainingTownView="gear";}
    const refView=fieldTraining?(trainingTownView==="learned"?"learned":"tree"):trainingTownView;
    const description=selectedNode.desc||selectedExpansion?.skill?.description||"";
@@ -1728,7 +2232,7 @@ index 71309b6..a4d109c 100644
      <div class="training-ref-roster">
       <div class="training-character-tabs" aria-label="強化する仲間">${characterTabs}</div>
       <span class="training-ref-points">育成SP <b>${points}</b></span>
-@@ -2261,10 +2590,11 @@ function renderProgressionPanelUnsafe(){
+@@ -2261,18 +2648,19 @@
       </aside>
       ${refView==="tree"?`<section class="training-ref-tree" aria-label="${esc(c.name)}のスキルツリー">
        <div class="training-ref-routes" aria-label="スキル系統">${routes.map(([route,label])=>`<button type="button" data-training-route="${route}" aria-pressed="${route===trainingTownRoute}">${label}</button>`).join("")}</div>
@@ -1742,8 +2246,10 @@ index 71309b6..a4d109c 100644
        <div class="training-ref-detail-scroll" tabindex="0">
        <p class="training-ref-description">${esc(description)}</p>
        <dl class="training-ref-effects">${effectRows.map(row=>`<div><dt>${esc(row.label)}</dt><dd>${esc(row.before)}${selectedLevel<selectedMax?`<span aria-hidden="true"> → </span><b>${esc(row.after)}</b>`:""}</dd></div>`).join("")}</dl>
-@@ -2272,7 +2602,7 @@ function renderProgressionPanelUnsafe(){
-       ${!selectedEligibility.allowed?`<p class="skill-upgrade-reasons">${selectedEligibility.reasons.map(esc).join(" ")}</p>`:""}
+-      <p class="training-ref-condition"><small>解放条件</small>${esc(conditionFor(selectedNode))}</p>
+-      ${!selectedEligibility.allowed?`<p class="skill-upgrade-reasons">${selectedEligibility.reasons.map(esc).join(" ")}</p>`:""}
++      ${atlas?requirements():`<p class="training-ref-condition"><small>解放条件</small>${esc(conditionFor(selectedNode))}</p>
++      ${!selectedEligibility.allowed?`<p class="skill-upgrade-reasons">${selectedEligibility.reasons.map(esc).join(" ")}</p>`:""}`}
        </div>
        <button type="button" class="primary-button" data-upgrade-skill="${selectedNode.id}" ${canSelect}>${selectedLevel?"強化する":"習得する"}（${selectedEligibility.cost} スキルポイント）</button>
 -     </aside>`:refView==="learned"?`<section class="training-ref-content"><h3>習得スキル一覧</h3>${learned.length?`<ul>${learned.map(node=>`<li><strong>${skillIconMarkup(c.id,node)}${esc(node.name)}</strong> Lv.${getTreeLevel(c.id,node.id)}</li>`).join("")}</ul>`:"<p>まだスキルを習得していません。</p>"}${skillRespec}<section class="training-ref-learned-stats"><h3>ステータス詳細</h3><dl class="training-ref-stats"><div><dt>SP攻撃</dt><dd>${trainingStatText(stats.spAttack)}</dd></div><div><dt>SP防御</dt><dd>${trainingStatText(stats.spDefense)}</dd></div></dl><p>装備補正：${equippedItems(c).map(item=>`${esc(item.name)}（${esc(trainingEquipmentEffectText(item))}）`).join("、")||"なし"}</p></section></section>`:`<section class="training-ref-content"><h3>武具工房</h3>${gearWorkshop}</section>`}
@@ -1751,7 +2257,19 @@ index 71309b6..a4d109c 100644
      </div>
     </div>`;
    const scroll=box.querySelector(".training-ref-scroll");
-@@ -4943,6 +5273,7 @@ function missionSummary(a){
+@@ -2298,6 +2686,11 @@
+   selectedTrainingSkill=null;
+   if(!fieldTraining)trainingTownRoute="base";
+  }));
++ box.querySelectorAll("[data-prerequisite]").forEach(btn=>btn.onclick=()=>
++  selectTrainingControl("select-skill",btn.dataset.prerequisite,()=>{
++   selectedTrainingSkill=btn.dataset.prerequisite;
++   if(!Array.from(box.querySelectorAll("[data-select-skill]")).some(n=>n.dataset.selectSkill===selectedTrainingSkill))trainingTownRoute="base";
++  }));
+  box.querySelectorAll("[data-select-skill]").forEach(btn=>btn.onclick=()=>selectTrainingControl("select-skill",btn.dataset.selectSkill,()=>{
+   selectedTrainingSkill=btn.dataset.selectSkill;
+  }));
+@@ -4943,6 +5336,7 @@
  function townMissionPurpose(areaNumber){
   if(story6fPendingReport())return "組合へ帰還を報告する";
   if(stageCleared[areaNumber])return "迷宮へ再出発する";
@@ -1759,7 +2277,7 @@ index 71309b6..a4d109c 100644
   return "迷宮へ出発する";
  }
  function missionSummaryHtml(summary){
-@@ -5325,3 +5656,256 @@ function confirmAtCounter(options, receipt) {
+@@ -5325,3 +5719,256 @@
    if(receipt.words)original.append(part("span","receipt-words",receipt.words));
    return choice;
  }
@@ -2016,11 +2534,9 @@ index 71309b6..a4d109c 100644
 +  },{once:true});
 +  return {begin,arrive};
 +})();
-diff --git a/workshop-scene.js b/workshop-scene.js
-index 55d266f..538f54d 100644
 --- a/workshop-scene.js
 +++ b/workshop-scene.js
-@@ -10,3 +10,223 @@
+@@ -10,3 +10,437 @@
    });
  
  })();
@@ -2078,6 +2594,36 @@ index 55d266f..538f54d 100644
 +          <stop stop-color="#74391c" stop-opacity=".4"/><stop offset=".78" stop-color="#1c1a1b"/>
 +          <stop offset="1" stop-color="#0b0e13"/>
 +        </radialGradient>
++        <linearGradient id="strike-brass" x2="0" y2="1">
++          <stop stop-color="#fee499"/><stop offset=".13" stop-color="#b46a29"/>
++          <stop offset=".27" stop-color="#fff3b6"/><stop offset=".38" stop-color="#dda656"/>
++          <stop offset=".61" stop-color="#ae6129"/><stop offset=".82" stop-color="#603112"/>
++          <stop offset=".93" stop-color="#f4bf75"/><stop offset="1" stop-color="#fff6c1"/>
++        </linearGradient>
++        <linearGradient id="strike-coil" x2="0" y2="1">
++          <stop stop-color="#1f1110"/><stop offset=".22" stop-color="#695141"/>
++          <stop offset=".45" stop-color="#302128"/><stop offset=".8" stop-color="#130908"/>
++          <stop offset="1" stop-color="#915221"/>
++        </linearGradient>
++        <linearGradient id="strike-steel" x2=".98" y2=".13">
++          <stop stop-color="#c1ced0"/><stop offset=".09" stop-color="#475669"/>
++          <stop offset=".18" stop-color="#5a6774"/><stop offset=".32" stop-color="#e3edf5"/>
++          <stop offset=".36" stop-color="#768b9e"/><stop offset=".58" stop-color="#354153"/>
++          <stop offset=".86" stop-color="#161c29"/><stop offset="1" stop-color="#8998a7"/>
++        </linearGradient>
++        <linearGradient id="strike-edge" x2=".16" y2="1">
++          <stop stop-color="#fffdf2"/><stop offset=".35" stop-color="#7b9bb9"/>
++          <stop offset=".52" stop-color="#fffcee"/><stop offset=".7" stop-color="#677994"/>
++          <stop offset=".97" stop-color="#253d59"/>
++        </linearGradient>
++        <radialGradient id="strike-fire">
++          <stop stop-color="#fff3b8"/><stop offset=".48" stop-color="#ffb52c"/>
++          <stop offset="1" stop-color="#8f230b"/>
++        </radialGradient>
++        <radialGradient id="strike-azure" cx=".3" cy=".23" r=".75">
++          <stop stop-color="#e2ffff"/><stop offset=".42" stop-color="#2495df"/>
++          <stop offset=".8" stop-color="#143697"/><stop offset="1" stop-color="#09153b"/>
++        </radialGradient>
 +      </defs>
 +      <g class="strike-dial">
 +        <circle r="85" fill="url(#strike-enamel)" stroke="#8d6736"/>
@@ -2086,6 +2632,23 @@ index 55d266f..538f54d 100644
 +          <circle r="75" opacity=".68"/><circle r="63" opacity=".39"/>
 +          <path d="M-126 0H126M0 -89V89M-65 -65L65 65M65 -65L-65 65" opacity=".45"/>
 +        </g>
++        <g stroke="url(#strike-metal)" fill="none">
++          <circle r="70" stroke-width=".55" opacity=".7"/>
++          <circle r="58" stroke-width=".48" opacity=".52" stroke-dasharray=".7 3"/>
++          <circle r="94" stroke-width=".8" opacity=".42" stroke-dasharray="33 8 2 2 2 8 10 82.65"/>
++          <path d="M-121 0L-127 -3 -130 0 -127 3ZM121 0L127 -3 130 0 127 3Z" fill="#f3ce8b"/>
++        </g>
++        <g class="strike-ratchet" fill="#c69c61" stroke="#f8d794" stroke-width=".5">
++          ${[45,135,225,315].map(angle => `<g transform="rotate(${angle})">
++            <path d="M-17 -76L-13 -86H13L17 -76 12 -73H-12Z" fill="#14151a"/>
++            <path d="M-20 -79L-11 -78 -6 -72H6L11 -78 20 -79" fill="none"/>
++            <circle cy="-81" r="8.5" fill="#13151b" stroke-width=".7"/>
++            <circle cy="-81" r="6.5" fill="none" stroke-width="2" stroke-dasharray="1.7 1.7"/>
++            <circle cy="-81" r="4.7" fill="url(#strike-steel)"/>
++            <circle cy="-81" r="1.7"/>
++            <path d="M0 -97L2 -93 0 -90 -2 -93Z"/>
++          </g>`).join("")}
++        </g>
 +        <g class="strike-ticks" stroke="#f7ca84" stroke-width=".8">${ticks}</g>
 +        ${arcs}
 +      </g>
@@ -2093,19 +2656,39 @@ index 55d266f..538f54d 100644
 +    </svg>
 +    <div class="strike-blaze" aria-hidden="true"></div>
 +    <svg class="strike-face strike-hit" viewBox="-160 -113.6 320 320" aria-hidden="true">
-+      <g class="strike-hammer">
-+        <path d="M0 -26Q35 -22 100 -24L110 -21V-11L101 -8Q36 -14 0 -9Z" fill="#50291b" stroke="#e2ae68"/>
-+        <path d="M0 -25Q42 -20 102 -23L110 -21V-18H0Z" fill="#bf7741"/>
-+        <path d="M65 -23L61 -12M73 -23L69 -12M81 -23L77 -11M89 -23L85 -11M97 -23L93 -10" fill="none" stroke="#c28b49" stroke-width="2.5"/>
-+        <path d="M100 -25H108L115 -20V-13L108 -7H100L96 -11V-21Z" fill="url(#strike-metal)" stroke="#fff1c3"/>
-+        <path d="M-23 -47L-16 -52H17L23 -46V-38L17 -34V-15L24 -10V0H-24V-10L-17 -15V-34L-23 -38Z" fill="url(#strike-metal)" stroke="#ffe3a9"/>
-+        <path d="M-23 -47H23V-39H-23ZM-17 -35H17L19 -14H-19ZM-24 -9H24V-3H-24Z" fill="#2f3032"/>
-+        <path d="M-23 -47H23L-8 -43 -23 -39ZM-17 -35H17L-17 -29ZM-24 -9H24L-12 -5Z" fill="#9ca6b0"/>
-+        <path d="M-12 -35V-14M12 -35V-14M-20 -10V-2M20 -10V-2M-20 -47V-39M20 -47V-39" stroke="#fdcf78" stroke-width="3"/>
-+        <path d="M0 -39L10 -25 0 -10 -10 -25Z" fill="url(#strike-metal)" stroke="#ffe1a8"/>
-+        <path d="M0 -34L6 -25 0 -16 -6 -25Z" fill="#2f3640"/>
-+        <path d="M0 -31L3 -25 0 -19 -3 -25Z" fill="#ffdaa2"/>
-+        <path d="M-24 0H24" stroke-width="2.5" stroke="#fff0bd"/>
++      <g class="strike-quench" fill="none">
++        <circle r="72" stroke="#ffbf65" stroke-width="1.6"/>
++        <circle r="67" stroke="#ffc069" stroke-width=".6"/>
++        <circle r="63" stroke="#ffecb6" stroke-dasharray="2 4.6"/>
++      </g>
++      <g class="strike-cool" fill="none">
++        <path d="M-56 -31A64 64 0 0 1 31 -56M56 31A64 64 0 0 1 -31 56" stroke="#b9edff" stroke-width="1.3"/>
++        <circle r="67" stroke="#d6ffff" stroke-width=".7"/>
++      </g>
++      <g class="strike-hammer" stroke-linejoin="round">
++        <path d="M9 -34H107L122 -31V-20L111 -17H18Z" fill="url(#strike-brass)" stroke="#45220d" stroke-width="2"/>
++        <path d="M26 -33H64L73 -29V-22L64 -18H26Z" fill="url(#strike-coil)" stroke="#f4ca83"/>
++        <path d="M20 -26H65M32 -31H57M32 -20H57" stroke="#cb8039" stroke-width="1.2"/>
++        <path d="M25 -27H57L66 -30M26 -24H55" stroke="#ffea8a" stroke-width="1.2" fill="none"/>
++        <path d="M70 -32Q85 -31 110 -34V-17Q86 -20 70 -19Z" fill="url(#strike-coil)" stroke="#411b10"/>
++        <path d="M74 -32L80 -19M81 -32L87 -19M88 -32L94 -19M95 -33L101 -18M102 -34L108 -17" stroke="#ab6838" stroke-width="1.3"/>
++        <path d="M58 -34H62L66 -31V-20L62 -17H58ZM68 -35H74V-16H68ZM109 -36H117L123 -30V-21L117 -15H109Z" fill="url(#strike-brass)" stroke="#f5d490" stroke-width=".8"/>
++        <path d="M113 -31L119 -26 113 -20 110 -26Z" fill="#29252a" stroke="#ffeda6"/>
++        <path d="M-28 -57L-21 -63H21L28 -57V-48L20 -42V-20L28 -14V-3L25 0H-25L-28 -3V-14L-20 -20V-42L-28 -48Z" fill="url(#strike-steel)" stroke="#190e09" stroke-width="2.2"/>
++        <path d="M-28 -57L-21 -63H21L28 -57ZM-28 -48H28L20 -42V-20L28 -14H-28L-20 -20V-42Z" fill="url(#strike-brass)" stroke="#ffd794"/>
++        <path d="M-24 -45L-18 -40V-22L-24 -17H24L18 -22V-40L24 -45Z" fill="url(#strike-coil)" stroke="#603310"/>
++        <path d="M-28 -54H28M-28 -12H28" stroke="white" opacity=".5" stroke-width=".7"/>
++        <path d="M-21 -57V-48M21 -57V-48M-21 -14V-3M21 -14V-3" stroke="#30221b" stroke-width="5"/>
++        <path d="M-21 -57V-48M21 -57V-48M-21 -14V-3M21 -14V-3" stroke="url(#strike-brass)" stroke-width="3"/>
++        <path d="M-17 -39H17M-17 -23H17M-19 -31H19" stroke="#fc9e36" stroke-width="2"/>
++        <g transform="translate(0 -31)">
++          <circle r="16" fill="#171a21" stroke="#f7c66f" stroke-width="1.4"/>
++          <circle r="12" fill="none" stroke="url(#strike-brass)" stroke-width="4.5" stroke-dasharray="3.14 3.14"/>
++          <circle r="10.2" fill="url(#strike-steel)" stroke="#fecc6b" stroke-width="1.7"/>
++          <circle r="7.5" fill="url(#strike-fire)" stroke="#281c15" stroke-width="1.5"/>
++          <path d="M-7 0L-2 -2 0 -8 2 -2 7 0 2 2 0 8 -2 2Z" fill="#fff6bd"/>
++        </g>
++        <path d="M-28 -3H28L24 0H-24Z" fill="#f9c669" stroke="#fff8ce"/>
 +      </g>
 +      <g class="strike-polish">
 +        <path d="M-19 0L-3 -2 0 -26 3 -2 19 0 3 2 0 26 -3 2Z" fill="#fff3bd"/>
@@ -2122,13 +2705,135 @@ index 55d266f..538f54d 100644
 +      <div class="strike-values"></div>
 +    </div>`;
 +
++  // Redraw the low-resolution shop marks at presentation size. Keep the
++  // weapon's blue stone, guard silhouette and direction from the stock art.
++  const sword = `
++    <path d="M0 -76L7 -58 8 29H-8L-7 -58Z" fill="url(#strike-steel)" stroke="#cfe1eb" stroke-width="1"/>
++    <path d="M0 -76V29H-8L-7 -58Z" fill="url(#strike-edge)"/>
++    <path d="M-7 27L-6 -58 0 -76 -3 -56 -4 26Z" fill="#fff9dd"/>
++    <path d="M0 -76L7 -58V28L4 25 4 -56Z" fill="url(#strike-edge)"/>
++    <path d="M0 -52V16" stroke="#ced8df" opacity=".9" stroke-width=".8"/>
++    <path d="M0 -16L2 5 0 16 -2 5Z" fill="#2c425f" stroke="#fce6a7" stroke-width=".65"/>
++    <path d="M-4 34H4V63H-4Z" fill="url(#strike-azure)" stroke="#b7894b"/>
++    <path d="M-4 40L4 43M-4 45L4 48M-4 50L4 53M-4 55L4 58" stroke="#9facbd" stroke-width="1"/>
++    <path d="M-6 38H6M-6 59H6" stroke="#ffdb92" stroke-width="2"/>
++    <path d="M-25 36L-24 25Q-20 28 -15 28L-7 25V17L0 23 7 17V25L15 28Q20 28 24 25L25 36Q15 30 8 34L0 42 -8 34Q-15 30 -25 36Z" fill="url(#strike-brass)" stroke="#ffdf9b"/>
++    <path d="M-22 31Q-14 28 -7 31L0 37 7 31Q14 28 22 31M-5 24L0 29 5 24" fill="none" stroke="#542e1b" stroke-width="1.4"/>
++    <path d="M0 24L6 30 0 37 -6 30ZM0 59L6 65 0 74 -6 65Z" fill="url(#strike-azure)" stroke="#fbd487" stroke-width="1.7"/>
++    <path d="M-2 29L0 27M-2 65L0 63" stroke="white"/>
++  `;
++  const staff = `
++    <path d="M-3 -35L-2 56 -7 61 0 75 7 61 2 56 3 -35Z" fill="url(#strike-steel)" stroke="#f9d390"/>
++    <path d="M-2 1H2V48H-2Z" fill="#132760"/>
++    <path d="M-1.5 0V47" stroke="#82b9ff"/>
++    <path d="M-4 -7H4L5 1H-5ZM-4 45H4L5 51H-5ZM-7 59L0 54 7 59 0 74Z" fill="url(#strike-brass)" stroke="#f7d391"/>
++    <path d="M0 56L4 61 0 68 -4 61Z" fill="url(#strike-azure)" stroke="#eeb356"/>
++    <path d="M-3 -8C-12 -21 -3 -24 -16 -34Q-28 -48 -14 -60Q-20 -45 -9 -41H9Q20 -45 14 -60Q28 -48 16 -34C3 -24 12 -21 3 -8Z" fill="url(#strike-brass)" stroke="#f8d28d"/>
++    <path d="M-2 -16C-11 -23 2 -21 -13 -36Q-21 -43 -18 -49M2 -16C11 -23 -2 -21 13 -36Q21 -43 18 -49" fill="none" stroke="#361e11" stroke-width="1.6"/>
++    <path d="M0 -75L14 -52 10 -39 0 -30 -10 -39 -14 -52Z" fill="url(#strike-azure)" stroke="#ffdf84" stroke-width="2"/>
++    <path d="M0 -74L-6 -51 -13 -52ZM-6 -51L0 -33 8 -50ZM1 -71L8 -50 13 -52Z" fill="#63eaff" opacity=".7"/>
++    <path d="M-13 -52L0 -60 13 -52 -3 -40ZM0 -72L-3 -40 0 -33" stroke="#c4faff" stroke-width=".85" fill="none"/>
++    <path d="M0 -33L5 -26 0 -18 -5 -26Z" fill="url(#strike-azure)" stroke="#fbd487" stroke-width="1.7"/>
++  `;
++  const shield = `
++    <path d="M0 -60Q19 -43 44 -43L42 -4Q40 30 0 60Q-40 30 -42 -4L-44 -43Q-19 -43 0 -60Z" fill="url(#strike-brass)" stroke="#ffefc5" stroke-width="1.4"/>
++    <path d="M0 -51Q17 -37 38 -37L35 -4Q33 25 0 51Q-33 25 -35 -4L-38 -37Q-17 -37 0 -51Z" fill="#102044" stroke="#5a361a" stroke-width="2"/>
++    <path d="M0 -48Q16 -35 35 -34L32 -4Q30 23 0 48Q-30 23 -32 -4L-35 -34Q-16 -35 0 -48Z" fill="url(#strike-azure)" fill-opacity=".45" stroke="#e3bd72"/>
++    ${[1,-1].map(side => `<g transform="scale(${side} 1)">
++      <path d="M0 -41Q7 -28 26 -30Q9 -27 7 -12Q22 -13 28 -25Q29 -8 9 -3L16 1 8 0Q8 16 18 17Q12 21 6 15L0 38Z" fill="url(#strike-brass)" stroke="#ffdd94"/>
++      <path d="M4 32Q28 8 22 0L27 2M13 -5Q29 -6 31 -17" stroke="#f5c566" stroke-width="1.3" fill="none"/>
++      <circle cx="39" cy="-38" r="2" fill="#fff7d4"/>
++    </g>`).join("")}
++    <path d="M0 -24L10 -6 0 11 -10 -6ZM0 -53L5 -44 0 -36 -5 -44ZM0 34L6 43 0 52 -6 43Z" fill="url(#strike-azure)" stroke="#ffdc8c" stroke-width="2"/>
++    <path d="M0 -20V7L-6 -6Z" fill="#99e5fe" opacity=".6"/>
++  `;
++  const knuckle = `
++    <path d="M-59 -8L-45 -25 -34 -23 -25 -32 -14 -29 0 -35 12 -30 18 -35 31 -24 43 -25 57 -11 56 8 42 15 38 29H-38Q-38 15 -49 15L-58 5Z" fill="url(#strike-brass)" stroke="#ffedaf" stroke-width="1.6"/>
++    <path d="M-53 -5L-43 -20 -28 -16 -22 -29 0 -27 19 -29 30 -16 44 -19 53 -8 49 6 35 12 31 23H-31L-35 12 -49 6Z" fill="url(#strike-coil)" stroke="#bc8641"/>
++    ${[-38,-13,13,38].map(x=>`<g transform="translate(${x} ${Math.abs(x)>20?-4:-12})">
++      <circle r="13" fill="url(#strike-brass)" stroke="#fff0b0" stroke-width="1.1"/>
++      <circle r="10" fill="#12171c" stroke="url(#strike-edge)" stroke-width="2.4"/>
++      <path d="M-9 4Q-4 13 7 7" fill="none" stroke="#f8df99" stroke-width="1.7"/>
++    </g>`).join("")}
++    <path d="M-30 21Q-18 0 0 10Q18 0 30 21L20 15 25 20 15 19 0 23 -15 19 -25 20 -20 15Z" fill="url(#strike-brass)" stroke="#ffd17a"/>
++    <path d="M0 1L9 13 0 24 -9 13Z" fill="url(#strike-azure)" stroke="#ffdf93" stroke-width="1.6"/>
++  `;
++  const katana = `
++    <path d="M-7 25Q5 -43 1 -76Q12 -66 1 25Z" fill="url(#strike-edge)" stroke="#e9f7ff"/>
++    <path d="M-3 24Q7 -44 1 -76Q5 -42 -6 23Z" fill="#fff9e6"/>
++    <path d="M-7 24L-12 68 -7 73 -3 69 3 26Z" fill="#372445" stroke="#d6a263"/>
++    ${[0,1,2,3,4,5].map(i=>`<path transform="translate(${-i*.8} ${i*6})" d="M-3 30L0 33 -4 36 -7 33Z" fill="#f9d6b8" stroke="#842e65"/>`).join("")}
++    <path d="M-7 18H1V25H-7ZM-12 65L-2 67 -3 73 -12 72Z" fill="url(#strike-brass)" stroke="#fada93"/>
++    <ellipse cx="-3" cy="26" rx="15" ry="6" transform="rotate(8 -3 26)" fill="url(#strike-brass)" stroke="#ffdf9c"/>
++    <path d="M-15 25L9 28" stroke="#5f321a" stroke-width="1.5"/>
++    <path d="M-8 61Q12 68 15 56Q9 64 -8 61" fill="#54295b" stroke="#de8a81"/>
++  `;
++  const spear = `
++    <path d="M-4 -21L-3 71H3L4 -21Z" fill="url(#strike-coil)" stroke="#d0965b"/>
++    <path d="M-5 -12H5V-6H-5ZM-4 13H4V18H-4ZM-4 42H4V48H-4ZM-4 64H4V71L0 75 -4 71Z" fill="url(#strike-brass)" stroke="#ffddb3"/>
++    <path d="M0 -77L11 -29 19 -18 7 -20 0 -12 -7 -20 -19 -18 -11 -29Z" fill="url(#strike-steel)" stroke="#eddfca"/>
++    <path d="M0 -77L9 -25 0 -17Z" fill="url(#strike-edge)"/>
++    <path d="M0 -77L-5 -28 -10 -24Z" fill="#ffeed6"/>
++    <path d="M0 -50L3 -25 0 -19 -3 -25Z" fill="#44322c" stroke="#ffd99c"/>
++  `;
++  const dagger = `
++    <path d="M-6 28L-6 64 0 72 6 64 6 28Z" fill="url(#strike-steel)" stroke="#dbc394"/>
++    <path d="M-6 57H6V65H-6ZM-7 34H7V39H-7Z" fill="url(#strike-brass)" stroke="#ffe6b4"/>
++    <path d="M0 -72L8 3Q9 16 22 14L31 9Q26 25 12 26L0 38 -12 26 -6 18 -8 -28Z" fill="url(#strike-steel)" stroke="#ccd8d6"/>
++    <path d="M0 -72L-3 -26Q-5 16 6 19L0 24 -7 16Z" fill="#a3ffff"/>
++    <path d="M0 -72L8 3 11 15 4 10Z" fill="url(#strike-edge)"/>
++    <path d="M0 15L7 23 0 31 -7 23Z" fill="url(#strike-azure)" stroke="#e7e2d6"/>
++  `;
++  const scythe = `
++    <path d="M-40 -29L-17 54 -11 52 -33 -34Z" fill="url(#strike-steel)" stroke="#c199f2" stroke-width="1.5"/>
++    <path d="M-26 13L-20 11M-32 -10L-26 -12M-20 50L-10 47" stroke="#e2be7c" stroke-width="4"/>
++    <path d="M-55 -13Q-47 -30 -43 -30L-51 -41 -38 -37 -37 -50 -30 -40Q5 -66 60 -18Q7 -44 -21 -17L-30 -7 -42 -19Z" fill="url(#strike-steel)" stroke="#eadbff" stroke-width="1.6"/>
++    <path d="M-25 -31Q4 -59 60 -18Q8 -44 -21 -17Z" fill="#ae47e7" stroke="#bd9ff9"/>
++    <path d="M-24 -26Q9 -52 60 -18Q8 -44 -21 -17Z" fill="#f7dbff"/>
++    <path d="M-37 -40L-25 -29 -30 -18 -43 -26Z" fill="#7008c4" stroke="#fce5ff" stroke-width="2"/>
++    <path d="M-37 -36L-30 -30 -38 -26Z" fill="#e7d7ff"/>
++  `;
++  const gun = `
++    <path d="M-29 0L-39 40 -14 41 -9 2Z" fill="url(#strike-coil)" stroke="#ce8b52" stroke-width="2"/>
++    <path d="M-37 31L-13 33 -14 41 -40 39ZM-33 12L-15 15 -16 19 -34 16Z" fill="url(#strike-brass)" stroke="#ffde99"/>
++    <path d="M-15 14Q11 26 19 -2M1 0Q-3 9 4 11" stroke="#cb8b4c" stroke-width="4" fill="none"/>
++    <path d="M-50 -10Q-56 -22 -42 -30Q-45 -20 -31 -20L9 -21 16 -27H27V-2H17L8 8 -12 4 -19 9 -36 1 -50 2 -44 -6Z" fill="url(#strike-steel)" stroke="#b8c7d1" stroke-width="1.4"/>
++    <path d="M-51 2Q-41 -18 -31 -8L-23 -3H3Q8 -24 23 -26H13L4 -12 -24 -12Q-39 -24 -51 2Z" fill="url(#strike-brass)" stroke="#ffdb9e"/>
++    <path d="M-33 -8L-24 -15 -15 -8 -24 -1Z" fill="url(#strike-fire)" stroke="#ffb35e"/>
++    <path d="M17 -22H55V-3H17Z" fill="url(#strike-edge)" stroke="#6f6057"/>
++    <path d="M51 -26H59V0H51ZM13 -24H20V-1H13Z" fill="url(#strike-brass)" stroke="#f2c382"/>
++  `;
++  // [art, angle, polish start, highlight, end]. The glint follows the
++  // cutting edge or the setting of the gem, never the empty corners.
++  const marks = {
++    sword:   [sword,   43, [-20,22], [36,-39], [45,-49]],
++    katana:  [katana,  43, [-18,14], [37,-38], [45,-49]],
++    dagger:  [dagger,  43, [-12,14], [31,-34], [42,-46]],
++    spear:   [spear,   43, [14,-15], [35,-38], [46,-49]],
++    staff:   [staff,   43, [14,-15], [31,-34], [42,-46]],
++    shield:  [shield,   0, [0,29],   [0,-5],   [0,-39]],
++    knuckle: [knuckle,-20, [-38,25], [4,11],   [31,-5]],
++    scythe:  [scythe,   0, [-36,-23],[-5,-35], [50,-17]],
++    gun:     [gun,      0, [-25,-8], [13,-12], [49,-12]]
++  };
++  function weaponArt(src) {
++    const name = src.match(/\/(?:shop-)?([a-z]+)\.(?:webp|png)\b/)?.[1];
++    if (!Object.hasOwn(marks, name)) return;
++    const [mark, angle, ...sweep] = marks[name];
++    const svg = `<svg class="strike-item" viewBox="-64 -64 128 128" aria-hidden="true">
++      <g transform="rotate(${angle}) scale(.92)" stroke-linejoin="round">${mark}</g></svg>`;
++    return {svg, sweep};
++  }
++
 +  function show(room, item, {old, enhance, src}, value) {
 +    const plate = document.createElement("div");
 +    plate.className = "forge-strike";
 +    plate.setAttribute("role", "status");
 +    plate.innerHTML = face;
 +    const get = name => plate.querySelector(".strike-" + name);
-+    if (src) {
++    const art = src && weaponArt(src);
++    if (art) get("blaze").insertAdjacentHTML("beforebegin", art.svg);
++    else if (src) {
 +      const icon = new Image();
 +      icon.src = src;
 +      icon.alt = "";
@@ -2186,15 +2891,31 @@ index 55d266f..538f54d 100644
 +    play(get("ticks"), [{transform:"rotate(-94deg)"},{transform:"none"}], 830);
 +    for (const arc of plate.querySelectorAll(".strike-arc")) play(arc, [{strokeDashoffset:100},{strokeDashoffset:0}], 475, hit);
 +    play(get("points"), [{opacity:0,transform:"rotate(28deg) scale(1.28)"},{opacity:1,transform:"none"}], 440, hit+40);
++    play(get("ratchet"), [
++      {opacity:0,transform:"rotate(-41deg)"},
++      {opacity:1,offset:.7,transform:"rotate(3deg)"},
++      {opacity:1,transform:"none"}
++    ], 610, hit);
++    play(get("quench"), [
++      {opacity:0,transform:"scale(.12)"},
++      {opacity:.95,offset:.19,transform:"scale(.6)"},
++      {opacity:0,transform:"scale(1.55)"}
++    ], 470, hit);
++    play(get("cool"), [
++      {opacity:0,transform:"scale(.3) rotate(-38deg)"},
++      {opacity:.64,offset:.48,transform:"scale(.97) rotate(6deg)"},
++      {opacity:0,transform:"scale(1.25) rotate(48deg)"}
++    ], 590, hit+285);
 +    play(get("item"), [
 +      {filter:"brightness(.5) sepia(1)",transform:"translateY(12%)"},
 +      {offset:.25,filter:"brightness(1.25) sepia(1) saturate(5) drop-shadow(0 0 12px #ff6822)",transform:"none"},
 +      {offset:.29,filter:"brightness(3) sepia(1) drop-shadow(0 0 15px #ff9f22)",transform:"translateY(5%)"},
-+      {offset:.53,filter:"brightness(1.65) sepia(.55) drop-shadow(0 0 12px #fff4bc)",transform:"none"},
++      {offset:.48,filter:"brightness(1.6) sepia(.9) saturate(1.8) drop-shadow(0 0 12px #ffaf61)",transform:"none"},
++      {offset:.77,filter:"brightness(1.25) drop-shadow(0 0 9px #6dd0fa95)",transform:"none"},
 +      {filter:"drop-shadow(0 2px 4px #0009) drop-shadow(0 0 .32em #f8d18b6e)",transform:"none"}
 +    ], hit*4, 0, "linear");
 +    play(get("hammer"), [
-+      {opacity:0,transform:"translate(51px,-92px) rotate(51deg)"},
++      {opacity:0,transform:"translate(48px,-80px) rotate(49deg)"},
 +      {offset:.45,opacity:1,transform:"translate(18px,-68px) rotate(31deg)"},
 +      {offset:.75,opacity:1,transform:"none"},
 +      {opacity:0,transform:"translate(10px,-23px) rotate(16deg)"}
@@ -2204,11 +2925,15 @@ index 55d266f..538f54d 100644
 +      {opacity:0,transform:"scale(1.24)"}
 +    ], name === "flare" ? 280 : 480, hit-15);
 +    const glint = get("polish");
-+    if (src && /sword|katana|staff|spear/.test(src)) {
++    if (art) {
++      const sweep = (i, scale) => {
++        const [x, y] = art.sweep[i];
++        return `translate(${x}px,${y}px) scale(${scale})`;
++      };
 +      play(glint, [
-+        {opacity:0, transform:"translate(-25px,25px) scale(.3)"},
-+        {opacity:1, offset:.7, transform:"translate(43px,-43px) scale(1)"},
-+        {opacity:0, transform:"translate(50px,-50px) scale(.18)"}
++        {opacity:0, transform:sweep(0, .3)},
++        {opacity:1, offset:.7, transform:sweep(1, .84)},
++        {opacity:0, transform:sweep(2, .18)}
 +      ], 520, hit+385);
 +    } else glint.remove();
 +    sparks(plate, play, hit);
@@ -2222,25 +2947,30 @@ index 55d266f..538f54d 100644
 +  // Local ballistic fragments. Direction follows instantaneous velocity;
 +  // streaks shorten as each fragment cools. No game RNG or perpetual loop.
 +  function sparks(plate, play, hit) {
-+    for (let i=0; i<40; i++) {
++    for (let i=0; i<44; i++) {
 +      const ember = document.createElement("span");
 +      ember.className = "strike-spark";
 +      ember.setAttribute("aria-hidden", "true");
 +      const angle = i * 2.39996;
 +      const speed = 10 + (i*11 % 17);
-+      const vx = Math.cos(angle)*speed;
-+      const vy = Math.sin(angle)*speed*.62 - 7;
++      const vx = Math.cos(angle)*speed*1.12;
++      const vy = Math.sin(angle)*speed*.58 - 8;
 +      const life = .46 + (i%6)*.071;
-+      ember.style.width = (i%3 ? .66 : .27) + "em";
++      ember.style.width = (i%3 ? .32 + .15*(i%6) : .16) + "em";
++      if (i%3 === 0) {
++        ember.style.borderRadius = "50%";
++        ember.style.height = ".16em";
++        ember.style.background = i%2 ? "#ffb75a" : "#fff6b9";
++      }
 +      plate.append(ember);
 +      const frames = Array.from({length:11}, (_,j) => {
 +        const t = j * life/10;
 +        const x = vx*t, y = vy*t+15*t*t;
 +        const a = Math.atan2(vy+30*t,vx);
-+        return {transform:`translate(calc(${x}em - 100%),${y}em) rotate(${a}rad) scaleX(${1-j*.087})`,
++        return {transform:`translate(calc(${x}em - 100%),${y}em) rotate(${a}rad) scaleX(${1-j*.089})`,
 +          opacity: j === 0 ? 0 : Math.min(1,(10-j)/5)};
 +      });
-+      play(ember, frames, life*1000, hit + i%5*9, "linear");
++      play(ember, frames, life*1000, hit + i%7*10, "linear");
 +    }
 +  }
 +})();
