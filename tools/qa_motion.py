@@ -163,6 +163,17 @@ with sync_playwright() as pw:
             page.locator("#npc-talk-dialog").wait_for(state="hidden")
             page.evaluate("showScreen('home')")
             report["save_focus"].append(action)
+        for target in ["event-gallery-button","settings-menu-button","event-gallery-button"]:
+            page.locator("#list-button").click()
+            page.locator("#"+target).click()
+            if target=="event-gallery-button":
+                page.locator("#event-gallery").wait_for()
+            else:
+                assert page.locator("#event-gallery").evaluate("el=>el.hidden")
+        report["journal_reopened"]=True
+        page.locator("#list-button").click()
+        page.locator("#event-gallery-button").click()
+        page.locator("#event-gallery").wait_for(state="hidden")
         read("fast-exit")
         page.wait_for_timeout(400)
         # Check selector isolation in synthetic field/battle shells. No 3D

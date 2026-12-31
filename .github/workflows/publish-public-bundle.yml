@@ -143,7 +143,7 @@ jobs:
           python3 tools/atelier/apply.py previous-city > atelier-report.json
           for f in script.js facility-scene.js npc-portraits.js workshop-scene.js shop-shelf.js; do node --check previous-city/$f; done
           tar -C previous-city -czf city.tar.gz .
-          python3 tools/restore_approved_bundle.py --archive city.tar.gz --out final-public --report bundle-report.json --source 21d6e116338cb1f84719c18b43f98816830c6ac3
+          python3 tools/restore_approved_bundle.py --archive city.tar.gz --out final-public --report bundle-report.json --source 800568d23de9f08dce4075108a2ee810fb5d6df0
           python3 tools/validate_public_bundle.py final-public bundle-report.json
           python3 - <<'PYVERIFY'
           import json,pathlib,hashlib
@@ -151,9 +151,9 @@ jobs:
           b,a=[{f['path']:f['sha256'] for f in r['files']} for r in (before,after)]
           assert set(a)==set(b)|{'assets/ui/inn-celestial.webp','assets/ui/magi-owl.webp'} and len(a)==871
           assert {p:a[p] for p in a if b.get(p)!=a[p]}==patch['after']
-          assert patch['after']=={"script.js":"91f7cfaa84b8ba5952970a366748c4e5af06ce52fdf54a6d9ff619ab12e0c0ae","index.html":"fd8b1e16f29e20c2557be83f94bc884d619be49fcaef89b58b45ff323fe368e0","facility-scene.js":"dc0ecdf6e67a8a2f3d6ad3457b5f472037d6dc8e5de0e73e046f282369852873","npc-portraits.js":"f68b5576354553899dffd02c93d73a8484afead67649fd8940cf8fbd51c39050","workshop-scene.js":"163b632c9c5c0d2b1839d7948e0bc92da75b116bf7d2d9468d94b852da848055","shop-shelf.js":"a50cea41d927f30efe02481ab14df6c45f03c19399ca17da54a2576366b7217d","assets/ui/inn-celestial.webp":"64102331ce697d0c0915185b633d123da6db8dab9d7d058352d9e15ab5b5ec9d","assets/ui/magi-owl.webp":"3649e5ae1b9551e0e77ee850fe2714a55bd7ed188f383b1b0f6c1a019a0ec0d1"}
+          assert patch['after']=={"script.js":"77b224d47648880466e65e864f407c44c28693a73446c244532d6be90631a685","index.html":"fd8b1e16f29e20c2557be83f94bc884d619be49fcaef89b58b45ff323fe368e0","facility-scene.js":"dc0ecdf6e67a8a2f3d6ad3457b5f472037d6dc8e5de0e73e046f282369852873","npc-portraits.js":"f68b5576354553899dffd02c93d73a8484afead67649fd8940cf8fbd51c39050","workshop-scene.js":"163b632c9c5c0d2b1839d7948e0bc92da75b116bf7d2d9468d94b852da848055","shop-shelf.js":"a50cea41d927f30efe02481ab14df6c45f03c19399ca17da54a2576366b7217d","assets/ui/inn-celestial.webp":"64102331ce697d0c0915185b633d123da6db8dab9d7d058352d9e15ab5b5ec9d","assets/ui/magi-owl.webp":"3649e5ae1b9551e0e77ee850fe2714a55bd7ed188f383b1b0f6c1a019a0ec0d1"}
           assert all(b[p]==h for p,h in patch['before'].items())
-          assert after['source_revision']=='21d6e116338cb1f84719c18b43f98816830c6ac3'
+          assert after['source_revision']=='800568d23de9f08dce4075108a2ee810fb5d6df0'
           assert a=={str(p.relative_to('final-public')):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path('final-public').rglob('*') if p.is_file()}
           PYVERIFY
       - name: Install browser verification tools

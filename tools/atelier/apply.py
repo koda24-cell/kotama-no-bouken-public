@@ -134,6 +134,13 @@ scene=sub(scene,'  function greet(s){\n    greetTimer=0;', '''  let deferredGree
 scene=sub(scene,'    clearTimeout(greetTimer);','    clearTimeout(greetTimer);deferredGreeting=null;')
 for resource in ['script.js','facility-scene.js']:
     html=sub(html,resource+'?v=20270101-lumiere"',resource+'?v=20270101-lumiere2"')
+# The journal is a child of Home. It must not stay expanded in a hidden
+# parent or the next explicit request will accidentally close the journal.
+script=sub(script,'  const battleBackdrop=$("battle");','''  if(previousScreen==="home"&&name!=="home"){
+    $("event-gallery").hidden=true;
+    $("event-gallery-button")?.setAttribute("aria-expanded","false");
+  }
+  const battleBackdrop=$("battle");''')
 for name,s in [('shop-shelf.js',shelf),('workshop-scene.js',work),('script.js',script),('facility-scene.js',scene),('npc-portraits.js',npc),('index.html',html)]:
     (base/name).write_text(s,encoding="utf-8")
 image='assets/ui/inn-celestial.webp'
