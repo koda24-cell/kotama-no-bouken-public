@@ -165,15 +165,15 @@ jobs:
           cp tools/astral/ui/*.webp prior-astral/assets/ui/
           for f in script facility-scene npc-portraits workshop-scene; do node --check "prior-astral/$f.js"; done
           tar -C prior-astral -czf meridian.tar.gz .
-          python3 tools/restore_approved_bundle.py --archive meridian.tar.gz --out final-public --report bundle-report.json --source fdfa36951a46b6ce51d38a087b5ec8097bf1604f
+          python3 tools/restore_approved_bundle.py --archive meridian.tar.gz --out final-public --report bundle-report.json --source 039662d8051059438b07b8d11aee40d42dd38c7a
           python3 tools/validate_public_bundle.py final-public bundle-report.json
           python3 - <<'PYVERIFY'
           import json,pathlib,hashlib
           before,after=[json.load(open(x)) for x in ('previous-astral.json','bundle-report.json')]
           b,a=[{f['path']:f['sha256'] for f in r['files']} for r in (before,after)]
-          assert len(a)==876 and set(b)<=set(a)
-          assert {p:h for p,h in a.items() if b.get(p)!=h}=={"workshop-scene.js":"f192b7a981edc85ceccd0cc5c6fd7678015de9b6d8796d6f804e2684cf17751f","script.js":"a5089fb10dd831dcbbeca0a8a843b4e92280e927636963a3d5fd544e9589bc13","facility-scene.js":"bf81b79349f263e253f4a510c96aabb53c2a38af09442f2e443d2409763e7a47","npc-portraits.js":"1de7d0b53ba176a6486c7e952a7a026406ea27dba975e0710aa04f61758b0b33","index.html":"c1272395e2bd128afd6471ccbe552adaae9964c4d22e2a83bc8bcad12dd34978","assets/ui/meridian-marks.webp":"703c4901b11e775f93f46cbebe1805c001d24e46f5f26c72d2ffa66e37ee2ac6","assets/ui/skill-sigils.webp":"4c0b735bab37b127356e6c25227f55f4b6b5d5d39901aadecd935d81671c842b","assets/ui/skills-orrery.webp":"caa885d447f0d5fa8aa11da8f38d56258c3d3c015b8b89b7f6bca9c3615f81a3","assets/ui/skills-sky.webp":"388c8438208240c682dac54882938c6ed4dc8983a3d5a636c71fabdbfc09090c","assets/ui/meridian-frame.webp":"f2ba0200dfa05a9c04dbe74e89c97b30e53b7f5b10200dd6d3be45ff03dd5d06"}
-          assert after['source_revision']=='fdfa36951a46b6ce51d38a087b5ec8097bf1604f'
+          assert len(a)==879 and set(b)<=set(a)
+          assert {p:h for p,h in a.items() if b.get(p)!=h}=={"workshop-scene.js":"fd1bd016daf8a42b8c1eeffc573b64b054a7ca1f3b187cb7070e65c69e4cb784","script.js":"7a13ffb3f67bbd07b2a241369d378b30a5e42f474b011b754a15d25ce06f1610","facility-scene.js":"bf81b79349f263e253f4a510c96aabb53c2a38af09442f2e443d2409763e7a47","npc-portraits.js":"b40fcddbf08b3baa670b2ab36a4444227c7ede5dcefea036da74e4953c2da998","index.html":"3a2065b26897146b99d5bf49ae96405042cd740d2f80ebf265b0818b31ec80a4","assets/ui/meridian-marks.webp":"703c4901b11e775f93f46cbebe1805c001d24e46f5f26c72d2ffa66e37ee2ac6","assets/ui/skill-sigils.webp":"4c0b735bab37b127356e6c25227f55f4b6b5d5d39901aadecd935d81671c842b","assets/ui/skills-orrery.webp":"caa885d447f0d5fa8aa11da8f38d56258c3d3c015b8b89b7f6bca9c3615f81a3","assets/ui/skills-sky.webp":"388c8438208240c682dac54882938c6ed4dc8983a3d5a636c71fabdbfc09090c","assets/ui/meridian-frame.webp":"f2ba0200dfa05a9c04dbe74e89c97b30e53b7f5b10200dd6d3be45ff03dd5d06","assets/ui/zenith-0.webp":"a1aa64ee0eb65fbbf927c01db23a428a8b417a99efd8a061fada83eb36d8991b","assets/ui/zenith-1.webp":"0c559793badd3b0528df791771e848d603d1698d469435897a54fff0dd7adf88","assets/ui/zenith-2.webp":"7144d58a5c90995fd700f9e521d5bb3cc4f6415405842c18406f83299a9d0426"}
+          assert after['source_revision']=='039662d8051059438b07b8d11aee40d42dd38c7a'
           assert a=={str(p.relative_to('final-public')):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path('final-public').rglob('*') if p.is_file()}
           PYVERIFY
       - name: Install browser verification tools
