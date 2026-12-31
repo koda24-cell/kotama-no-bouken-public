@@ -1,0 +1,205 @@
+/* Replacing the two-layer vignette with a single illustration used to leave
+   the image on the first layer's auto/repeat defaults. Keep one optical centre. */
+body.town-shell:not([data-town-intro]):has(#npc-talk-dialog[open])
+  :is(#guild,#inn,#command,#training,#shop.shop-shelf-ui).active::before,
+body.town-shell #town.active .town-street-backdrop,
+body.town-shell #association.active .town-room-scene {
+  background-repeat:no-repeat!important;
+  background-position:50% 50%!important;
+  background-size:cover!important;
+}
+body.town-shell:not([data-town-intro]):has(#npc-talk-dialog[open]) #npc-talk-dialog[open] {
+  & .npc-talk-body>div {
+    background:linear-gradient(90deg,transparent,#e0b06c 4%,#ffedbd 18%,#c0975d80 58%,transparent 96%) top left/100% 1px no-repeat,
+      linear-gradient(90deg,#06111bc2,#091520ed 16%,#0a1822dc 52%,#0a1a24ad 79%,#08151c5c)!important;
+    box-shadow:0 -10px 30px #050e1929!important;
+    padding-left:clamp(23px,3vw,64px)!important;
+    scrollbar-width:thin;
+  }
+  & .npc-talk-name {
+    color:#ffe4ad!important;letter-spacing:.1em;
+    font-family:var(--room-serif)!important;
+    border:0!important;background:none!important;
+    &::after {content:"";display:inline-block;width:85px;height:10px;vertical-align:middle;margin-inline-start:15px;
+      background:radial-gradient(closest-side,#fff1ce 65%,#d1ac6d 77%,transparent) left center/6px 6px no-repeat,
+        linear-gradient(90deg,#e3ba73,transparent) right center/74px 1px no-repeat}
+  }
+  & .npc-talk-line {font:600 clamp(16px,1.32vw,24px)/1.55 var(--room-serif)!important;
+    color:#fff7e9!important;letter-spacing:.034em;text-shadow:0 1px 5px #000}
+  & [data-npc-next]::after {color:#ffe2a2;filter:drop-shadow(0 0 6px #d9b1676b)}
+}
+/* The stills share a pivot and one image request, so sunrise never waits
+   for a second decode. Keep the inn clock and lamplight in the falloff. */
+body #inn-rest-dialog[open] {
+  & .rest-scene {
+    isolation:isolate;
+    background:radial-gradient(ellipse at 50% 42%,#1a3046eb 0%,#091a2dd6 46%,#050c18f7 100%);
+    font-family:var(--room-serif,serif);
+    place-items:center;
+    &::before,&::after {
+      content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    }
+    &::before {
+      background:radial-gradient(ellipse at 50% 32%,#ffdf9cb8,#85502d90 44%,#111722df 85%),
+        linear-gradient(0deg,#191a28aa,#6a422c50);
+      opacity:0;transition:opacity .68s ease;
+    }
+    &::after {
+      opacity:.56;mask-image:radial-gradient(ellipse 46% 50% at 50% 36%,#000,transparent);
+      background:radial-gradient(circle,#ffe8ae 0 1px,transparent 1.7px) 0 0/127px 131px,
+        radial-gradient(circle,#ffeed6 0 .8px,transparent 1.5px) 12px 40px/91px 109px;
+    }
+  }
+  & .rest-symbol {
+    display:block;position:relative;width:min(26dvh,32vw,270px);aspect-ratio:1;
+    background:radial-gradient(closest-side,#7da8c65c,#6f9cc126 76%,transparent);
+    &::before,&::after {
+      content:"";position:absolute;inset:0;
+      background:url("./assets/ui/inn-celestial.webp") left center/200% 100% no-repeat;
+      filter:drop-shadow(0 3px 6px #100e1b8c);
+      transition:opacity .4s ease,transform .68s cubic-bezier(.21,.7,.32,1);
+    }
+    &::after {background-position:right center;opacity:0;transform:translateY(9%) rotate(-12deg) scale(.91)}
+  }
+  & .rest-rule {position:relative;width:min(28vw,380px);margin:clamp(10px,2.2vh,25px) 0;
+    &::after {content:"";position:absolute;inset:0 auto auto 50%;width:7px;height:7px;transform:translate(-50%,-50%) rotate(45deg);background:#fff0bc;outline:1px solid #d5ab6e;outline-offset:3px;box-shadow:0 0 12px #ffe391}
+  }
+  & .rest-title {font-family:var(--room-serif,serif);font-size:clamp(21px,4.4dvh,46px);color:#fff3d1;text-shadow:0 2px 18px #110c0b,0 1px 3px #120e0a}
+  & .rest-detail {min-height:3.6em;color:#fff1da;font-size:clamp(13px,2.35dvh,22px);text-shadow:0 1px 4px #190e06}
+  &:is([data-stage=morning],[data-stage=out]) {
+    & .rest-scene::before {opacity:1}
+    & .rest-symbol::before {opacity:0;transform:translateY(-8%) rotate(9deg)}
+    & .rest-symbol::after {opacity:1;transform:none;filter:drop-shadow(0 2px 2px #5a311cbb) drop-shadow(0 0 18px #ffdf8961)}
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  #inn-rest-dialog[open] :is(.rest-symbol,.rest-scene)::before,
+  #inn-rest-dialog[open] .rest-symbol::after {transition:none!important}
+}
+#home .city-split {display:inline-block;width:1px; height:.9em; background:linear-gradient(transparent,#ffe3ac 20% 80%,transparent); opacity:.85}
+#home .city-trail {display:none}
+#home .city-purpose::before {content:" ／ "}
+
+/* A chapter frontispiece. Keep the illustrated gate visible at the right. */
+@media(min-width:900px) and (min-height:540px) {
+  body[data-screen=opening] #opening.active {
+    isolation:isolate;
+    height:100dvh;overflow:auto;position:relative;
+    padding:3dvh 4.8vw!important;
+    justify-items:start;
+    background:linear-gradient(90deg,#050e19f5,#071421d6 26%,#0a172a59 53%,transparent 78%),
+      linear-gradient(0deg,#040e1bba,transparent 43%,#080f1933),
+      #101f2b url("./assets/ui/arrival-steampunk-20261224.webp") 55% center/cover no-repeat!important;
+    & .opening-panel {width:min(44vw,830px);gap:clamp(14px,2.9vh,32px)}
+    & .opening-title-logo {max-height:41dvh;width:100%;padding:0;filter:drop-shadow(0 6px 22px #040b18c9)}
+    & .opening-kicker {font:500 clamp(12px,.92vw,17px)/1.3 Georgia,serif;color:#f9daa3;letter-spacing:.31em;
+      display:flex;align-items:center;gap:18px;text-shadow:0 2px 8px #020a11}
+    & .opening-kicker::before,& .opening-kicker::after {content:"";width:clamp(26px,4.7vw,80px);height:1px;background:linear-gradient(90deg,transparent,#e4c586)}
+    & .opening-kicker::after {transform:rotate(180deg)}
+    & .opening-rule {background:linear-gradient(90deg,transparent,#fbd6939c 30%,#fce4ae,#fbd6939c 70%,transparent);position:relative;width:74%}
+    & .opening-rule::before {content:"";position:absolute;top:50%;left:50%;width:7px;height:7px;transform:translate(-50%,-50%) rotate(45deg);background:#ffedc3;box-shadow:0 0 10px #efba6e;outline:1px solid #d7b06a;outline-offset:3px}
+    & .audio-credit {display:grid;gap:4px;justify-items:center;color:#e6ddcd;
+      font:500 clamp(12px,.86vw,15px)/1.6 var(--font-heading);text-shadow:0 1px 5px #030913}
+    & .audio-credit small {font:inherit;white-space:normal}
+    & #opening-credits-open {
+      background:none!important;color:#ffdea5!important;border:none!important;
+      box-shadow:none!important;font:600 clamp(14px,1.05vw,18px)/1.4 var(--font-heading);
+      min-height:40px;letter-spacing:.06em;text-underline-offset:.35em;text-decoration:underline #c5995566;
+    }
+    & #opening-credits-open:is(:hover,:focus-visible){color:#fff6d9!important;text-decoration-color:currentColor}
+    & #opening-start {
+      --point:polygon(5% 0,95% 0,100% 50%,95% 100%,5% 100%,0 50%);
+      clip-path:var(--point);isolation:isolate;position:relative;
+      min-width:clamp(235px,20vw,365px);min-height:clamp(49px,7dvh,72px);padding:7px 20px;
+      background:linear-gradient(115deg,#967144,#ffebae 36%,#cca561 68%,#ffe2a3)!important;
+      border:none!important;color:#fff2cb!important;
+      font:700 clamp(19px,1.55vw,28px)/1.35 var(--font-heading);letter-spacing:.13em;
+      text-shadow:0 2px 5px #191109;
+      &::before {content:"";position:absolute;inset:1.5px;z-index:-1;clip-path:var(--point);
+        background:radial-gradient(ellipse at 50% 110%,#e1af5d49,transparent 66%),linear-gradient(110deg,#0c1821,#24303b,#0d1924)}
+      &::after {content:"";position:absolute;inset:0;pointer-events:none;
+        background:linear-gradient(112deg,transparent 32%,#ffefc733,transparent 68%);transform:translateX(-103%)}
+      &:is(:hover,:focus-visible){color:#fff!important;filter:brightness(1.2)}
+      &:is(:hover,:focus-visible)::before {background:linear-gradient(100deg,#3f2b1b,#916333,#37251c)}
+    }
+    & .opening-actions {filter:drop-shadow(0 5px 13px #02090e9c)}
+  }
+  #town-location-curtain:not([hidden]){
+    background:radial-gradient(ellipse at 50% 50%,#203441cc,#071420ed 64%),linear-gradient(115deg,#0d253659,#070e18af)!important;
+    color:#ffe7b4;letter-spacing:.15em;font:600 clamp(22px,2vw,38px)/1.3 var(--font-heading);
+    &::after,&::before {content:"";position:absolute;inset:auto;top:calc(50% + 1.3em);width:min(30vw,480px);height:1px;background:linear-gradient(90deg,transparent,#dfbd79,#fff1b8,#dfbd79,transparent)}
+    &::after {width:6px;height:6px;transform:translateY(-50%) rotate(45deg);background:#ffefc7;box-shadow:0 0 12px #ffd185;outline:1px solid #f2ca7d;outline-offset:3px}
+  }
+}
+/* Home cartography follows each real floor's discovery flag. */
+@media(min-width:900px) and (min-height:540px){
+  body[data-screen=home]:not([data-town-intro]) #home.active {
+    & .home-title-block>span {font-family:var(--font-heading);font-size:clamp(12px,.96vw,17px);color:#f5ddb1;letter-spacing:.08em}
+    & .home-title-logo {letter-spacing:.054em;font-size:clamp(32px,3vw,54px)}
+    & #home-service-menu {
+      top:28%;width:clamp(228px,20vw,356px);
+      & button,& button:first-of-type {
+        border:none;min-height:clamp(52px,7.65dvh,78px);padding-inline-start:clamp(13px,1.12vw,23px);
+        font-size:clamp(18px,1.4vw,26px);letter-spacing:.1em;
+        background:linear-gradient(90deg,#dfbd768c, #e6c17a43 46%,transparent 94%) left bottom / 100% 1px no-repeat,
+          linear-gradient(90deg,#08121cc2,#0b1a2770 52%,transparent 98%)!important;
+        transition:padding-inline-start .18s ease-out,color .18s ease,text-shadow .18s ease;
+      }
+      & button:enabled:is(:hover,:focus-visible) {
+        color:#fff6da!important;padding-inline-start:clamp(21px,1.72vw,35px);
+        background:linear-gradient(90deg,#ffd67c,#fff0ba 32%,transparent 98%) left bottom/100% 1px no-repeat,
+          radial-gradient(ellipse at 32% 115%,#efaf516e,transparent 61%),linear-gradient(90deg,#4c3421ed,#51361db3 42%,transparent 97%)!important;
+      }
+    }
+    & #home-chapter-progress {
+      display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+      gap:clamp(6px,1dvh,12px) clamp(12px,1.5vw,30px);
+      letter-spacing:.075em;color:#ffe6b5;font-size:clamp(15px,1.12vw,20px);font-variant-numeric:tabular-nums;
+      background:radial-gradient(ellipse at center,#06131cf5 6%,#071421ab 54%,transparent 77%);padding-block:10px 1px;
+      &::after {display:none}
+      & .city-purpose {font-size:.91em;flex-basis:100%;text-align:center;color:#f4e9ce;text-shadow:0 1px 4px #010712,0 3px 5px #010914}
+      & .city-purpose::before {content:none}
+      & .city-trail {width:32%;display:flex;align-items:center;justify-content:space-evenly;background:linear-gradient(90deg,transparent,#dcb679 18%,#f7db9c 75%,transparent) center/100% 1px no-repeat}
+      & .city-trail i {display:block;background:#091b2b;border:1px solid #e4bb74;transform:rotate(45deg);width:.58em;height:.58em;box-shadow:0 0 0 2px #091a26}
+      & .city-trail .visited {background:#fff4bd;box-shadow:0 0 0 2px #12202b,0 0 11px #ffc35d}
+    }
+    & #home-party .home-member-label {font-size:clamp(13px,.88vw,16px);text-shadow:0 1px 3px #020811,0 1px 9px #020812}
+  }
+}
+/* City transitions never intercept the next interaction. Dialogs retain
+   native focus behaviour and their existing centring transform. */
+@keyframes lumiere-travel {
+  from{opacity:0}
+  70%,100%{opacity:1}
+}
+@keyframes lumiere-unfold {
+  from{opacity:.12;translate:0 8px}
+  to{opacity:1;translate:0 0}
+}
+@keyframes lumiere-lift {
+  from{opacity:.2;translate:9px 0}
+  to{opacity:1;translate:0 0}
+}
+@keyframes lumiere-dim {from{opacity:0}to{opacity:1}}
+@keyframes lumiere-glint {from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@keyframes lumiere-seal {from{opacity:.3;scale:.945}to{opacity:1;scale:1}}
+@media(prefers-reduced-motion:no-preference) {
+  body:not([data-ui-effects=reduced]):is(.town-shell,[data-screen=opening],[data-screen=start-select]) {
+    & #town-location-curtain:not([hidden]){animation:lumiere-travel .265s ease both}
+    & :is(#save-dialog,#load-dialog,#skill-upgrade-dialog):not([hidden]) .game-dialog-panel,
+    & dialog[open]:not(#inn-rest-dialog,#npc-talk-dialog,#opening-movie-dialog,#retreat-dialog) {
+      animation:lumiere-unfold .18s cubic-bezier(.21,.76,.28,1);
+    }
+    & dialog[open]:not(#inn-rest-dialog,#opening-movie-dialog,#retreat-dialog)::backdrop {
+      animation:lumiere-dim .16s ease-out;
+    }
+    & #npc-talk-dialog[open] .npc-talk-face {animation:lumiere-lift .245s cubic-bezier(.16,.77,.29,1)}
+    & #opening.active .opening-title-logo {animation:lumiere-seal .56s ease-out}
+    & #opening.active #opening-start:is(:hover,:focus-visible)::after {animation:lumiere-glint .58s ease-out}
+    & #home.active #home-party .home-party-portraits {animation:lumiere-dim .27s ease-out}
+    & #story-event[data-town-intro-dialogue]:not([hidden]) .story-event-text {animation:lumiere-dim .22s ease-out}
+  }
+}
+body[data-ui-effects=reduced] #inn-rest-dialog[open] :is(.rest-scene,.rest-symbol)::before,
+body[data-ui-effects=reduced] #inn-rest-dialog[open] .rest-symbol::after {transition:none!important}
+body[data-ui-effects=reduced] :is(#inn-rest-dialog,#inn-rest-dialog .rest-scene,#npc-talk-dialog[open] .npc-talk-body>div){animation:none!important}

@@ -1,0 +1,741 @@
+/* Lumière, city services. Portraits and notices use their existing artwork.
+   All positions are scoped to service views; skill trees and combat keep
+   their own hierarchy. A narrow viewport still has the original two lists. */
+#training .salon-forge-tabs,
+#training img.salon-weapon { display: none; }
+
+@media (min-width: 1000px) and (min-height: 601px) {
+  body.town-shell:not([data-town-intro]):is([data-screen=town],[data-screen=guild],[data-screen=inn],[data-screen=shop],[data-screen=association],[data-screen=command],[data-screen=training][data-training-context=workshop]) {
+    --room-rail: clamp(220px, 18.4vw, 320px);
+    --salon-gilt: #ffe3ab;
+    --salon-type: clamp(16px, 1.26vw, 22px);
+    --salon-caption: clamp(13px, .95vw, 17px);
+    --salon-display: clamp(21px, 1.68vw, 31px);
+    --salon-icon: clamp(20px, 1.55vw, 28px);
+    --salon-rule: linear-gradient(90deg, #f9d9a385, #d1a36066 48%, transparent 98%);
+    --salon-metal: linear-gradient(105deg,#75532d,#dbab6c 15%,#fff2bd 40%,#c99a56 67%,#74502f 90%,#c59451);
+    --salon-wash: linear-gradient(90deg,#08111ae6,#0b161f9c 65%,transparent);
+    --salon-panel: radial-gradient(120% 120% at 12% 0%,#4f443336,transparent 65%),linear-gradient(137deg,#08151ff2,#12222aeb 72%,#0d141eee);
+    --salon-dark: #08131c;
+    --salon-soft: #e1d7c4;
+    --salon-shadow: 0 1px 2px #000,0 1px 9px #02090d;
+
+    & main > :is(#town,#guild,#inn,#training,#command,#association,#shop.shop-shelf-ui).active {
+      & :is(#town-service-menu,#guild-service-menu,#inn-service-menu,#workshop-service-menu,#command-service-menu,#shop-service-menu:not([hidden]),.town-room-actions) {
+        gap: 0 !important;
+        padding: 0 0 2px !important;
+        background: none !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        overflow-x: hidden !important;
+        scrollbar-color: #dbbd8370 transparent;
+        & > :is(.facility-scene-summary,.town-room-summary):not(:empty) {
+          font: 500 var(--salon-caption)/1.5 var(--room-body) !important;
+          color: var(--salon-soft) !important;
+          padding: 5px 10px !important;
+          text-shadow: var(--salon-shadow) !important;
+          background: var(--salon-wash) !important;
+        }
+        & > :is(.facility-scene-summary,.town-room-summary):last-of-type:not(:empty) {
+          padding-bottom: 10px !important;
+          margin-bottom: 5px !important;
+        }
+        & > button:not([hidden]) {
+          --row-base: linear-gradient(90deg,#07141ed4,#0b182393 56%,transparent 100%);
+          --row-rim: var(--salon-rule);
+          display: block !important;
+          min-block-size: clamp(43px,6.65vh,70px) !important;
+          text-align: left !important;
+          padding: clamp(8px,1.28vh,14px) 10px clamp(8px,1.28vh,14px) calc(var(--salon-icon) + 26px) !important;
+          font: 650 var(--salon-type)/1.4 var(--room-serif) !important;
+          letter-spacing: .045em !important;
+          color: #fff4dc !important;
+          background: var(--row-rim) left bottom / 100% 1px no-repeat, var(--row-base) !important;
+          text-shadow: var(--salon-shadow) !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          white-space: normal !important;
+          transform: none !important;
+          transition: color .16s, text-shadow .16s, padding-inline-start .21s ease-out !important;
+          &.salon-sign::before {
+            inset: 50% auto auto 11px !important;
+            width: var(--salon-icon) !important;
+            height: var(--salon-icon) !important;
+            transform: translateY(-50%) !important;
+            border: 0 !important;
+            outline: 0 !important;
+            box-shadow: none !important;
+            background: linear-gradient(#ffefc0,#ddb475) !important;
+            -webkit-mask: var(--salon-sign) center / contain no-repeat !important;
+            mask: var(--salon-sign) center / contain no-repeat !important;
+            opacity: 1 !important;
+            transition: transform .2s, background-color .2s !important;
+          }
+          &::after {
+            width: 2px !important;
+            height: auto !important;
+            inset: 6% auto 6% 1px !important;
+            opacity: 0 !important;
+            transform: scaleY(.25) !important;
+          }
+          & > small {
+            color: #dfd7c3 !important;
+            font: 500 var(--salon-caption)/1.4 var(--room-body) !important;
+            margin-top: 1px !important;
+          }
+          & > strong[data-town-pending]:not([hidden]) {
+            display: inline-block;
+            color: var(--salon-gilt) !important;
+            padding: 0 6px !important;
+            border: 1px solid #e8be84a6 !important;
+            background: #602510b3 !important;
+          }
+          &:not(:disabled):is(:hover,:focus-visible,:active,[aria-pressed=true]) {
+            --row-base: linear-gradient(90deg,#946129e6,#735128b0 50%,#38271900 100%);
+            --row-rim: linear-gradient(90deg,#e7b267,#fff4bc 25%,#e9aa60a8 66%,transparent);
+            color: #fffce8 !important;
+            padding-inline-start: calc(var(--salon-icon) + 31px) !important;
+            text-shadow: 0 1px 4px #220e04,0 0 14px #ffd892a0 !important;
+            &.salon-sign::before {
+              background: #fff6c9 !important;
+              transform: translate(3px,-50%) scale(1.06) !important;
+            }
+            &::after { opacity: 1 !important; transform: scaleY(1) !important; }
+            & > small { color: #fff1d3 !important; }
+          }
+          &:focus-visible { outline: 1px solid #ffe6b4 !important; outline-offset: -2px; }
+          &:disabled { opacity: .6 !important; }
+          &#economy-guild-panel {
+            font-size: clamp(14px,1.1vw,20px) !important;
+            letter-spacing: .02em !important;
+            text-wrap: balance;
+          }
+        }
+        & > button:is([data-screen=town],[data-screen=home]) {
+          margin-top: clamp(7px,1.45vh,18px) !important;
+          font-size: calc(var(--salon-type) * .93) !important;
+          color: var(--salon-soft) !important;
+        }
+      }
+
+      /* A single nameplate sits along the sightline from the menu to the room. */
+      & :is(.facility-scene-name,#shop-shelf-heading h2,.town-room-heading h2) {
+        position: relative !important;
+        font: 700 var(--salon-display)/1.42 var(--room-serif) !important;
+        letter-spacing: .045em !important;
+        color: var(--salon-gilt) !important;
+        text-shadow: var(--salon-shadow) !important;
+        padding: 7px 0 13px 4px !important;
+        margin: 0 0 7px !important;
+        background: var(--salon-rule) 0 calc(100% - 5px) / 98% 1px no-repeat, var(--salon-wash) !important;
+        &::after {
+          content: "";
+          position: absolute;
+          inset: auto auto 2px 8px;
+          width: 7px;
+          height: 7px;
+          transform: rotate(45deg);
+          background: #fff2ba;
+          outline: 1px solid #e8b56e;
+          outline-offset: 2px;
+          box-shadow: 0 0 11px #ffb9597a;
+        }
+      }
+      & :is(.town-street-line,.workshop-greeting-line,.facility-greeting-line,.shop-greeting-line) {
+        background: var(--salon-rule) top left / 85% 1px no-repeat,linear-gradient(90deg,#08141bf2,#0c181fce 47%,#0c171f77 72%,transparent) !important;
+        padding: clamp(9px,1.3vh,16px) 2vw !important;
+        text-shadow: var(--salon-shadow) !important;
+        & > strong {
+          color: var(--salon-gilt) !important;
+          font: 650 clamp(16px,1.24vw,23px)/1.35 var(--room-serif) !important;
+          letter-spacing: .08em;
+          border: 0 !important;
+          background: none !important;
+          padding: 0 !important;
+          &::after {
+            content: "";
+            margin-inline-start: 12px;
+            display: inline-block;
+            width: 66px;
+            height: 7px;
+            vertical-align: middle;
+            background: radial-gradient(closest-side,#fff1ce 70%,#d1ac6d 80%,transparent 100%) 0 center / 5px 5px no-repeat,var(--salon-rule) 9px center / 55px 1px no-repeat;
+          }
+        }
+        & > p {
+          color: #fff6e4 !important;
+          font: 550 clamp(15px,1.2vw,21px)/1.55 var(--room-serif) !important;
+          letter-spacing: .04em;
+          max-width: min(68vw,60em);
+        }
+      }
+      & :is(.facility-npc-art,.workshop-smith-art,.shop-merchant-art) figcaption {
+        background: linear-gradient(90deg,transparent,#0c131cbe 25%,#0c131ccf 75%,transparent) !important;
+        text-shadow: var(--salon-shadow) !important;
+        color: #f8e3b3 !important;
+        font: 600 clamp(15px,1.21vw,23px)/1.35 var(--room-serif) !important;
+        padding: 5px 13% !important;
+        letter-spacing: .08em;
+        border: 0 !important;
+        white-space: nowrap !important;
+      }
+    }
+    /* Small contrasting cut-metal controls for confirm and return actions. */
+    & :is(#inn-storage-dialog,#economy-guild-dialog,#story-town-notice,#association .town-room-heading,#shop.shop-shelf-ui :is(.shop-counter-detail,#shop-buyer)) button:not(.guild-quest-row) {
+      background: linear-gradient(160deg,#343539ed,#101f2a 60%,#182733) !important;
+      border: 1px solid #c29f66b5 !important;
+      border-radius: 2px !important;
+      color: #f3e3c6 !important;
+      box-shadow: inset 0 1px #fff6cf26,0 2px 10px #0003 !important;
+      transition: color .15s, box-shadow .18s, border-color .18s;
+      &:is([aria-pressed=true],[data-storage-apply],[data-buy-item],[data-sell-row],.guild-quest-action,.primary-button):enabled {
+        color: #fff6d4 !important;
+        background: linear-gradient(165deg,#956433,#4d391f 57%,#2c261f) !important;
+        border-color: #efc581 !important;
+        box-shadow: inset 0 1px #ffedd35c,0 3px 12px #100f0c57 !important;
+      }
+      &:enabled:is(:hover,:focus-visible) {
+        color: white !important;
+        border-color: #ffebb1 !important;
+        background: linear-gradient(165deg,#af7e46,#714f28 57%,#352d26) !important;
+        box-shadow: 0 0 14px #f7c07261,inset 0 1px #fff3d387 !important;
+      }
+    }
+  }
+
+  /* Keep the furnace in the open space between the workbench and the rail.
+     A growing recipe list scrolls inside the workbench, above the caption. */
+  body.town-shell[data-screen=training][data-training-context=workshop]:not([data-town-intro]) main > #training.active {
+    grid-template-columns: var(--room-rail) minmax(0,1fr) clamp(170px,18.5vw,400px) !important;
+    /* Show the forge and the smith on arrival. The workshop panel shares
+       a node with skill training, so visibility is local to this room. */
+    &:not([data-salon-bench]) > #progression-panel { display: none !important; }
+    & > .workshop-smith-art {
+      justify-self: end !important;
+      width: min(34vw,59dvh,714px) !important;
+      max-width: none !important;
+      transform: translate(-3.5vw,clamp(8px,1.25vw,21px));
+      transform-origin: right bottom;
+      pointer-events: none;
+      /* All three smith expressions have a hard trim at the shoulder
+         and waist. Feather only the trim, keeping eyes and goggles crisp. */
+      & img {
+        mask-image: linear-gradient(to right,transparent 7%,#000 13% 82%,transparent 92%),
+          linear-gradient(to top,transparent,#000 10%);
+        mask-composite: intersect;
+      }
+      @media (prefers-reduced-motion:no-preference) {
+        body:not([data-ui-effects=reduced]) & { transition: transform .24s cubic-bezier(.19,.76,.3,1); }
+      }
+    }
+    &[data-salon-bench] > .workshop-smith-art { transform: translateY(clamp(8px,1.25vw,21px)) scale(.53); }
+    & #workshop-service-menu [aria-expanded=true] kbd {
+      display: inline-block;
+      margin-left: .9em;
+      padding: 1px 6px;
+      border: 1px solid #efcf8f8c;
+      border-radius: 3px;
+      background: #0c111857;
+      color: #f5d594;
+      font: 500 .68em/1.28 var(--room-body);
+      letter-spacing: .04em;
+      vertical-align: .08em;
+    }
+    & #progression-panel {
+      --bench-size: clamp(13px,.98vw,17px);
+      --bench-pad: clamp(12px,1.05vw,19px);
+      width: min(100%,clamp(422px,33.5vw,615px)) !important;
+      justify-self: end !important;
+      margin-top: clamp(20px,5.5vh,90px) !important;
+      max-height: calc(100% - clamp(20px,5.5vh,90px)) !important;
+      background: linear-gradient(90deg,transparent,#ffe6ac,transparent) 50% 0 / 85% 1px no-repeat,var(--salon-panel) !important;
+      border: 1px solid #e3bd795c !important;
+      border-top-color: #eac889a6 !important;
+      border-radius: 2px !important;
+      box-shadow: 0 11px 29px #07090a48,inset 0 0 18px #d9aa7112 !important;
+      scroll-padding-block: 10px;
+      overscroll-behavior: contain;
+      & > .training-reference {
+        gap: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      & .training-ref-roster {
+        display: flex !important;
+        align-items: center !important;
+        background: #060d155c !important;
+        padding: 6px var(--bench-pad) !important;
+      }
+      & .training-character-tabs {
+        display: flex !important;
+        flex: 1 1 auto !important;
+        flex-wrap: wrap !important;
+        gap: 2px !important;
+        min-width: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        & > button {
+          flex: 1 0 auto !important;
+          min-width: 0 !important;
+          min-height: 33px !important;
+          padding: 4px 6px !important;
+          font: 600 var(--bench-size)/1.4 var(--room-serif) !important;
+        }
+      }
+      & .training-ref-points {
+        border: 0 !important;
+        border-left: 1px solid #c2a36763 !important;
+        padding: 3px 0 3px 9px !important;
+        font-size: var(--bench-size) !important;
+        background: none !important;
+        color: #e8dabf !important;
+      }
+      & .training-ref-columns.training-ref-secondary {
+        display: grid !important;
+        grid-template-columns: minmax(0,1fr) !important;
+        grid-template-rows: auto auto !important;
+        gap: 0 !important;
+      }
+      & .training-ref-columns > :is(.training-ref-profile,.training-ref-content) {
+        grid-column: 1 !important;
+        grid-row: auto !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: none !important;
+        padding: var(--bench-pad) !important;
+      }
+      & .training-ref-columns > .training-ref-profile {
+        display: grid !important;
+        grid-template-columns: clamp(55px,4.6vw,78px) minmax(4.8em,auto) minmax(0,1fr) !important;
+        grid-template-rows: auto auto !important;
+        gap: 0 10px !important;
+        text-align: left;
+        font-size: var(--bench-size) !important;
+        background: radial-gradient(ellipse at 0 45%,#95794038,transparent 58%) !important;
+        & > .training-ref-portrait {
+          grid-row: 1/3 !important;
+          grid-column: 1 !important;
+          width: 100% !important;
+          height: auto !important;
+          border-radius: 50%;
+          margin: 0 !important;
+          & > img.salon-portrait {
+            inset: var(--salon-offset) auto auto 50% !important;
+            width: auto !important;
+            height: var(--salon-zoom) !important;
+            max-width: none !important;
+            transform: translateX(var(--salon-anchor)) !important;
+          }
+        }
+        & > strong {
+          grid-row: 1;
+          grid-column: 2;
+          font: 700 clamp(16px,1.25vw,22px)/1.3 var(--room-serif) !important;
+          color: var(--salon-gilt);
+          align-self: end;
+        }
+        & > small { grid-row: 2; grid-column: 2; font-size: 1em; align-self: start; color: #e7dbcb; }
+        & > .training-ref-stats {
+          grid-row: 1/3 !important;
+          grid-column: 3 !important;
+          display: grid !important;
+          grid-template-columns: repeat(4,minmax(0,1fr)) !important;
+          gap: 0 !important;
+          margin: 0 !important;
+          text-align: center;
+          & > div {
+            min-width: 0;
+            padding: 0 !important;
+            background: none !important;
+            border: 0 !important;
+            border-left: 1px solid #c2a36755 !important;
+            border-radius: 0 !important;
+          }
+          & dt { font: 500 clamp(11px,.83vw,15px)/1.35 var(--room-body) !important; color: #d7cab0 !important; white-space: nowrap; }
+          & dd { font: 600 clamp(17px,1.32vw,25px)/1.3 Georgia,serif !important; color: #fff4df !important; }
+        }
+      }
+      & .training-ref-columns > .training-ref-content {
+        padding-top: 0 !important;
+        & > h3 { display: none !important; }
+        & .salon-materials > summary, & .material-line {
+          padding: 6px 10px !important;
+          border: 0 !important;
+          background: #00051047 !important;
+          margin: 0 0 9px !important;
+          font: 500 var(--bench-size)/1.45 var(--room-body) !important;
+          color: #f4e7cb !important;
+          overflow-wrap: anywhere;
+        }
+        & .salon-materials > summary { cursor: pointer; }
+        & .salon-materials > summary:is(:hover,:focus-visible) { background: #60462b99 !important; }
+        & .salon-forge-tabs { display: flex; gap: 6px; }
+        & .salon-forge-tabs button {
+          flex: 1;
+          font: 700 clamp(16px,1.23vw,21px)/1.35 var(--room-serif) !important;
+          padding: 8px !important;
+          min-height: 40px !important;
+          letter-spacing: .06em;
+          & span { font: 500 .8em var(--room-body); margin-inline-start: 8px; color: inherit; }
+        }
+        &[data-salon-task=enhance] .progression-grid > section:first-child,
+        &[data-salon-task=make] .progression-grid > section:last-child,
+        &[data-salon-task=make] .progression-grid > section:first-child > h3,
+        &[data-salon-task=enhance] .progression-grid > section:last-child > h3 { display: none !important; }
+      }
+      & :is(.training-character-tabs,.salon-forge-tabs) > button {
+        border: 0 !important;
+        border-bottom: 1px solid #c7ba9c42 !important;
+        border-radius: 0 !important;
+        color: var(--salon-soft) !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        transition: background-color .18s, color .18s;
+        &:is(:hover,:focus-visible) { background: #bd94554a !important; color: #fff5d4 !important; }
+        &[aria-pressed=true] {
+          color: var(--salon-gilt) !important;
+          background: linear-gradient(0deg,#b48d505c,transparent 97%) !important;
+          border-bottom-color: #ffe2a3 !important;
+          box-shadow: 0 5px 9px -7px #ffe9aa !important;
+        }
+      }
+      & .training-ref-content .progression-grid {
+        grid-template-columns: minmax(0,1fr) !important;
+        gap: 6px !important;
+        margin: 0 !important;
+        & > section {
+          padding: 4px 0 0 !important;
+          border: 0 !important;
+          background: none !important;
+        }
+        & > section:first-child:not(:has(article))::after {
+          content: "今は製作できる武器がありません。迷宮で素材を集めてみましょう。";
+          padding: 1.25em .6em .75em;
+          text-align: center;
+          font-size: var(--bench-size) !important;
+        }
+        & > section:last-child:not(:has(article))::after { content: none; }
+        & :is(small,p) { font-size: var(--bench-size) !important; margin-block: 6px !important; }
+        & article {
+          display: grid !important;
+          grid-template-columns: minmax(0,1fr);
+          align-items: center !important;
+          padding: 10px 0 4px !important;
+          gap: 1px 12px !important;
+          & > strong { font: 650 clamp(17px,1.26vw,22px)/1.4 var(--room-serif) !important; }
+          & > small { margin: 3px 0 !important; }
+          & > small:first-of-type { color: #d8e3d3 !important; }
+          &:has(.salon-current) {
+            & .salon-weapon { grid-row: 1 / 4 !important; }
+            & .salon-current { color: #ccc4b4 !important; margin: 4px 0 0 !important; }
+            & .salon-boost { font-weight: 650; color: #bde8c9 !important; margin: 0 !important; }
+            &:has(.salon-weapon) .salon-boost { grid-column: 2 !important; }
+          }
+          & > .salon-weapon {
+            display: block;
+            grid-area: 1/1/3/2;
+            width: 100%;
+            height: auto;
+            object-fit: contain;
+            aspect-ratio: 1;
+            padding: 5px;
+            box-sizing: border-box;
+            border: 1px solid #e3c58a6b;
+            background: radial-gradient(#93846480,#323d42a6 56%,#101a22d9);
+          }
+          &:has(.salon-weapon) {
+            grid-template-columns: clamp(56px,4.5vw,80px) minmax(0,1fr) !important;
+            & > :is(strong,small:first-of-type) { grid-column: 2 !important; }
+            & > small:last-of-type { grid-column: 1/-1 !important; margin-block: 8px !important; }
+          }
+          & > button {
+            grid-column: 1/-1 !important;
+            justify-self: stretch !important;
+            margin: 5px 0 0 !important;
+            color: #fff3d3 !important;
+            font: 650 clamp(16px,1.16vw,21px)/1.4 var(--room-serif) !important;
+            letter-spacing: .08em;
+            &[data-salon-reason]:disabled {
+              opacity: 1 !important;
+              color: #beb8ab !important;
+              &::after {
+                margin-top: 3px;
+                color: #f6c39f;
+                font: 550 var(--bench-size)/1.4 var(--room-body);
+                letter-spacing: .02em;
+                filter: none;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  body.town-shell[data-screen=association]:not([data-town-intro]) main > #association.active {
+    & .town-room-heading {
+      margin: 0 !important;
+      background: none !important;
+      & h2 { font-size: var(--salon-display) !important; }
+    }
+    & .town-room-actions {
+      top: clamp(87px,12vh,140px) !important;
+      width: clamp(245px,20vw,340px) !important;
+      & #association-mission-status {
+        color: var(--salon-gilt) !important;
+        font-weight: 650 !important;
+        padding-bottom: 12px !important;
+      }
+    }
+    & #association-board-object {
+      position: absolute !important;
+      inset: 44% auto auto max(28%,287px) !important;
+      width: max-content !important;
+      max-width: min(34vw,320px) !important;
+      min-height: 0 !important;
+      height: auto !important;
+      padding: 11px 26px !important;
+      background: linear-gradient(135deg,#4b3826ed,#0b1923e8 69%) !important;
+      border-radius: 1px !important;
+      border-color: #e0be80c4 !important;
+      box-shadow: 0 3px 22px #0008,inset 0 0 0 3px #120f0987,inset 0 0 0 4px #d7b57560 !important;
+      transition: box-shadow .18s, transform .2s !important;
+      &::before {
+        position: absolute;
+        content: "";
+        inset: calc(50% - 6px) auto auto -7px;
+        width: 10px; height: 10px;
+        border: 1px solid var(--salon-gilt);
+        background: #ffedaf;
+        box-shadow: 0 0 0 3px #382913,0 0 0 4px #d3af70,0 0 12px #ffe396;
+        transform: rotate(45deg);
+      }
+      & strong { font: 650 var(--salon-type)/1.35 var(--room-serif) !important; letter-spacing: .08em; }
+      & small { font-size: var(--salon-caption) !important; color: var(--salon-soft); white-space: nowrap; }
+      &:is(:hover,:focus-visible) {
+        transform: translateY(-3px) !important;
+        box-shadow: inset 0 0 18px #f6c16a4d,0 0 17px #f5bf788c !important;
+      }
+    }
+    & .association-elder span {
+      border: 0 !important;
+      border-block: 1px solid #deb67396 !important;
+      border-radius: 0 !important;
+      font: 650 var(--salon-type)/1.4 var(--room-serif) !important;
+      background: #0a151cbd !important;
+      color: #ffe7b6 !important;
+      padding: .4em 1.6em !important;
+      text-shadow: var(--salon-shadow);
+    }
+  }
+
+  body.town-shell:is([data-screen=guild],[data-screen=association],[data-screen=command],[data-screen=inn]):not([data-town-intro]) {
+    & :is(#inn-storage-dialog,#economy-guild-dialog) {
+      background: var(--salon-panel) !important;
+      border: 1px solid #dfbe84ab !important;
+      border-radius: 2px !important;
+      color: #ede3d0 !important;
+      box-shadow: 0 12px 60px #02090aab,inset 0 0 0 4px #141c20,inset 0 0 0 5px #c9a77142 !important;
+      padding: clamp(20px,1.9vw,34px) !important;
+      &::backdrop { background: #02081173 !important; backdrop-filter: blur(3px); }
+      & h2 {
+        color: var(--salon-gilt) !important;
+        font: 700 var(--salon-display)/1.4 var(--room-serif) !important;
+        letter-spacing: .08em;
+        text-shadow: var(--salon-shadow) !important;
+      }
+      & .storage-tabs > button { flex: 1; }
+      & :is(input,select) { background: #09141e !important; border-color: #d7b06a7a !important; }
+      & :is(input,select):focus { outline-color: #ffeec1; }
+      & .storage-feedback:empty { display: none; }
+      & .storage-grid label { color: var(--salon-soft) !important; }
+      & .storage-actions { padding-top: 18px; border-top: 1px solid #c4a76b54; }
+      & .storage-actions > button { min-width: 120px; }
+      & :is(.guild-quest-detail:not(:has(.guild-detail-heading)),.guild-quest-list) {
+        border: 1px solid #d5b37959 !important;
+        border-radius: 1px !important;
+        background: #07131e85 !important;
+      }
+      & .guild-quest-row {
+        color: #fff5de !important;
+        border: 0 !important;
+        border-bottom: 1px solid #bea77870 !important;
+        border-radius: 0 !important;
+        background: var(--salon-wash) !important;
+        &:is(:hover,:focus-visible,[aria-pressed=true]) {
+          background: linear-gradient(90deg,#82552db0,#ad8f5633) !important;
+          box-shadow: inset 2px 0 #ffe0a4 !important;
+        }
+      }
+    }
+    & :is(dialog.guild-document-paper,#story-town-notice)[open] {
+      border-radius: 1px !important;
+      color: #35291f !important;
+      background: radial-gradient(ellipse at center,#fff3d4,#f0dfb9 72%,#dabc87) !important;
+      box-shadow: inset 0 0 0 5px #e7cd95,inset 0 0 0 6px #9d773e7a,inset 0 0 0 8px #eed4a9,inset 0 0 0 9px #9d773e50,0 12px 50px #0508049c !important;
+      & .guild-document-heading h2 { color: #4e321b !important; font-family: var(--room-serif); letter-spacing: .08em; }
+      & #story-notice-title {
+        margin: 0 0 12px;
+        font: 700 var(--salon-display)/1.4 var(--room-serif) !important;
+        letter-spacing: .08em;
+        color: #4e321b !important;
+        text-shadow: none !important;
+      }
+      & :is(#story-notice-public-row,#story-notice-title ~ p) {
+        color: #35291f !important;
+        text-shadow: none !important;
+        font: 500 var(--salon-caption)/1.7 var(--room-body);
+        & strong { color: #6a3c1c !important; }
+      }
+      & :is(.guild-document-fields,.guild-document-members) { font-size: var(--salon-type) !important; }
+      & .guild-document-actions > button {
+        background: #4a3726 !important;
+        border: 1px solid #947038 !important;
+        border-radius: 1px !important;
+        color: #fff0cf !important;
+        &:is(:hover,:focus-visible) { background: #79482d !important; }
+      }
+    }
+  }
+
+  body.town-shell[data-screen=shop]:not([data-town-intro]) main > #shop.shop-shelf-ui.active {
+    /* Keep quantity and purchase controls in reach on shorter screens.
+       Only the description and comparison need to scroll for long items. */
+    @media (max-height: 860px), (max-width: 1180px), (min-aspect-ratio: 2/1) {
+      &[data-service=buy] {
+        & #shop-category-tabs {
+          margin-top: 4px !important;
+          max-width: 100% !important;
+        }
+        & #shop-items .shop-counter-detail:has(.shop-item:not([hidden]) [data-buy-mode]) {
+          display: grid !important;
+          grid-template-rows: minmax(0,1fr);
+          padding: clamp(8px,.9vw,14px) !important;
+          & > .shop-item:not([hidden]) {
+            grid-template-rows: minmax(0,1fr) auto !important;
+            gap: 6px !important;
+          }
+          & .shop-item-body {
+            min-height: 0 !important;
+            overflow: auto !important;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+            scrollbar-color: #caa97088 transparent;
+            align-content: start;
+            gap: 5px !important;
+            grid-template-columns: minmax(0,1fr) auto;
+            & > * { grid-column: 1 / -1; }
+            & > p:nth-of-type(2):has(+ p:nth-of-type(3):not(.price)) { grid-column: 1; }
+            & > p:nth-of-type(3):not(.price) { grid-column: 2; }
+          }
+          & .shop-stat-preview {
+            padding: 5px !important;
+            gap: 2px !important;
+            margin: 0 !important;
+            & :is(strong,.shop-preview-row > span) { line-height: 1.28 !important; }
+          }
+          & .shop-item-purchase {
+            grid-template-columns: auto minmax(0,1fr) !important;
+            align-items: center;
+            gap: 6px !important;
+            padding-top: 6px !important;
+            & .shop-quantity-reason { font-size: 13px !important; line-height: 1.25 !important; }
+            & > :is(.shop-buy-choices,[data-buy-mode]) { grid-column: 1 / -1; }
+            & .shop-buy-choices { grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr) !important; gap: 5px; }
+            & [data-buy-mode] {
+              font-size: clamp(13px,.98vw,16px) !important;
+              min-height: 44px !important;
+              padding: 5px 4px !important;
+              line-height: 1.28 !important;
+              letter-spacing: normal !important;
+              white-space: normal !important;
+              text-wrap: balance;
+            }
+          }
+        }
+      }
+    }
+    & .page-heading {
+      padding-bottom: 0 !important;
+      background: none !important;
+      & #shop-shelf-heading { width: 100% !important; }
+    }
+    & #shop-category-tabs {
+      & > button:not([hidden]) {
+        background: #0c171ee0 !important;
+        border-bottom-color: #dab47175 !important;
+        &:is(:focus-visible,:hover,[aria-pressed=true]) {
+          background: linear-gradient(0deg,#906335,#30261d 95%) !important;
+          border-bottom-color: var(--salon-gilt) !important;
+          color: #fff2cc !important;
+          box-shadow: 0 4px 7px -5px #ffdfaf !important;
+        }
+      }
+    }
+    & #shop-items .shop-shelf-product {
+      border-radius: 1px !important;
+      background: radial-gradient(ellipse at 50% 33%,#586065c7,#0a1822e3 85%) !important;
+      border: 1px solid #dbc08e85 !important;
+      & .shop-shelf-art img { transition: transform .25s ease; }
+      & .shop-shelf-price {
+        background: linear-gradient(90deg,#322c24c9,#504534d9,#312820cf) !important;
+        color: #ffe9b9 !important;
+        border-top: 1px solid #d5ab6666 !important;
+        text-shadow: 0 1px 3px #09151d !important;
+        font-variant-numeric: tabular-nums;
+      }
+      &:is(:hover,:focus-visible,[aria-pressed=true]) {
+        background: radial-gradient(ellipse at 50% 32%,#946d3ea8,#231e1bde 86%) !important;
+        border-color: #ffe1a4 !important;
+        & .shop-shelf-art img { transform: scale(1.08); }
+        & :is(.shop-shelf-name,.shop-ledger-status) { color: #ffedbc !important; }
+      }
+      &[aria-pressed=true] .shop-shelf-price {
+        color: #31200f !important;
+        background: linear-gradient(105deg,#c3985d,#fbe6ab 56%,#d9ab6a) !important;
+        text-shadow: none !important;
+      }
+    }
+    & #shop-items .shop-counter-detail .shop-stat-preview {
+      background: #06101969 !important;
+      border: 0 !important;
+      border-block: 1px solid #cbb07a59 !important;
+      border-radius: 0 !important;
+      & .shop-preview-row {
+        grid-template-columns: max-content minmax(0,1fr) !important;
+        align-items: center;
+        column-gap: 12px;
+        font-variant-numeric: tabular-nums;
+        & > span { min-width: clamp(152px,12vw,208px); color: #f4ead8 !important; }
+        & .shop-preview-track {
+          display: block !important;
+          height: 4px;
+          background: #d8ba8338;
+          border: 0;
+          border-radius: 0;
+          & i, & em { border-radius: 0; }
+          & i { background: linear-gradient(90deg,#ae8555,#ffe0a1) !important; }
+          & em.increase { background: #94efb4 !important; }
+          & em.decrease { background: #ff8e77 !important; box-shadow: 0 0 5px #ff8e7788; }
+        }
+      }
+    }
+    & :is(.shop-counter-detail,#shop-buyer) {
+      background: var(--salon-panel) !important;
+      & h3 { color: var(--salon-gilt) !important; font-family: var(--room-serif); letter-spacing: .065em; }
+    }
+  }
+
+}
+
+@media (min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:reduce) {
+  body.town-shell:not([data-town-intro]) :is(#town-service-menu,#guild-service-menu,#inn-service-menu,#workshop-service-menu,#command-service-menu,#shop-service-menu,#shop-items,#association) button:not([hidden]),
+  body.town-shell:not([data-town-intro]) #shop.active #shop-items .shop-shelf-product .shop-shelf-art img {
+    transition: none !important;
+  }
+}

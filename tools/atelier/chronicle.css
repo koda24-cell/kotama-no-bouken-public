@@ -1,0 +1,131 @@
+/* Above the reading line, the most recent voices remain in the scene. */
+body.town-shell #npc-talk-dialog[open] {
+  --vellum:#ffebbd;
+  --log-font:clamp(14px,1.15vw,21px);
+  --log-left:clamp(18px,3.4vw,78px);
+  & [data-npc-next][hidden] {display:none!important}
+  & .talk-history:empty,& .reply-tray:empty {display:none!important}
+  & .talk-history {
+    position:absolute;left:var(--log-left);bottom:clamp(145px,23.5%,270px);
+    width:min(45%,810px);max-height:42%;z-index:4;padding:0 8px 3px 0;
+    margin:0;list-style:none;overflow:auto;overscroll-behavior:contain;
+    font:500 var(--log-font)/1.62 var(--room-serif);color:#fff6dc;
+    text-shadow:0 2px 4px #010709;scrollbar-width:thin;scrollbar-color:#eaca8766 transparent;
+    & li {
+      width:fit-content;max-width:97%;padding:.55em 1.4em .66em 1em;position:relative;
+      background:linear-gradient(100deg,#06131de8,#0e1a26d9 72%,#0a1420ad);
+      border-left:1px solid #e5ba70c7;box-shadow:0 4px 12px #01070e2e;overflow-wrap:anywhere;
+      &:not(:last-child) {margin-bottom:.42em}
+      &:nth-last-child(n+3){opacity:.76}
+      & strong {font-size:.78em;color:#f2cb87;letter-spacing:.07em;display:block;margin-bottom:.1em}
+      &.from-player {margin-left:auto;border:0;border-right:1px solid #ffe7a7;text-align:right;
+        background:linear-gradient(100deg,#49331db8,#4f351bef);padding-left:1.5em;padding-right:1em}
+      &.from-player strong {color:#fff1bc}
+    }
+  }
+  & .reply-tray {
+    position:absolute;display:grid;gap:clamp(8px,1.4vh,18px);z-index:6;
+    width:clamp(310px,30vw,590px);top:43%;left:50%;transform:translate(-50%,-50%);
+    filter:drop-shadow(0 6px 13px #10090077);
+    & button {
+      margin:0;position:relative;width:100%;height:auto;min-height:clamp(54px,7.2dvh,85px);
+      padding:.7em 2.3em;cursor:pointer;
+      clip-path:polygon(0 50%,15px 0,calc(100% - 15px) 0,100% 50%,calc(100% - 15px) 100%,15px 100%);
+      border:0;border-radius:0;
+      font:600 clamp(16px,1.32vw,25px)/1.43 var(--room-serif);letter-spacing:.045em;
+      background:linear-gradient(100deg,#a98248,#fff6d6,#c99850,#ffeab0,#a57c43);color:#fff3d6;
+      text-shadow:0 2px 5px #000b14;isolation:isolate;
+      &::before {content:"";position:absolute;inset:1px 2px;background:linear-gradient(110deg,#071522,#162a3ae8,#091620);clip-path:inherit;z-index:-1}
+      &::after {content:"";width:.42em;height:.42em;position:absolute;
+         left:1.44em;top:50%;transform:translateY(-50%) rotate(45deg);border:1px solid #e1ba78;color:#e1ba78}
+      &:is(:hover,:focus-visible) {color:#fff;outline:0}
+      &:is(:hover,:focus-visible)::before {background:radial-gradient(ellipse at 50% 125%,#c79448,transparent 64%),linear-gradient(100deg,#281f15,#604521,#251e18)}
+      &:is(:hover,:focus-visible)::after {background:#ffebbb;box-shadow:0 0 11px #ffc770}
+    }
+  }
+  &[data-choosing] .talk-history {width:30%;max-height:38%;bottom:21%}
+}
+.magi-owl {
+  pointer-events:none;position:absolute;display:block;
+  width:min(13vw,22dvh,280px);aspect-ratio:1;z-index:3;isolation:isolate;
+  filter:drop-shadow(0 6px 6px #1a080486);transform-origin:50% 94%;
+  & i,& b {position:absolute;inset:0;display:block;background:url("./assets/ui/magi-owl.webp") center/contain no-repeat}
+  & i {clip-path:polygon(0% 39%,17% 39%,26% 43%,48% 48%,70% 44%,78% 41%,100% 41%,100% 100%,0% 100%)}
+  & b {clip-path:polygon(0% 0,100% 0,100% 43%,75% 43%,70% 47%,51% 51%,32% 48%,0% 42%);transform-origin:48% 44%}
+  & b::before,& b::after {content:"";position:absolute;width:6%;height:6%;top:28.5%;left:30.6%;border-radius:50%;background:radial-gradient(#d8ffff,#86fff872 34%,transparent 74%);opacity:.34}
+  & b::after {top:31.5%;left:51%}
+}
+#inn.active>.magi-owl {right:24%;bottom:19%;width:min(11vw,19dvh,200px)}
+body:has(dialog[open]) #inn>.magi-owl,
+#npc-talk-dialog:not([data-actor=noel])>.magi-owl {display:none}
+#npc-talk-dialog[data-actor=noel]>.magi-owl {right:3%;bottom:22%}
+#npc-talk-dialog[data-chime=true] .npc-talk-name {color:#b2fff5!important}
+@media(prefers-reduced-motion:no-preference) {
+  body:not([data-ui-effects=reduced]) {
+    & #npc-talk-dialog[open] .reply-tray button {animation:lumiere-unfold .21s ease-out backwards}
+    & #npc-talk-dialog[open] .reply-tray button+button {animation-delay:50ms}
+    & :is(#inn.active,#npc-talk-dialog[open])>.magi-owl b {animation:toki-listen 6.3s ease-in-out infinite}
+    & #npc-talk-dialog[data-chime=true]>.magi-owl {animation:toki-bow .48s cubic-bezier(.18,.8,.26,1.05) 2}
+    & #npc-talk-dialog[data-chime=true]>.magi-owl b::before,
+    & #npc-talk-dialog[data-chime=true]>.magi-owl b::after {animation:toki-lamp .68s ease-in-out infinite alternate}
+  }
+}
+@keyframes toki-listen {0%,23%,40%,72%,100%{rotate:0deg}27%,36%{rotate:-5deg}78%,94%{rotate:5deg}}
+@keyframes toki-bow {0%,100%{translate:0 0;rotate:0deg}34%{translate:0 -6%;rotate:-5deg}72%{translate:0 0;rotate:3deg}}
+@keyframes toki-lamp {to{opacity:1;box-shadow:0 0 11px 2px #48ffff}}
+@media(max-height:670px),(max-width:899px){
+  body.town-shell #npc-talk-dialog[open]{
+    & .talk-history {bottom:29%;font-size:clamp(12px,1.3vw,14px);max-height:38%;width:46%}
+    &[data-choosing] .talk-history {bottom:31%;width:28%}
+    & .reply-tray {top:38%;width:min(38%,365px)}
+    & .reply-tray button {font-size:clamp(13px,1.58vw,16px);min-height:42px}
+  }
+  #npc-talk-dialog[data-actor=noel]>.magi-owl {bottom:32%}
+}
+/* Choice controls disappear under the pointer. A second press must not
+   select the actor image or start an image drag on the illustrated scene. */
+#npc-talk-dialog[open],#npc-talk-dialog[open] :is(.npc-talk-body,.npc-talk-body *,.npc-talk-face,.reply-tray,.reply-tray button){
+  -webkit-user-select:none;user-select:none
+}
+#npc-talk-dialog[open] .npc-talk-face {-webkit-user-drag:none}
+#npc-talk-dialog[open] .talk-history {-webkit-user-select:text;user-select:text}
+#npc-talk-dialog[open] {
+  & .npc-talk-controls {align-items:center;gap:6px}
+  & .npc-talk-controls .scene-hide {
+    color:#f9eaca;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    font:500 13px/1 system-ui,sans-serif;opacity:.78;min-width:58px;min-height:38px;
+    background:none;border:none;box-shadow:none;outline-offset:0;padding:0 6px;
+    &:is(:hover,:focus-visible) {opacity:1;filter:drop-shadow(0 0 6px #ffc760);color:#ffda8f}
+    & kbd {font:inherit;border:1px solid #eddcb187;padding:.17em .28em;border-radius:2px}
+    & svg {display:block;width:21px;stroke-width:1.6;fill:none;stroke:currentColor}
+  }
+  & .scene-return[hidden] {display:none!important}
+  &[data-scenery] {
+    & .npc-talk-body>div,& .reply-tray,& .talk-history{visibility:hidden!important;pointer-events:none!important}
+    & .scene-return:not([hidden]) {position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:30;
+      outline:none!important;background:transparent!important;border:0!important;box-shadow:none!important;
+      padding:0;margin:0;cursor:pointer;transform:none!important}
+    & .scene-return::after,& .scene-return::before {content:none!important}
+  }
+}
+@media(min-width:900px) and (max-aspect-ratio:3/2) {
+  body.town-shell #npc-talk-dialog[open][data-choosing] .reply-tray {left:44%;width:min(32vw,400px)}
+  body.town-shell #npc-talk-dialog[open][data-choosing] .talk-history {width:23%;bottom:23%}
+}
+@media(max-width:899px),(max-height:540px) {
+  #npc-talk-dialog[open] .npc-talk-controls .scene-hide {display:none}
+}
+@media(min-width:900px) and (min-height:541px) {
+  body.town-shell:not([data-town-intro]):has(#npc-talk-dialog[open]) #npc-talk-dialog[open] .npc-talk-body>div {
+    padding-right:max(148px,8vw)!important
+  }
+}
+/* The portrait sheets have variable clear space at the feet. Let their
+   painted edge dissolve behind the transcript at a consistent baseline. */
+#npc-talk-dialog[open] .npc-talk-face {
+  translate:0 7%;
+  mask-image:linear-gradient(to bottom,#000 78%,#000e 84%,#0005 92%,transparent 97%);
+}
+#npc-talk-dialog[open][data-actor=miruka] .npc-talk-face {
+  mask-image:linear-gradient(to bottom,#000 76%,#000d 83%,#0004 90%,transparent 93%);
+}
