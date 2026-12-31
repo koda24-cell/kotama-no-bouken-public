@@ -208,6 +208,40 @@
      A growing recipe list scrolls inside the workbench, above the caption. */
   body.town-shell[data-screen=training][data-training-context=workshop]:not([data-town-intro]) main > #training.active {
     grid-template-columns: var(--room-rail) minmax(0,1fr) clamp(170px,18.5vw,400px) !important;
+    /* Show the forge and the smith on arrival. The workshop panel shares
+       a node with skill training, so visibility is local to this room. */
+    &:not([data-salon-bench]) > #progression-panel { display: none !important; }
+    & > .workshop-smith-art {
+      justify-self: end !important;
+      width: min(34vw,59dvh,714px) !important;
+      max-width: none !important;
+      transform: translate(-3.5vw,clamp(8px,1.25vw,21px));
+      transform-origin: right bottom;
+      pointer-events: none;
+      /* All three smith expressions have a hard trim at the shoulder
+         and waist. Feather only the trim, keeping eyes and goggles crisp. */
+      & img {
+        mask-image: linear-gradient(to right,transparent 7%,#000 13% 82%,transparent 92%),
+          linear-gradient(to top,transparent,#000 10%);
+        mask-composite: intersect;
+      }
+      @media (prefers-reduced-motion:no-preference) {
+        body:not([data-ui-effects=reduced]) & { transition: transform .24s cubic-bezier(.19,.76,.3,1); }
+      }
+    }
+    &[data-salon-bench] > .workshop-smith-art { transform: translateY(clamp(8px,1.25vw,21px)) scale(.53); }
+    & #workshop-service-menu [aria-expanded=true] kbd {
+      display: inline-block;
+      margin-left: .9em;
+      padding: 1px 6px;
+      border: 1px solid #efcf8f8c;
+      border-radius: 3px;
+      background: #0c111857;
+      color: #f5d594;
+      font: 500 .68em/1.28 var(--room-body);
+      letter-spacing: .04em;
+      vertical-align: .08em;
+    }
     & #progression-panel {
       --bench-size: clamp(13px,.98vw,17px);
       --bench-pad: clamp(12px,1.05vw,19px);
@@ -570,6 +604,62 @@
   }
 
   body.town-shell[data-screen=shop]:not([data-town-intro]) main > #shop.shop-shelf-ui.active {
+    /* Keep quantity and purchase controls in reach on shorter screens.
+       Only the description and comparison need to scroll for long items. */
+    @media (max-height: 860px), (max-width: 1180px), (min-aspect-ratio: 2/1) {
+      &[data-service=buy] {
+        & #shop-category-tabs {
+          margin-top: 4px !important;
+          max-width: 100% !important;
+        }
+        & #shop-items .shop-counter-detail:has(.shop-item:not([hidden]) [data-buy-mode]) {
+          display: grid !important;
+          grid-template-rows: minmax(0,1fr);
+          padding: clamp(8px,.9vw,14px) !important;
+          & > .shop-item:not([hidden]) {
+            grid-template-rows: minmax(0,1fr) auto !important;
+            gap: 6px !important;
+          }
+          & .shop-item-body {
+            min-height: 0 !important;
+            overflow: auto !important;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+            scrollbar-color: #caa97088 transparent;
+            align-content: start;
+            gap: 5px !important;
+            grid-template-columns: minmax(0,1fr) auto;
+            & > * { grid-column: 1 / -1; }
+            & > p:nth-of-type(2):has(+ p:nth-of-type(3):not(.price)) { grid-column: 1; }
+            & > p:nth-of-type(3):not(.price) { grid-column: 2; }
+          }
+          & .shop-stat-preview {
+            padding: 5px !important;
+            gap: 2px !important;
+            margin: 0 !important;
+            & :is(strong,.shop-preview-row > span) { line-height: 1.28 !important; }
+          }
+          & .shop-item-purchase {
+            grid-template-columns: auto minmax(0,1fr) !important;
+            align-items: center;
+            gap: 6px !important;
+            padding-top: 6px !important;
+            & .shop-quantity-reason { font-size: 13px !important; line-height: 1.25 !important; }
+            & > :is(.shop-buy-choices,[data-buy-mode]) { grid-column: 1 / -1; }
+            & .shop-buy-choices { grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr) !important; gap: 5px; }
+            & [data-buy-mode] {
+              font-size: clamp(13px,.98vw,16px) !important;
+              min-height: 44px !important;
+              padding: 5px 4px !important;
+              line-height: 1.28 !important;
+              letter-spacing: normal !important;
+              white-space: normal !important;
+              text-wrap: balance;
+            }
+          }
+        }
+      }
+    }
     & .page-heading {
       padding-bottom: 0 !important;
       background: none !important;

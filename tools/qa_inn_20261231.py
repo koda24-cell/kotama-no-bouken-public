@@ -84,7 +84,9 @@ def play_sequence(p, max_steps=15, alternate=True):
             break
         finish_typing(p)
         lines.append(full_line(p))
-        if alternate and k % 2 == 0:
+        if p.locator(".reply-tray [data-answer]").count():
+            p.locator(".reply-tray [data-answer]").first.click()
+        elif alternate and k % 2 == 0:
             p.keyboard.press("Space")
         else:
             clicked(p, line_sel)
@@ -285,6 +287,21 @@ with sync_playwright() as play:
         clicked(p,"#workshop-service-menu [data-npc-talk=smith]")
         test_idle(p,"smith","idle-workshop",virtual=True)
         shot(p,"workshop.png")
+        workbench = "#workshop-service-menu [data-workshop-view=gear]"
+        assert p.locator("#progression-panel").is_hidden()
+        assert p.locator(workbench).is_visible()
+        clicked(p,workbench)
+        assert p.locator("#progression-panel").is_visible()
+        clicked(p,"#workshop-service-menu [data-npc-talk=smith]")
+        wait_dialog(p)
+        finish_typing(p)
+        assert is_visually_hidden(p,"#progression-panel"), "opened workbench shows through manual dialogue"
+        play_sequence(p)
+        assert p.locator("#progression-panel").is_visible()
+        p.keyboard.press("Escape")
+        assert p.locator("#progression-panel").is_hidden()
+        assert p.locator(workbench+":focus").count()==1
+        clicked(p,workbench)
         # Main workshop content and essential menu must remain accessible
         # after the dialogue overlay closes, both desktop and landscape phone.
         assert p.locator("#progression-panel").is_visible()
@@ -306,6 +323,9 @@ with sync_playwright() as play:
         assert snapshot(p)["economy"]["workshopIntroduced"]
         assert snapshot(p)["economy"]["innStorage"]==stored["economy"]["innStorage"]
         visit(p,"inn")
+        p.wait_for_timeout(780)
+        assert not p.locator(dialog_sel+"[open]").count(), "return visit should be passive"
+        clicked(p,clicktalk)
         wait_dialog(p)
         repeated=play_sequence(p)
         assert not p.locator("#kotama-choice-dialog[open]").count(), "free-stay tutorial returned after reload"

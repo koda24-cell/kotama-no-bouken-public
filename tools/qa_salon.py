@@ -83,7 +83,22 @@ with sync_playwright() as pw:
         assert page.evaluate("""()=>document.querySelector('#town .town-street-line p').textContent.includes(getParty().length+' / '+PARTY_LIMIT)""")
         page.keyboard.press("ArrowDown")
         assert page.evaluate("()=>document.activeElement.dataset.screen==='association'")
-        show("training", "#progression-panel")
+        bench = "#workshop-service-menu [data-workshop-view=gear]"
+        panel = page.locator("#progression-panel")
+        show("training", bench)
+        assert panel.is_hidden() and page.locator(bench).get_attribute("aria-expanded") == "false"
+        assert page.locator("#training .workshop-greeting-line").is_visible()
+        assert page.locator("#training .workshop-smith-art img").is_visible()
+        page.locator(bench).focus()
+        page.keyboard.press("Enter")
+        assert panel.is_visible() and page.locator(bench).get_attribute("aria-expanded") == "true"
+        assert page.locator("#progression-panel [data-training-character]:focus").count() == 1
+        shot("training-bench", "#progression-panel")
+        page.keyboard.press("Escape")
+        assert panel.is_hidden() and page.locator(bench+":focus").count() == 1
+        assert page.evaluate("()=>state.screen==='training'")
+        click(bench)
+        assert panel.is_visible() and "作業を終える" in page.locator(bench).inner_text()
         page.locator("#progression-panel [data-training-character=kotama]").focus()
         page.keyboard.press("ArrowRight")
         assert page.evaluate("""()=>!!document.activeElement.dataset.trainingCharacter &&
@@ -99,16 +114,31 @@ with sync_playwright() as pw:
         page.locator("#progression-panel button[data-forge-mode=enhance]").focus()
         page.keyboard.press("ArrowRight")
         assert page.evaluate("()=>document.activeElement.dataset.forgeMode==='make'")
+        page.wait_for_timeout(310)  # Let the preceding portrait transition finish.
         page.keyboard.press("Enter")
         metrics["craft_motion"] = switch_motion("#progression-panel")
-        assert metrics["craft_motion"]
+        assert any("progression-grid" in entry["target"] for entry in metrics["craft_motion"])
         shot("training-craft", "#progression-panel .progression-grid>section:first-child")
         assert not page.locator("#progression-panel .progression-grid>section:last-child").is_visible()
+        page.evaluate("renderProgressionPanel()")
+        assert panel.is_visible() and page.locator("#progression-panel [data-forge-mode=make][aria-pressed=true]").is_visible()
+        click(bench)
+        assert panel.is_hidden() and page.locator(bench).inner_text() == "武器製作・強化"
+        click(bench)
+        assert panel.is_visible() and page.locator("#progression-panel [data-forge-mode=make][aria-pressed=true]").is_visible()
+        page.wait_for_timeout(270)
         page.emulate_media(reduced_motion="reduce")
         click("#progression-panel button[data-forge-mode=enhance]")
         assert not switch_motion("#progression-panel")
         page.emulate_media(reduced_motion="no-preference")
         assert page.locator("#progression-panel .progression-grid>section:last-child").is_visible()
+        page.evaluate("showScreen('training','tree')")
+        assert panel.is_visible() and page.locator("#skills-service-menu").is_visible()
+        assert page.locator(bench).is_hidden() and page.locator("#progression-panel .salon-forge-tabs").count() == 0
+        page.evaluate("showScreen('training')")
+        assert panel.is_hidden() and page.locator(bench).is_visible()
+        click(bench)
+        assert panel.is_visible()
         show("guild", "#guild-service-menu")
         click("#guild [data-guild-document=registration]")
         shot("guild-document", "#guild-registration-document[open]")
@@ -178,6 +208,9 @@ with sync_playwright() as pw:
         }""")
         page.wait_for_timeout(880)
         dismiss()
+        assert panel.is_hidden() and page.locator(bench).is_visible()
+        shot("forge-arrival", bench)
+        click(bench)
         shot("forge", "#progression-panel")
         click("#progression-panel button[data-forge-mode=make]")
         shot("forge-recipes", "#progression-panel .progression-grid>section:first-child")
@@ -218,6 +251,24 @@ with sync_playwright() as pw:
           const button=nodes[nodes.length-1], box=button.getBoundingClientRect();
           return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
         }""")
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.evaluate("""()=>{
+          state.gold=12;
+          materials.slime_jelly=0;
+          renderProgressionPanel();
+          document.querySelector('#progression-panel').scrollTop=0;
+        }""")
+        short = page.locator('#progression-panel [data-craft="slime-rod"]')
+        assert short.is_disabled()
+        deficit = short.get_attribute("data-ui-disabled-reason")
+        assert "スライムゼリー ×1" in deficit and "33 G" in deficit, deficit
+        click("#progression-panel button[data-forge-mode=enhance]")
+        shot("forge-shortage", "#progression-panel")
+        upgrade = page.locator("#progression-panel [data-enhance]").first
+        assert upgrade.is_disabled()
+        deficit = upgrade.get_attribute("data-ui-disabled-reason")
+        price = page.evaluate("()=>enhancementCosts[2]-state.gold")
+        assert "スライムゼリー ×2" in deficit and f"{price} G" in deficit, deficit
         assert not errors, errors
     except Exception:
         page.screenshot(path=str(out / "salon-failure.png"))

@@ -1,5 +1,5 @@
 /* The city facilities reuse the existing service buttons, inventory and
-   weapon actions. Only the two views of the workbench have local UI state. */
+   weapon actions. The workbench is local to a single workshop visit. */
 (() => {
   "use strict";
   const desktop = matchMedia("(min-width: 1000px) and (min-height: 601px)");
@@ -250,16 +250,71 @@
     button.parentElement.prepend(img);
   }
 
+  // Circular mask adjustments for full-body art, expressed in the same
+  // [height %, horizontal anchor %, top %] units as the recruitment view.
+  const benchCrops = {
+    knight: [897, 49, -113], warrior: [711, 45, -49],
+    mage: [259, 43, -27], samurai: [464, 57, -98],
+    assassin: [1146, 45, -118], gunner: [982, 51, -71],
+    highlander: [897, 51, -112], princess: [982, 52, -81],
+    reaper: [897, 49, -125]
+  };
+
   function prepareWorkshop() {
-    const panel = document.querySelector("#training #progression-panel");
-    if (!panel) return;
+    const room = document.getElementById("training");
+    const panel = room?.querySelector("#progression-panel");
+    const gear = room?.querySelector("#workshop-service-menu [data-workshop-view=gear]");
+    if (!panel || !gear) return;
+    const originalLabel = gear.textContent;
+    const shortcut = document.createElement("kbd");
+    shortcut.setAttribute("aria-hidden", "true");
+    shortcut.textContent = "Esc";
+    const atWorkshop = () => document.body.dataset.screen === "training" &&
+      document.body.dataset.trainingContext === "workshop" && !document.body.hasAttribute("data-town-intro");
+    const inFront = () => document.querySelector("dialog[open], #tutorial-overlay:not([hidden]), #story-event:not([hidden]), #list-menu:not([hidden])");
     let mode = "enhance";
-    const refresh = () => {
-      const body = document.body;
-      if (body.dataset.screen !== "training" || body.dataset.trainingContext !== "workshop") {
-        mode = "enhance";
-        return;
+    // Keep the disclosure on the room, outside the profile and equipment
+    // markup replaced by renderProgressionPanel and shared with skill views.
+    const setBench = open => {
+      room.toggleAttribute("data-salon-bench", open);
+      gear.textContent = open ? "作業を終える" : originalLabel;
+      if (open) {
+        gear.append(shortcut);
+        gear.setAttribute("aria-keyshortcuts", "Escape");
+      } else {
+        gear.removeAttribute("aria-keyshortcuts");
       }
+      if (desktop.matches && atWorkshop()) {
+        gear.removeAttribute("aria-pressed");
+        gear.setAttribute("aria-controls", panel.id);
+        gear.setAttribute("aria-expanded", String(open));
+      } else {
+        gear.removeAttribute("aria-expanded");
+        gear.removeAttribute("aria-controls");
+        gear.setAttribute("aria-pressed", "true");
+      }
+    };
+    // The original delegated handler has already selected its gear view.
+    document.addEventListener("click", event => {
+      if (!gear.contains(event.target) || !desktop.matches || !atWorkshop()) return;
+      const open = !room.hasAttribute("data-salon-bench");
+      setBench(open);
+      if (open) {
+        panel.scrollTop = 0;
+        reveal(panel, "translateX(8px)", 220);
+        if (!event.detail) panel.querySelector("[data-training-character][aria-pressed=true]")?.focus();
+      }
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || event.defaultPrevented || !desktop.matches || !atWorkshop() ||
+          !room.hasAttribute("data-salon-bench") || inFront()) return;
+      event.preventDefault();
+      setBench(false);
+      gear.focus({preventScroll:true});
+    });
+    let visiting = false;
+    const refresh = () => {
+      if (!atWorkshop()) return;
       const content = panel.querySelector(".training-ref-content");
       const grid = content?.querySelector(".progression-grid");
       if (!grid || grid.children.length !== 2) return;
@@ -278,10 +333,10 @@
       if (content.querySelector(".salon-forge-tabs")) return;
 
       enableArrows(panel.querySelector(".training-character-tabs"), true);
-      // Reuse the job-specific face positions from recruitment. A little
-      // extra breathing room keeps hair and chin inside the circular mask.
+      // Ease the zoom around the mask's centre to leave room for hair and chin.
       const face = panel.querySelector(".training-ref-portrait [data-appearance-character]");
-      const crop = window.kotamaFaceCrop?.[face?.dataset.appearanceCharacter];
+      const job = face?.dataset.appearanceCharacter;
+      const crop = benchCrops[job] || window.kotamaFaceCrop?.[job];
       if (face && crop) {
         const [height, anchor, top] = crop;
         face.classList.add("salon-portrait");
@@ -332,9 +387,18 @@
       }
     };
     new MutationObserver(refresh).observe(panel, {childList: true});
-    new MutationObserver(refresh).observe(document.body, {attributes: true, attributeFilter: ["data-screen","data-training-context"]});
-    desktop.addEventListener("change", refresh);
-    refresh();
+    const sync = () => {
+      const visible = atWorkshop() && desktop.matches;
+      if (visible !== visiting) {
+        visiting = visible;
+        mode = "enhance";
+        setBench(false);
+      }
+      refresh();
+    };
+    new MutationObserver(sync).observe(document.body, {attributes: true, attributeFilter: ["data-screen","data-training-context","data-town-intro"]});
+    desktop.addEventListener("change", sync);
+    sync();
   }
 
   function install() {
