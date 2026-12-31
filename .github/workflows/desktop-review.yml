@@ -1,0 +1,138 @@
+name: Desktop UI review
+on:
+  push:
+    branches: [qa/desktop-atelier-20261231]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out public repository tools
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Owner-approved release asset only; no development checkout, no private token.
+      # Change source, tag, digest, count and bytes together after approving a new bundle.
+      - name: Restore exact approved public bundle
+        env:
+          SOURCE: ea612f09f721b21baf6ff5c03503260f69504be1
+          RELEASE_TAG: approved-public-20261230-home-harmony-ea612f0
+          BUNDLE_SHA256: 07a81afde17aeb24439182e1c59f4a8cf97cb2640a13a565d792d531bb82c160
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 -o kotama-public-bundle-20261230-home-harmony.tar.gz "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/kotama-public-bundle-20261230-home-harmony.tar.gz"
+          echo "${BUNDLE_SHA256}  kotama-public-bundle-20261230-home-harmony.tar.gz" | sha256sum -c -
+          python3 tools/restore_approved_bundle.py --archive kotama-public-bundle-20261230-home-harmony.tar.gz --out restored --report bundle-report.json --source "$SOURCE"
+      # Build the authorized five-file UI delta from the immutable last-approved archive.
+      # This keeps deployment independent of release-creation permissions; no private checkout.
+      - name: Reconstruct exact validated dialogue and facility candidate
+        run: |
+          set -euo pipefail
+          mv bundle-report.json baseline-report.json
+          python3 tools/approved_entrance_narrator_20261230.py restored
+          python3 tools/approved_battle_map_20261230.py restored
+          python3 tools/approved_dialogue_transition_20261230.py restored --public > dialogue-patch-report.json
+          cat dialogue-patch-report.json
+          node --check restored/script.js
+          node --check restored/facility-scene.js
+          node --check restored/battle-ui-preview.js
+          node --check restored/field/field-dialog.js
+          cp restored/field/field-3d-view.js /tmp/field-check.mjs
+          node --check /tmp/field-check.mjs
+          tar -C restored -czf approved-entrance-battle.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive approved-entrance-battle.tar.gz --out verified --report bundle-report.json --source 845e74aa5de5c6a3c618db477664e0116a626b1e
+          python3 - <<'PY'
+          import json, pathlib, hashlib
+          before, after = [json.load(open(x)) for x in ('baseline-report.json','bundle-report.json')]
+          b, a = [{f['path']:f['sha256'] for f in m['files']} for m in (before,after)]
+          expected = {
+              'battle-ui-preview.js':'e91e789973c7fb4c4337a58f444572dcef17e42ab4948ddde6c1aa99939e6abb',
+              'field/field-3d-view.js':'f54a5d77d37e7d56759d311ec0865c5bd686c08446e3ad67c436685ca76e45f7',
+              'field/field-dialog.js':'e970295302cc1ffe4de23a2fbee2b2c480269119f17db36b77562737fd93497f',
+              'index.html':'df0ee320377c990b747d88893234463f9e2e0ecf07eef2e7d2724fb7f8f94474',
+              'script.js':'e80e8e2f11258bd469067a50b0269d3f83ad948dc84593bac75279802048ca31'
+          }
+          expected.update(json.load(open('dialogue-patch-report.json'))['after'])
+          assert b.keys()==a.keys()
+          assert {p:a[p] for p in b if b[p]!=a[p]} == expected
+          assert after['source_revision']=='845e74aa5de5c6a3c618db477664e0116a626b1e'
+          def hashes(root):
+              return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
+          assert hashes('restored')==hashes('verified')
+          print('Exact validated six-file candidate reconstructed.')
+          PY
+      - name: Validate restored bundle and metadata
+        run: |
+          set -euo pipefail
+          python3 tools/validate_public_bundle.py verified bundle-report.json
+          python3 - <<'PY'
+          import json
+          r = json.load(open('bundle-report.json'))
+          assert len(r['files']) == 869, len(r['files'])
+          assert r['included_bytes'] == 323766709, r['included_bytes']
+          print(r['source_revision'], len(r['files']), r['included_bytes'])
+          PY
+      - name: Apply expanded disposable debug panel
+        run: |
+          set -euo pipefail
+          mv bundle-report.json prior-debug-report.json
+          python3 tools/approved_debug_complete_20261231.py verified --public > debug-patch-report.json
+          node --check verified/script.js
+          node --check verified/battle-ext.js
+          tar -C verified -czf approved-debug-complete.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive approved-debug-complete.tar.gz --out final-public --report bundle-report.json --source c8108d8a35e69f13008f85d9d535dccd170b7087
+          python3 tools/validate_public_bundle.py final-public bundle-report.json
+          python3 - <<'PYVERIFY'
+          import json, pathlib, hashlib
+          before, after = [json.load(open(x)) for x in ('prior-debug-report.json','bundle-report.json')]
+          b, a = [{f['path']:f['sha256'] for f in m['files']} for m in (before,after)]
+          assert b.keys()==a.keys() and len(a)==869
+          assert {p:a[p] for p in b if b[p]!=a[p]}==json.load(open("debug-patch-report.json"))["after"]
+          assert after['source_revision']=='c8108d8a35e69f13008f85d9d535dccd170b7087'
+          def hashes(root):
+              return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
+          assert hashes('verified')==hashes('final-public')
+          print('Only the three reviewed runtime files changed; released assets are unchanged.')
+          PYVERIFY
+      - name: Apply reviewed inn workshop and scenic facility UI
+        run: |
+          set -euo pipefail
+          mv bundle-report.json prior-facility-report.json
+          mv final-public debug-public
+          python3 tools/approved_inn_20261231.py debug-public > facility-patch-report.json
+          node --check debug-public/script.js
+          node --check debug-public/npc-portraits.js
+          node --check debug-public/facility-scene.js
+          tar -C debug-public -czf approved-facility.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive approved-facility.tar.gz --out final-public --report bundle-report.json --source 6258102d45d872424e774f5e7167675d78fd65ad
+          python3 tools/validate_public_bundle.py final-public bundle-report.json
+          python3 - <<'PYVERIFY'
+          import json,pathlib,hashlib
+          before,after=[json.load(open(x)) for x in ('prior-facility-report.json','bundle-report.json')]
+          b,a=[{f['path']:f['sha256'] for f in r['files']} for r in (before,after)]
+          changes=json.load(open('facility-patch-report.json'))
+          assert b.keys()==a.keys() and len(a)==869
+          assert {p:a[p] for p in b if b[p]!=a[p]}=={v['file']:v['after'] for v in changes}
+          for v in changes: assert b[v['file']]==v['before']
+          assert after['source_revision']=='6258102d45d872424e774f5e7167675d78fd65ad'
+          def hashes(root):
+              return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path(root).rglob('*') if p.is_file()}
+          assert hashes('debug-public')==hashes('final-public')
+          print('Exact reviewed four-file update, all background art unchanged.')
+          PYVERIFY
+      - name: Install browser verification tools
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install chromium
+      - name: Desktop scenes
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory final-public >/dev/null 2>&1 &
+          python3 tools/qa_ledger.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-review
+          path: atelier-qa
+          retention-days: 2
