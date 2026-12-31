@@ -12,7 +12,7 @@ report = {"errors": [], "actions": {}}
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),
                                  args=["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"])
-    page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="ja-JP", reduced_motion="no-preference")
+    page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="ja-JP", reduced_motion="reduce")
     page.set_default_timeout(3500)
     page.on("pageerror", lambda exc: report["errors"].append(str(exc)))
 
@@ -60,6 +60,11 @@ with sync_playwright() as pw:
           $('town-entry-button').addEventListener('click',()=>{window.departureTime=performance.now()},{once:true,capture:true});
         }""")
         page.wait_for_timeout(360)
+        # On a fresh PC profile, both effects play before opening settings,
+        # even when the OS requests reduced motion. Defaults are not saved.
+        assert page.evaluate("""()=>document.body.hasAttribute('data-city-motion') &&
+          localStorage.getItem('kotamaCityMotion')===null && localStorage.getItem('kotamaTravelCrest')===null &&
+          document.querySelectorAll('[data-city-mode=always][aria-pressed=true],[data-travel-mode=always][aria-pressed=true]').length===2""")
         mark("home-town")
         page.locator("#town-entry-button").click()
         # The old status curtain is clipped. Check the actual painted crest.
@@ -75,6 +80,10 @@ with sync_playwright() as pw:
         page.wait_for_function("()=>state.screen==='town' && $('town-location-curtain').hidden")
         read("home-town")
         assert page.locator("#town-service-menu").is_visible()
+        page.locator("#town-service-menu [data-screen=guild]").hover()
+        assert page.locator("#town-service-menu .arc-dial").is_visible()
+        report["fresh_pc_defaults"]=True
+        page.emulate_media(reduced_motion="no-preference")
 
         # A second navigation and status hot switch must work during entry,
         # without redesigning any controls as part of this test.
@@ -124,7 +133,13 @@ with sync_playwright() as pw:
             if scene in ("formation","achievements","compendium","settings"):
                 assert page.locator(".lm-leaf").count()==1
 
+        page.evaluate("showScreen('settings')")
+        page.locator('[data-settings-section="display"]').click()
+        page.locator('[data-travel-mode="auto"]').click()
+        page.locator('[data-city-mode="auto"]').click()
+        page.evaluate("showScreen('home')")
         page.emulate_media(reduced_motion="reduce")
+        page.locator(".lm-leaf").wait_for(state="detached")
         page.wait_for_timeout(350)
         mark("reduced-motion")
         page.locator("#town-entry-button").click()
@@ -257,6 +272,19 @@ with sync_playwright() as pw:
             }""",shell)
             read("shell-"+shell, required=False)
             page.evaluate("$('field-inventory-dialog').close()")
+        # An explicit Auto must survive reload. A touch-only tablet keeps
+        # Auto even if its landscape viewport fits the full desktop layout.
+        page.emulate_media(reduced_motion="reduce")
+        page.reload(wait_until="domcontentloaded", timeout=15000)
+        assert page.evaluate("""()=>!document.body.hasAttribute('data-city-motion') &&
+          ['kotamaCityMotion','kotamaTravelCrest'].every(k=>localStorage.getItem(k)==='auto') &&
+          document.querySelectorAll('[data-city-mode=auto][aria-pressed=true],[data-travel-mode=auto][aria-pressed=true]').length===2""")
+        tablet = browser.new_page(viewport={"width":1180,"height":820}, has_touch=True, reduced_motion="reduce")
+        tablet.goto(page.url, wait_until="domcontentloaded", timeout=15000)
+        assert tablet.evaluate("""()=>typeof reducedCityMotion==='function' && reducedCityMotion() &&
+          document.querySelectorAll('[data-city-mode=auto][aria-pressed=true],[data-travel-mode=auto][aria-pressed=true]').length===2""")
+        tablet.close()
+        report["saved_auto_and_touch_defaults"]=True
         assert not report["errors"], report["errors"]
         report["pass"]=True
     except Exception:
