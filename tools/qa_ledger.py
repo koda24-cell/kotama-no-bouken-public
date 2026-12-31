@@ -95,6 +95,8 @@ with sync_playwright() as play:
                     "el=>getComputedStyle(el).animationName.includes('folio-portrait')")
             assert portrait_motion()
             page.emulate_media(reduced_motion="reduce")
+            assert portrait_motion()  # PC default
+            page.locator('[data-city-mode="auto"]').evaluate("button=>button.click()")
             assert not portrait_motion()
             page.emulate_media(reduced_motion="no-preference")
             page.evaluate("document.body.dataset.uiEffects='reduced'")

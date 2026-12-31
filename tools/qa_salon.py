@@ -13,6 +13,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True, executable_path=os.getenv("CHROMIUM_EXECUTABLE"), args=[
         "--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="ja-JP")
+    # Exercise the opt-in OS preference as well as ordinary tab animation.
+    page.add_init_script("localStorage.setItem('kotamaCityMotion','auto')")
     page.set_default_timeout(8000)
     page.on("pageerror", lambda e: errors.append(str(e)))
 
