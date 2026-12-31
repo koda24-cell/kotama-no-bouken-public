@@ -216,6 +216,7 @@ with sync_playwright() as pw:
 
         # Ordinary linear dialogue still retains past lines with the standard ▼.
         show("guild")
+        assert not report["auto"]["guild"]
         before = speak("guild", "serina")
         greeting = finish()
         arrow.click()

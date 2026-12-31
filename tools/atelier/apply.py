@@ -38,6 +38,12 @@ html=sub(html,'Dungeon Dawner ｜ 迷宮都市ルミエール','Dungeon Dawner <
 sheet='\n'.join(read(n+'.css') for n in ['salon','ledger','lumiere','chronicle','counter','ledger-refine'])
 html=sub(html,'</body>','<style id="lumiere-city">\n'+sheet+'\n</style>\n</body>')
 script=(base/'script.js').read_text()
+# Arrival starts on home. A modal inside the inactive title screen has no layout.
+movie=next(line for line in html.splitlines() if '<dialog id="opening-movie-dialog"' in line)
+assert '</dialog>' in movie
+html=sub(html,movie,'')
+html=sub(html,'<body data-screen="opening">','<body data-screen="opening">\n'+movie)
+script=sub(script,'town-arrival.mp4","初めて街に着くシーン");','town-arrival.mp4","初めて街に着くシーン",{startup:true});')
 script=between(script,'    $("home-chapter-progress").textContent =','  }\n  const box=$("home-party")',read('route.js'))
 script=between(script,'function animateTownTravel(el,from,to){','// Navigation-only location caption',read('travel.js'))
 script=sub(script,'window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?90:380','reducedUiEffects()?0:265')
@@ -45,6 +51,10 @@ from voices import apply_voices, apply_shop_fallback
 from inn import inject
 npc,scene,script,html=apply_voices(npc,scene,script,html)
 npc,scene,script,html=inject(npc,scene,script,html,json.loads(read("choices.json")),read("view-scene.js")+read("chronicle.js"))
+# Keep the rotating short greeting. Only a deliberate Talk click opens Serina's scene.
+scene=sub(scene,'  const greetings={guild:"serina",inn:"noel"};','')
+scene=sub(scene,'    if(s!=="inn"&&greetings[s])document.querySelector(`#${s} [data-npc-talk="${greetings[s]}"]`)?.click();','')
+scene=sub(scene,'(greetings[s]&&!(previous==="formation"&&s==="guild"))||(s==="training"&&workshop())','s==="inn"||workshop()')
 npc=sub(npc,'page=sequence?.[step]', 'page=(sequence||thread)?.[step]')
 npc=sub(npc,'d.querySelector(".npc-talk-name").textContent=actor.name;', '''d.dataset.chime=String(!!page?.owl||!!page?.text?.match(/チリリッ|キリ、チリン|チリ、って/));
     currentName=page?.owl?"トキ":actor.name;
