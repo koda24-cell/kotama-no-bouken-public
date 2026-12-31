@@ -120,3 +120,12 @@ body:has(dialog[open]) #inn>.magi-owl,
     padding-right:max(148px,8vw)!important
   }
 }
+/* The portrait sheets have variable clear space at the feet. Let their
+   painted edge dissolve behind the transcript at a consistent baseline. */
+#npc-talk-dialog[open] .npc-talk-face {
+  translate:0 7%;
+  mask-image:linear-gradient(to bottom,#000 78%,#000e 84%,#0005 92%,transparent 97%);
+}
+#npc-talk-dialog[open][data-actor=miruka] .npc-talk-face {
+  mask-image:linear-gradient(to bottom,#000 76%,#000d 83%,#0004 90%,transparent 93%);
+}
