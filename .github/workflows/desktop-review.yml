@@ -129,6 +129,7 @@ jobs:
       - name: Desktop scenes
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory final-public >/dev/null 2>&1 &
+          python3 tools/qa_desktop.py
           python3 tools/qa_ledger.py
       - uses: actions/upload-artifact@v4
         if: always()
