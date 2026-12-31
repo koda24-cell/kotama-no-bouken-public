@@ -141,6 +141,9 @@ script=sub(script,'  const battleBackdrop=$("battle");','''  if(previousScreen==
     $("event-gallery-button")?.setAttribute("aria-expanded","false");
   }
   const battleBackdrop=$("battle");''')
+# Inline styles resolve a CSS variable's URL relative to index.html on Pages.
+assert html.count('var(--shop-bg-image)') == 2
+html=html.replace('var(--shop-bg-image)','url("./assets/ui/shop-steampunk-20261224.webp")')
 for name,s in [('shop-shelf.js',shelf),('workshop-scene.js',work),('script.js',script),('facility-scene.js',scene),('npc-portraits.js',npc),('index.html',html)]:
     (base/name).write_text(s,encoding="utf-8")
 image='assets/ui/inn-celestial.webp'
