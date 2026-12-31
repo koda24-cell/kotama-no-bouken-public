@@ -45,7 +45,31 @@
        if(motion)line.animate([{opacity:0},{opacity:1}],{duration:430,easing:"ease-out"});
      };
      line.setAttribute("aria-live","polite");
-@@ -261,6 +267,13 @@
+@@ -148,7 +154,12 @@
+       apply.textContent=mode==="deposit"?"預ける":"引き取る";amount.value="1";feedback.textContent=message;updateLimits();
+     }
+     select.addEventListener("change",()=>{amount.value="1";updateLimits();});
+-    for(const b of d.querySelectorAll("[data-storage-mode]"))b.onclick=()=>{mode=b.dataset.storageMode;refresh();};
++    for(const b of d.querySelectorAll("[data-storage-mode]"))b.onclick=()=>{
++      const previous=mode;
++      mode=b.dataset.storageMode;
++      refresh();
++      if (mode!==previous) serviceFolio.storageTab(d,mode);
++    };
+     d.querySelector("[data-storage-close]").onclick=()=>d.close();
+     apply.onclick=()=>{
+       if(!storageAllowed()){feedback.textContent="現在は預かり所をご利用いただけません。";return;}
+@@ -160,7 +171,8 @@
+       if(!persistAutoSave()){from[row.id]=a;if(b)to[row.id]=b;else delete to[row.id];refresh("保存できなかったため、移動を取り消しました。");return;}
+       renderAll();refresh(row.label+"を"+n+"個"+(mode==="deposit"?"預けました。":"引き取りました。"));
+     };
+-    d.openStorage=()=>{mode="deposit";refresh();d.showModal();};
++    d.openStorage=()=>{mode="deposit";refresh();d.showModal();serviceFolio.storage(d);};
++    d.addEventListener("close", () => { if (!d.open) serviceFolio.dismiss(d); });
+     return d;
+   }
+   function openStorage(){
+@@ -261,6 +273,13 @@
      if (!nav || !name || !note) return;
      const street = [name.textContent, note.textContent];
      let current = null;
@@ -59,7 +83,7 @@
      function describe(destination) {
        switch (destination) {
          case "guild": {
-@@ -285,7 +298,7 @@
+@@ -285,7 +304,7 @@
      function preview(button) {
        if (current === button) return;
        current = button;
@@ -68,7 +92,7 @@
        reveal(note, "translateY(3px)", 145);
      }
      function point(event) {
-@@ -300,6 +313,7 @@
+@@ -300,6 +319,7 @@
      desktop.addEventListener("change", () => preview(null));
      new MutationObserver(() => {
        if (document.body.dataset.screen !== "town") preview(null);
@@ -76,7 +100,68 @@
      }).observe(document.body, {attributes: true, attributeFilter: ["data-screen"]});
    }
  
-@@ -809,3 +823,278 @@
+@@ -329,6 +349,9 @@
+         if (!button || button.disabled || !desktop.matches || document.body.hasAttribute("data-town-intro") ||
+             (root === bench && document.body.dataset.trainingContext !== "workshop")) return;
+         const changed = button.getAttribute("aria-pressed") !== "true";
++        if (button.matches("[data-forge-mode]")) return;
++        const service = root === shop && button.matches("[data-shop-service]");
++        const origin = service && changed ? serviceFolio.portrait(root) : null;
+         cancelAnimationFrame(frame);
+         // The base shop replaces its category and ledger buttons on choice.
+         // Reattach keyboard focus to their successor, never to a hidden rail.
+@@ -342,6 +365,13 @@
+             root.querySelector(target)?.focus();
+           }
+           if (!changed || reduceMotion()) return;
++          if (service) {
++            if (root.dataset.service === button.dataset.shopService) {
++              serviceFolio.counter(root, origin);
++              reveal(root.querySelector(".shop-counter-detail .shop-item:not([hidden]) h3, .shop-counter-detail .shop-ledger-title"), "translateX(9px)");
++            }
++            return;
++          }
+           const find = selector => root.querySelector(selector);
+           if (root === bench) {
+             const make = find("[data-salon-task=make]");
+@@ -467,7 +497,10 @@
+     // Keep the disclosure on the room, outside the profile and equipment
+     // markup replaced by renderProgressionPanel and shared with skill views.
+     const setBench = open => {
++      const returning = !open && room.hasAttribute("data-salon-bench") && desktop.matches && atWorkshop();
++      const oldPanel = returning && panel.getBoundingClientRect();
+       room.toggleAttribute("data-salon-bench", open);
++      if (oldPanel) serviceFolio.fold(room, oldPanel);
+       gear.textContent = open ? "作業を終える" : originalLabel;
+       if (open) {
+         gear.append(shortcut);
+@@ -492,7 +525,7 @@
+       setBench(open);
+       if (open) {
+         panel.scrollTop = 0;
+-        reveal(panel, "translateX(8px)", 220);
++        serviceFolio.bench(room, panel);
+         if (!event.detail) panel.querySelector("[data-training-character][aria-pressed=true]")?.focus();
+       }
+     });
+@@ -559,7 +592,15 @@
+           total.textContent = count + "件";
+           button.append(total);
+         }
+-        button.addEventListener("click", () => select(value));
++        button.addEventListener("click", () => {
++          const previous = mode;
++          select(value);
++          if (mode !== previous) {
++            serviceFolio.tool(room, panel, mode);
++            // The empty recipe hint has no article to turn over.
++            if (mode === "make" && !count) reveal(grid, "translateY(4px)", 235);
++          }
++        });
+         tabs.append(button);
+       }
+       enableArrows(tabs, true);
+@@ -809,3 +850,631 @@
    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',install,{once:true});
    else install();
  })();
@@ -355,6 +440,359 @@
 +  else start();
 +})();
 +/* end city-atmosphere */
++
++/* Service counters, independent of travel, conversations and craft results.
++   Moving drawings are disposable. No clones of interactive nodes, no input
++   delays and no writes to story, inventory, progression or browser storage. */
++const serviceFolio = (() => {
++  "use strict";
++  const desktop = matchMedia("(min-width:1000px) and (min-height:601px)");
++  const reduced = matchMedia("(prefers-reduced-motion:reduce)");
++  const owns = node => desktop.matches && node.matches(
++    "#training,[data-shop-service=buy],[data-shop-service=sell],[data-forge-mode],[data-storage-mode]"
++  );
++  const allowed = () => desktop.matches && !reduced.matches && !reducedUiEffects() &&
++    !document.body.hasAttribute("data-town-intro") && typeof Element.prototype.animate === "function";
++  const ease = "cubic-bezier(.19,.74,.21,1)";
++  const draw = "cubic-bezier(.22,.62,.23,1)";
++  const opens = [[0,0],[1,.08],[1,.67],[0,1]].map(([opacity,offset])=>({opacity,offset}));
++  const parts = new Set();
++  const actions = new Set();
++  let owner;
++  function dismiss(root) {
++    if (root && owner!==root) return;
++    owner = null;
++    for (const a of actions) a.cancel();
++    for (const node of parts) node.remove();
++    actions.clear();
++    parts.clear();
++  }
++  function begin(root) {
++    dismiss();
++    if (!allowed() || !root?.isConnected || !root.offsetHeight) return false;
++    owner=root;
++    return true;
++  }
++  function play(target,frames,duration,delay=0,easing=ease,fill="backwards") {
++    if (!target) return;
++    const a = target.animate(frames, {id:"service-folio", duration, delay, easing, fill});
++    actions.add(a);
++    a.onfinish=a.oncancel=()=>{
++      actions.delete(a);
++      if (!parts.size && !actions.size) owner=null;
++    };
++    return a;
++  }
++  // The drawing plate shares the local coordinate system of the room (or
++  // top-layer dialog). Measuring once keeps every interaction synchronous.
++  function place(node, root, rect) {
++    const area = root.getBoundingClientRect();
++    const u = root.offsetWidth / area.width, v = root.offsetHeight / area.height;
++    Object.assign(node.style,{
++      left:((rect.left-area.left)*u-root.clientLeft+root.scrollLeft)+"px",
++      top:((rect.top-area.top)*v-root.clientTop+root.scrollTop)+"px",
++      width:rect.width*u+"px",height:rect.height*v+"px"
++    });
++    node.setAttribute("aria-hidden","true");
++    parts.add(node);
++    root.append(node);
++  }
++  function end(node,duration,frames=opens) {
++    const a = play(node,frames,duration,0,"linear","both");
++    a.onfinish = () => {
++      actions.delete(a);
++      parts.delete(node);
++      node.remove();
++      if (!parts.size && !actions.size) owner=null;
++    };
++  }
++  function rectOf(element) {
++    return element?.getBoundingClientRect();
++  }
++  function rectangle(left,top,width,height) {
++    return {left,top,width,height};
++  }
++  // Masking the surface instead of clipping it leaves hit boxes, tab order
++  // and focus rings in their actual positions even during a fast second tap.
++  function page(el,direction=1,duration=360,delay=0) {
++    if (!el || !el.offsetHeight) return;
++    const angle=direction===0?170:direction>0?109:251;
++    const maskImage="linear-gradient("+angle+"deg,#000 39%,#0003 61%)";
++    const maskSize=direction===0?"100% 320%":"320% 100%";
++    const start=direction===0?"0% 100%":direction>0?"100% 0%":"0% 0%";
++    const finish=direction<0?"100% 0%":"0% 0%";
++    play(el,[start,finish].map(maskPosition=>({maskImage,maskSize,maskPosition,maskRepeat:"no-repeat"})),duration,delay,draw);
++  }
++  const star='<path fill="#fff8d7" stroke="none" d="M0 -11L1.5 -1.5 13 0 1.5 1.5 0 11 -1.5 1.5 -13 0 -1.5 -1.5Z"/>';
++  const dial='<circle r="65" opacity=".48"/><circle r="59" stroke-width="4" stroke-dasharray=".8 4.35"/><circle r="54" opacity=".72"/>';
++  // The three mechanisms follow the actual fixture in each room: a pair
++  // of furnace vanes, the shop orrery and Toki's crescent-key escutcheon.
++  const emblems={
++    bench:{
++      glow:"#ff913c", ink:"#ffe4a9",
++      fixed:'<path d="M-47 0L0 -64 47 0 0 64ZM-39 0L0 -53 39 0 0 53Z" fill="#281710" stroke-width="1.3"/><path d="M-24 5H22Q21 12 13 13L11 19 17 23V26H-12V23L-7 19 -10 13Q-19 12 -24 5ZM-9 9H13M-4 20H6" fill="#8d542d" stroke-width="1.7"/><path d="M-9 0L0 -8 8 0M-16 -6L-10 -4M-9 -11L-5 -7" stroke="#fff1ab" stroke-width="2"/>',
++      moving:'<path d="M-17 -14L-5 -28 4 -20 -8 -6ZM-1 -13L4 -17 21 -3 17 1Z" fill="#77432c" stroke-width="2"/><path d="M-13 -18L-5 -10M-8 -24L0 -16M6 -12L14 -5" stroke="#ffeeab" stroke-width="1.5"/>',
++      wheel:dial+'<circle r="71" stroke-width="7" stroke-dasharray="5.7 13.7"/><path d="M-74 0L0 -74 74 0 0 74ZM-90 0L0 -90 90 0 0 90Z" opacity=".7"/>'
++    },
++    market:{
++      glow:"#f6bd59", ink:"#ffebad",
++      fixed:'<path d="M-46 0L0 -65 46 0 0 65Z" fill="#182128"/><path d="M0 -33V19M-13 25L0 17 13 25ZM0 -34L5 -27 0 -20 -5 -27Z" fill="#b18446" stroke-width="2"/>',
++      moving:'<path d="M-24 -9Q-11 -8 0 -13Q11 -8 24 -9M-18 -9L-28 10H-8L-18 -9ZM18 -9L8 10H28L18 -9Z" stroke-width="1.75"/><path d="M-28 10Q-18 24 -8 10ZM8 10Q18 24 28 10Z" fill="#ce904c"/>',
++      wheel:'<circle r="59"/><ellipse rx="98" ry="42" transform="rotate(-32)"/><ellipse rx="98" ry="42" transform="rotate(32)"/><circle r="70" stroke-dasharray=".9 5.21" stroke-width="3"/><circle cx="-83" cy="-51" r="4" fill="#fff2ae"/><circle cx="83" cy="51" r="3" fill="#e9b267"/>'
++    },
++    vault:{
++      glow:"#c2b3ff", ink:"#ffebbc",
++      fixed:'<circle r="45" fill="#151b33" stroke-width="1.5"/><circle r="40" opacity=".65"/><path d="M-6 -31A31 31 0 1 0 31 6A28 28 0 0 1 -6 -31Z" fill="#9c7d58"/><path d="M9 -21L11 -13 19 -11 11 -9 9 -1 7 -9 -1 -11 7 -13Z" fill="#fff2be"/>',
++      moving:'<path d="M-15 -7A8 8 0 1 1 -8 0L10 18 14 14 17 17 12 22 -10 1A8 8 0 0 1 -15 -7Z" stroke-width="1.6" fill="#c4a263"/><circle cx="-8" cy="-7" r="4" fill="#191929"/>',
++      wheel:dial+'<path d="M0 -84L65 0 0 84 -65 0ZM0 -66L83 0 0 66 -83 0Z" stroke="#ddd6ff"/><circle r="73" stroke-dasharray="4 22 2 10.2"/>'
++    }
++  };
++  function mechanism(root,rect,type,reverse=false) {
++    const sale = type==="market" && root.dataset.service==="sell";
++    const {glow,ink,wheel,fixed,moving}=sale
++      ? {...emblems.market,glow:"#81edca",ink:"#d6fff1"} : emblems[type];
++    const plate=document.createElement("div");
++    plate.className="service-folio";
++    plate.dataset.device=type;
++    plate.style.setProperty("--sf-glow",glow);
++    place(plate,root,rect);
++    const w=plate.offsetWidth,h=plate.offsetHeight;
++    const x=w/2,y=h/2, k=Math.min(1.23,w/295,h/265);
++    const duration=reverse?445:670;
++    const corner=[[-1,-1],[1,-1],[-1,1],[1,1]].map(([sx,sy])=>
++      `<g transform="scale(${sx} ${sy})">
++        <g class="sf-brace">
++          <path d="M0 66V24L24 0H86M0 17V0H17L0 17ZM5 76V29L29 5H97M13 10L36 10 10 36V13" opacity=".84"/>
++          <path d="M0 67L4 75 0 85ZM87 0L98 4 109 0ZM9 9L17 9 9 17Z" fill="${ink}"/>
++          <path d="M14 17Q34 23 62 9M17 14Q23 34 9 62" opacity=".63"/>
++          <circle cx="21" cy="21" r="3" fill="#c89051"/>
++        </g>
++      </g>`).join("");
++    const wings=[-1,1].map(s=>
++      `<g transform="scale(${s} 1)">
++        <g class="sf-wing">
++          <path d="M42 0H${x-22}M52 -13Q113 -4 139 -4H${x-26}M52 13Q113 4 139 4H${x-26}" opacity=".75"/>
++          <path d="M66 0L85 -5 102 0 85 5ZM108 0L115 -3 124 0 115 3Z" fill="#1a1821"/>
++          <circle cx="85" r="2" fill="${ink}"/>
++        </g>
++        <g class="sf-gleam">${star}</g>
++      </g>`).join("");
++
++    plate.innerHTML=`<svg viewBox="0 0 ${w} ${h}" fill="none" stroke="${ink}" stroke-width="1.15" stroke-linejoin="round">
++      <g transform="translate(${x} ${y})">
++        <path class="sf-perimeter" pathLength="100" stroke-dasharray="50 50" d="M0 ${-y+6}H${x-27}L${x-6} ${-y+27}V${y-27}L${x-27} ${y-6}H${-x+27}L${-x+6} ${y-27}V${-y+27}L${-x+27} ${-y+6}Z"/>
++        <g class="sf-trim">${corner}${wings}</g>
++        <g class="sf-travel">
++        <g transform="scale(${k})" class="sf-main">
++          <g class="sf-orbit">${wheel}</g>
++          <g class="sf-medal">${fixed}<g class="sf-keywork">${moving}</g></g>
++        </g>
++        </g>
++      </g>
++    </svg>`;
++    const backdrop = document.createElement("div");
++    backdrop.style.cssText = "position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse closest-side,#050d1bea 0%,#0b111afa 26%,#0f1821a6 68%,transparent 100%)";
++    plate.prepend(backdrop);
++    // Resolve the brooch into the live selection, away from the controls.
++    const slot = type==="vault" ? ".sf-key" : type==="bench" ?
++      ".progression-grid .salon-weapon" : ".shop-shelf-product[aria-pressed=true] .shop-shelf-art";
++    const destination = [...root.querySelectorAll(slot)].find(el=>rectOf(el).width && rectOf(el).bottom<=rect.top+rect.height+6);
++    if (!reverse && destination) {
++      const target=rectOf(destination);
++      const dx=target.left-rect.left-x+target.width*(type==="vault" ? .82 : .5);
++      const dy=target.top-rect.top-y+target.height/2;
++      play(plate.querySelector(".sf-travel"),[
++        {transform:"none"},{offset:.46,transform:"scale(1.04)"},
++        {offset:.86,transform:`translate(${dx}px,${dy}px) scale(.19)`},
++        {transform:`translate(${dx}px,${dy}px) scale(.06)`}
++      ],duration,0,"linear","both");
++      for (const part of [backdrop,plate.querySelector(".sf-trim")]) {
++        play(part,[{opacity:1},{opacity:0}],255,215,"ease-out","both");
++      }
++    }
++    // Close by running the same mechanical linkage in reverse.
++    const link=(selector,frames,start,length,easing=ease)=>{
++      for (const el of plate.querySelectorAll(selector)){
++        const f=frames.map(transform=>({transform}));
++        play(el,reverse?f.reverse():f,length*duration,
++          (reverse?1-start-length:start)*duration,easing,"both");
++      }
++    };
++    link(".sf-brace",[`translate(-53px,-52px) rotate(27deg) scale(.4)`,`translate(${7-x}px,${7-y}px) scale(.72)`],0,.64);
++    link(".sf-orbit",["rotate(-42deg) scale(.45)","rotate(6deg) scale(1.08)","rotate(0deg) scale(1)"],0,.78,draw);
++    link(".sf-medal",["scale(.2)","scale(1.07)","scale(1)"],0,.56);
++    link(".sf-keywork",type==="bench"?["translate(6px,-24px) rotate(38deg)","none","translate(0,-3px)"]:
++      type==="market"?(sale?["rotate(22deg)","rotate(-9deg)","rotate(3deg)","none"]:["rotate(-22deg)","rotate(9deg)","rotate(-3deg)","none"]):["rotate(-115deg)","rotate(10deg)","none"],.05,.68,"ease-in-out");
++    link(".sf-wing",["scaleX(.06)","scaleX(1)"],0,.61);
++    link(".sf-gleam",["translateX(46px)",`translateX(${x-22}px)`],.05,.64);
++    play(plate.querySelector(".sf-perimeter"),[{strokeDashoffset:reverse?0:50},{strokeDashoffset:reverse?50:0}],duration*.7,0,draw,"both");
++    // Retract toward the hearth rather than across the returning smith's face.
++    if (reverse) plate.style.transformOrigin="center";
++    end(plate,duration,reverse?[
++      {opacity:0,transform:"none"},
++      {offset:.17,opacity:.83,transform:"translateX(-15%) scale(.9)"},
++      {offset:.64,opacity:1,transform:"translateX(-37%) scale(.7)"},
++      {opacity:0,transform:"translateX(-46%) scale(.28)"}
++    ]:opens);
++  }
++  // A slide rule travels to the selected tab; only its engravings move.
++  function rule(root,left,right,direction,ink="#ffe2a1") {
++    if (!left || !right) return;
++    const a=left.getBoundingClientRect(), b=right.getBoundingClientRect();
++    const top=Math.max(a.bottom,b.bottom)-15;
++    const plate=document.createElement("div");
++    plate.className="service-folio";
++    plate.dataset.device="rule";
++    plate.style.setProperty("--sf-glow",ink);
++    place(plate,root,rectangle(a.left,top,b.right-a.left,30));
++    const w=plate.offsetWidth;
++    const x=w/4;
++    plate.innerHTML=`<svg viewBox="0 0 ${w} 30" fill="none" stroke="${ink}">
++      <path d="M0 15H${w}" opacity=".48"/>
++      <g transform="translate(${w/2} 15)">
++        <g class="sf-glider">
++          <path d="M${5-x} 0H${x-5}M${19-x} -2H-17L0 -6 17 -2H${x-19}" stroke-width="1.4"/>
++          <path d="M-14 0L0 -10 14 0 0 10Z" fill="#101822"/>
++          <g class="sf-gleam">${star}</g>
++        </g>
++      </g></svg>`;
++    play(plate.querySelector(".sf-glider"),[-1,1].map(sign=>({transform:`translateX(${sign*direction*x}px)`})),300,0,ease,"both");
++    end(plate,480);
++    const active=direction===1?right:left;
++    for (const side of [-1,1]) {
++      const depth=Math.min(28,active.offsetHeight*.52);
++      const width=active.offsetWidth*.43;
++      const flare=document.createElement("div");
++      flare.className="service-folio";
++      const tab=rectOf(active);
++      place(flare,root,rectangle(tab.left+tab.width/2+(side===-1?-width:0),tab.top+tab.height-depth,width,depth));
++      flare.style.cssText+=";background:linear-gradient(0deg,"+ink+"9c,transparent);transform-origin:"+(side===1?"left":"right")+" bottom";
++      play(flare,[{transform:"scaleX(.08)"},{transform:"scaleX(1)"}],245,70,ease,"both");
++      end(flare,455,[{opacity:0},{offset:.48,opacity:.7},{opacity:0}]);
++    }
++  }
++  function recipes(panel,mode) {
++    const visible=mode==="make"?"first-child":"last-child";
++    const rows=panel.querySelectorAll(".progression-grid > section:"+visible+" > article");
++    let index=0;
++    for (const row of rows) {
++      if (!row.offsetWidth || index===5) continue;
++      const delay=index++*46;
++      const sign=mode==="make"?1:-1;
++      page(row,sign,400,delay);
++      play(row.querySelector(".salon-weapon"),[
++        {opacity:.26,transform:`perspective(340px) translateX(${sign*24}px) rotateY(${sign*68}deg)`},
++        {opacity:1,transform:"perspective(340px) translateX(0px) rotateY(-5deg)",offset:.78},
++        {opacity:1,transform:"none"}
++      ],405,delay,"cubic-bezier(.32,.55,.29,1)");
++    }
++  }
++  function bench(room,panel) {
++    if (!begin(room)) return;
++    mechanism(room,rectOf(panel),"bench");
++    page(panel,1,460);
++    page(panel.querySelector(".salon-forge-tabs"),1,270,75);
++    play(panel.querySelector(".training-ref-portrait"),[
++      {opacity:.25,transform:"scale(.42)"},{opacity:1,transform:"scale(1.06)"},{opacity:1,transform:"none"}
++    ],415,40);
++    recipes(panel,panel.querySelector("[data-salon-task]")?.dataset.salonTask);
++  }
++  function fold(room,rect) {
++    if (!rect.width || !begin(room)) return;
++    mechanism(room,rect,"bench",true);
++  }
++  function tool(room,panel,mode) {
++    if (!begin(room)) return;
++    rule(room,panel.querySelector("[data-forge-mode=enhance]"),panel.querySelector("[data-forge-mode=make]"),mode==="make"?1:-1);
++    recipes(panel,mode);
++  }
++  function portrait(root) {
++    const img=root.querySelector(".service-portrait,.shop-merchant-art img");
++    return img?.complete && img.naturalWidth ? {src:img.currentSrc||img.src,rect:rectOf(img)} : null;
++  }
++  function follow(root,origin) {
++    const image=root.querySelector(".shop-merchant-art img");
++    if (!origin || !image?.offsetWidth || !image.offsetHeight) return;
++    const a=origin.rect, b=rectOf(image);
++    if (!a.width || !a.height || Math.abs(a.top-b.top)+Math.abs(a.left-b.left)<3) return;
++    // Move only the existing artwork across the clipping edge of the new
++    // counter. A single non-interactive image lands at its measured bounds.
++    const ghost=new Image();
++    ghost.className="service-portrait";
++    ghost.alt="";
++    ghost.src=origin.src;
++    place(ghost,root,b);
++    const from=`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width},${a.height/b.height})`;
++    play(ghost,[{transform:from},{transform:"none"}],445,0,"cubic-bezier(.25,.72,.2,1)","both");
++    play(image,[{opacity:0},{opacity:0,offset:.74},{opacity:1}],460,0,"linear");
++    end(ghost,460,[{opacity:1},{opacity:1,offset:.7},{opacity:0}]);
++  }
++  function counter(root,origin) {
++    const shelf=root.querySelector(".shop-shelf"), detail=root.querySelector(".shop-counter-detail");
++    if (!shelf || !detail || !begin(root)) return;
++    const selling=root.dataset.service==="sell";
++    const sign=selling?-1:1;
++    follow(root,origin);
++    // Fit the armillary sphere to the catalogue, leaving the price and
++    // quantity controls free at the far side of the counter.
++    const area=rectOf(shelf), h=area.height;
++    if (h>175) mechanism(root,rectangle(area.left,area.top,area.width,h),"market");
++    else page(shelf,sign,345);
++    page(root.querySelector("#shop-category-tabs"),sign,320);
++    page(root.querySelector("#shop-buyer"),-sign,360,80);
++    page(detail,-sign,415,40);
++    const items=Array.from(shelf.querySelectorAll(".shop-shelf-product")).slice(0,12);
++    items.forEach((tile,i)=>{
++      const delay=(selling?(items.length-1-i):i)*18;
++      page(tile,sign,315,delay);
++      play(tile.querySelector(".shop-shelf-art"),[
++        {opacity:.15,transform:`perspective(300px) rotateY(${sign*77}deg) translateY(18px)`},
++        {opacity:1,transform:"perspective(300px) rotateY(-4deg) translateY(-2px)",offset:.75},
++        {opacity:1,transform:"none"}
++      ],340,delay+16);
++    });
++  }
++  function storage(d) {
++    const title=d.querySelector("#inn-storage-title");
++    if (desktop.matches && title && !title.querySelector(".sf-key")) title.insertAdjacentHTML("beforeend", `
++      <svg class="sf-key" viewBox="0 0 156 42" aria-hidden="true" fill="none" stroke="#eac992" stroke-width="1.1">
++        <path d="M0 21H54M24 18H48L55 21L48 24H24M61 20L69 16 77 20 69 24Z" opacity=".72"/>
++        <g transform="translate(128 21)">
++          <circle r="18" stroke-dasharray="1 2.14"/>
++          <path d="M-3 -13A13.4 13.4 0 1 0 13 3A12 12 0 0 1 -3 -13Z" fill="#9b7950"/>
++          <path d="M5 -11L6 -6 11 -5 6 -4 5 1 4 -4 -1 -5 4 -6Z" fill="#fff1c3"/>
++          <path d="M-10 0L-16 -3 -48 -3V7H-44V2H-40V6H-36V2H-16Z" stroke-width="1.6"/>
++        </g>
++      </svg>`);
++    if (!begin(d)) return;
++    const rect=d.getBoundingClientRect();
++    mechanism(d,rectangle(rect.left+d.clientLeft,rect.top+d.clientTop,d.clientWidth,d.clientHeight),"vault");
++    page(title,1,395);
++    page(d.querySelector(".storage-summary"),1,340,45);
++    page(d.querySelector(".storage-tabs"),0,320,75);
++    page(d.querySelector(".storage-grid"),0,345,105);
++    page(d.querySelector(".storage-actions"),-1,325,135);
++    play(title?.querySelector(".sf-key"),[
++      {transform:"translateX(32px) rotate(-12deg)",opacity:0},{transform:"none",opacity:1}
++    ],375,85);
++  }
++  function storageTab(d,mode) {
++    if (!begin(d)) return;
++    const direction=mode==="deposit"?-1:1;
++    rule(d,d.querySelector("[data-storage-mode=deposit]"),d.querySelector("[data-storage-mode=withdraw]"),direction,"#ffebc3");
++    page(d.querySelector(".storage-grid"),direction,260);
++    page(d.querySelector("[data-storage-apply]"),direction,285,35);
++  }
++  // A second action, navigation, a resized window or either motion setting
++  // immediately releases every transient image, mask and ornament.
++  document.addEventListener("click",()=>dismiss(),true);
++  document.addEventListener("keydown",e=>{if(e.key==="Escape") dismiss();},true);
++  for (const type of ["resize","pagehide"]) window.addEventListener(type,()=>dismiss());
++  reduced.addEventListener("change",()=>dismiss());
++  new MutationObserver(()=>{if(owner && (!allowed() || !owner.offsetWidth)) dismiss();})
++    .observe(document.body,{attributeFilter:["data-screen","data-training-context","data-town-intro","data-ui-effects"]});
++  return {owns,dismiss,bench,fold,tool,portrait,counter,storage,storageTab};
++})();
 --- a/index.html
 +++ b/index.html
 @@ -65,13 +65,13 @@
@@ -362,24 +800,24 @@
    <script src="./ui-choice.js?v=20261221-ui-final-integration" defer></script>
    <script src="./save-transfer.js?v=20261221-ui-final-integration" defer></script>
 -  <script src="./script.js?v=20270101-lumiere2" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
-+  <script src="./script.js?v=20270101-zenith1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
++  <script src="./script.js?v=20270101-nocturne1" defer onerror="document.addEventListener('DOMContentLoaded',function(){var m=document.getElementById('system-message');if(m)m.textContent='JavaScriptを読み込めません。index.html・style.css・script.jsを同じフォルダに置いてください。';});"></script>
    <script src="./guild-documents.js?v=20261222-guild-association-split" defer></script>
    <link rel="stylesheet" href="./css/15-formation-gallery.css?v=20261225-public">
    <script src="./formation-gallery.js?v=20261225-public" defer fetchpriority="low"></script>
    <link rel="stylesheet" href="./css/18-shop-shelf.css?v=20261225-public">
    <link rel="stylesheet" href="./css/24-npc-portraits.css?v=20261221-integration6f">
 -  <script src="./npc-portraits.js?v=20270101-lumiere" defer></script>
-+  <script src="./npc-portraits.js?v=20270101-zenith1" defer></script>
++  <script src="./npc-portraits.js?v=20270101-nocturne1" defer></script>
    <script src="./shop-shelf.js?v=20270101-lumiere" defer></script>
    <script src="./tutorial.js?v=20261221-ui-final-integration" defer></script>
  
-@@ -644,8 +644,302 @@
+@@ -644,8 +644,331 @@
    <link rel="stylesheet" href="./css/35-association-unified.css?v=20261225-public">
    <link rel="stylesheet" href="./css/36-entrance-guard-story.css?v=20261222-floor-char-rise">
    <link rel="stylesheet" href="./css/37-inventory-current.css?v=20261222-inventory-current1">
 -  <script src="./facility-scene.js?v=20270101-lumiere2" defer></script>
 -  <script src="./workshop-scene.js?v=20270101-lumiere" defer></script>
-+  <script src="./facility-scene.js?v=20270101-zenith1" defer></script>
++  <script src="./facility-scene.js?v=20270101-nocturne1" defer></script>
 +  <script src="./workshop-scene.js?v=20270101-zenith1" defer></script>
 +<style id="forge-strike-style">
 +/* Keep all controls and the smith visible throughout the strike. */
@@ -488,21 +926,57 @@
 +/* Lumiere • PC wayfinding. The status region still announces the destination;
 +   this non-interactive layer spans the 265 ms room change. */
 +#town-location-curtain.lm-etched { clip-path: inset(50%); }
++/* A glimpse through engraved glass. Both leaves pivot about the jewel on
++   departure, and separate over the new room. The opening is purely visual. */
 +.lm-passage {
 +  position:fixed; inset:0; z-index:1502; pointer-events:none; user-select:none;
 +  display:grid; place-items:center; isolation:isolate; overflow:hidden;
-+  color:#ffedc5; background:radial-gradient(ellipse at center,#122633f0,#06101be8 65%,#050d16f5);
-+  animation:lumiere-passage .59s ease both;
++  color:#ffedc5; background:#081621;
++  animation:lumiere-passage .68s linear both;
 +}
 +.lm-passage * {pointer-events:none}
-+.lm-passage::before,.lm-passage::after {
-+  content:""; position:absolute; width:80%; inset-block:-10%; right:50%; z-index:-1;
-+  background:linear-gradient(270deg,#142937cc,#09152008 55%,#09131988);
-+  border-inline-end:1px solid #d8ae6355; box-shadow:inset -8px 0 #09151b61,inset -9px 0 #d4b27333;
-+  mask-image:linear-gradient(#000 18%,transparent 34%,transparent 66%,#000 82%);
-+  animation:lumiere-vane .59s cubic-bezier(.15,.72,.3,1) both;
++.lm-scenery,.lm-wings {position:absolute;inset:0}
++.lm-scenery {
++  background:radial-gradient(ellipse 39% 62%,#071220ed 4%,#0b16239c 38%,#151d2c21 76%,#05121ba3),
++             linear-gradient(0deg,#07142591,transparent 74%),var(--lm-view) center / cover no-repeat;
++  animation:lm-traverse .68s cubic-bezier(.25,.74,.28,.95) both;
 +}
-+.lm-passage::after {rotate:180deg; transform-origin:100% 50%}
++.lm-passage[data-outward=true] .lm-scenery {animation-direction:reverse}
++.lm-wings {display:flex;overflow:hidden}
++.lm-wings svg {width:50%;height:100%;transform-origin:0 50%;overflow:visible;
++  animation:lm-wing .68s linear both}
++.lm-wings svg:first-child {scale:-1 1;transform-origin:0 50%;position:absolute;left:50%}
++.lm-wings svg:last-child {margin-left:50%}
++.lm-passage[data-outward=true] .lm-wings svg {animation-name:lm-return}
++.lm-scribe {stroke-dasharray:1;animation:lm-cast .61s cubic-bezier(.16,.69,.31,1) both}
++.lm-face .lm-relic {
++  display:block;width:8.25%;aspect-ratio:1;position:absolute;left:45.875%;top:0;
++  filter:url("#meridian-line-gilt") drop-shadow(0 0 4px var(--lm-halo));
++  margin-top:5.987%;background:url("./assets/ui/meridian-marks.webp") var(--lm-crest)/415% 415% no-repeat;
++  animation:lm-seat .60s ease-out both;
++}
++@keyframes lm-traverse {from{transform:scale(1.22) translateY(1.4%)}to{transform:scale(1)}}
++@keyframes lm-seat {
++  from{opacity:0;transform:scale(1.7) rotate(-22deg)}
++  33%,55%{opacity:1;transform:none}
++  83%,to{opacity:0;transform:scale(1.19)}
++}
++@keyframes lm-wing {
++  from{transform:translateX(59%) scale(1.39);animation-timing-function:cubic-bezier(.12,.55,.18,1)}
++  35%,48%{transform:none;animation-timing-function:cubic-bezier(.48,.06,.28,1)}
++  to{transform:translateX(90%) scale(1.55)}
++}
++@keyframes lm-return {
++  from{transform:translateX(38%) scale(1.8);animation-timing-function:cubic-bezier(.17,.69,.27,1)}
++  34%,48%{transform:none;animation-timing-function:cubic-bezier(.38,.19,.31,.83)}
++  to{transform:translateX(87%) scale(.8)}
++}
++@keyframes lm-cast {from{stroke-dashoffset:1}38%,51%{stroke-dashoffset:0}to{stroke-dashoffset:-1}}
++
++.lm-passage .lm-face strong {position:absolute;left:0;right:0;top:100%;margin-top:0}
++.lm-passage .lm-face strong::after {width:min(12em,65%)}
++.lm-passage[data-room=home] .lm-face strong {text-shadow:0 2px 4px #050e18,0 0 15px #030813}
++.lm-passage .lm-bridge {opacity:.95}
 +.lm-face {
 +  text-align:center; position:relative;
 +  width:min(74vw,105vh,1220px);
@@ -513,7 +987,7 @@
 +  display:block; margin-top:-.18em; padding-left:.19em;
 +  font:500 clamp(23px,1.84vw,38px)/1.45 var(--font-heading);letter-spacing:.19em;
 +  text-shadow:0 3px 12px #02080b,0 0 20px #ffc57455;
-+  animation:lumiere-inscription .53s ease both;
++  animation:lumiere-inscription .60s ease both;
 +}
 +.lm-face strong::after {
 +  content:""; display:block; height:1px; width:13em; margin:.55em auto 0;
@@ -535,13 +1009,7 @@
 +.lm-face .lm-bezel {animation:lumiere-bezel .59s cubic-bezier(.14,.74,.29,1) both}
 +.lm-face .lm-needle {animation:lumiere-needle .59s cubic-bezier(.17,.75,.29,1) both}
 +.lm-face .lm-bridge {animation:lumiere-bridge .56s cubic-bezier(.12,.74,.36,1) both}
-+.lm-face .lm-device {animation:lumiere-device .59s cubic-bezier(.17,.75,.29,1) both;filter:drop-shadow(0 0 6px var(--lm-halo))}
-+@keyframes lumiere-passage {0%,100%{opacity:0}31%,53%{opacity:1}}
-+@keyframes lumiere-vane {
-+  0%{transform:skewX(-22deg) translateX(-59%)}
-+  35%,50%{transform:skewX(-22deg)}
-+  100%{transform:skewX(-22deg) translateX(-72%)}
-+}
++@keyframes lumiere-passage {0%,100%{opacity:0}28%,47%{opacity:1}}
 +@keyframes lumiere-bezel {
 +  0%{transform:rotate(-45deg) scale(.67)}
 +  39%,60%{transform:rotate(0) scale(1);opacity:1}
@@ -549,7 +1017,6 @@
 +}
 +@keyframes lumiere-needle {from{transform:rotate(132deg)}40%,55%{transform:rotate(0)}to{transform:rotate(-41deg)}}
 +@keyframes lumiere-bridge {from{transform:scaleX(.15);opacity:0}44%,60%{transform:scaleX(1);opacity:1}to{transform:scaleX(1.33);opacity:0}}
-+@keyframes lumiere-device {from{transform:scale(.6);opacity:0}29%,54%{transform:scale(1);opacity:1}to{transform:scale(1.08);opacity:0}}
 +@keyframes lumiere-spark {
 +  0%,23%{transform:translateX(71px);opacity:0}
 +  44%{opacity:.95}
@@ -678,7 +1145,7 @@
  </head>
  <body data-screen="opening">
   <dialog id="opening-movie-dialog" aria-label="オープニング動画"><video id="opening-movie" src="./assets/title/opening.mp4" preload="none" playsinline></video><button id="opening-movie-close" type="button" data-silent-sound>スキップ・タイトルへ戻る</button></dialog>
-@@ -783,6 +1077,7 @@
+@@ -783,6 +1106,7 @@
            <h1 class="home-title-logo">コタマの冒険</h1>
            <span>Dungeon Dawner <i class="city-split" aria-hidden="true"></i> 迷宮都市ルミエール</span>
          </div>
@@ -686,7 +1153,7 @@
          <nav id="home-service-menu" aria-label="ホームの行き先">
            <p class="facility-scene-name">ホーム</p>
            <button data-screen="guild" type="button">ギルド <small>仲間募集・編成</small></button>
-@@ -4553,6 +4848,827 @@
+@@ -4553,6 +4877,1252 @@
  }
  
  </style>
@@ -1511,14 +1978,517 @@
 +}
 +
 +</style>
++<style id="zenith-court">
++/* Keep the existing design and crop only the five additional PC skill portraits. */
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) {
++ :is(body.town-shell[data-training-context="skills"] #training,body[data-screen="home"] #field-inventory-dialog) #progression-panel .training-reference[data-chart]{
++   &[data-hero="assassin"]   {--face:3.25;--fx:47%;--fy:-1%}
++   &[data-hero="gunner"]     {--face:3.13;--fx:50%;--fy:-4%}
++   &[data-hero="highlander"] {--face:3.00;--fx:50%;--fy:6%}
++   &[data-hero="princess"]   {--face:2.70;--fx:50%;--fy:-4%}
++   &[data-hero="reaper"]     {--face:2.80;--fx:49%;--fy:5%}
++ }
++}
++
++</style>
++<style id="nocturne-chart">
++/* Fold-out charts for the PC city menus. All moving parts are printed
++   behind the controls or confined to the margin of the page. */
++@media (min-width:1000px) and (min-height:601px) {
++ body.town-shell:not([data-town-intro]) {
++   & #settings {--nt-stamp:1.891% 94.555%}
++   & #compendium {--nt-stamp:97.391% 2.311%}
++   & #achievements {--nt-stamp:65.558% 63.562%}
++   & #event-gallery {--nt-stamp:1.891% 63.772%}
++   & #save-dialog {--nt-stamp:33.619% 94.555%}
++   & #load-dialog {--nt-stamp:97.496% 63.247%}
++   & :is(#settings,#compendium,#achievements).active .page-heading,
++   & :is(#save-dialog,#load-dialog):not([hidden]) .game-dialog-panel > h2,
++   & #home #event-gallery .folio-records-heading {
++     position:relative;
++     &::after {
++       content:"";position:absolute;inset:auto 0 -5px;height:9px;pointer-events:none;
++       background:
++         linear-gradient(90deg,transparent,#ffe6ac,#edbf73,transparent) 0 50% / 48% 1px no-repeat,
++         linear-gradient(90deg,transparent,#edbf73,#ffe6ac,transparent) 100% 50% / 48% 1px no-repeat,
++         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='124' height='9' viewBox='0 0 124 9' stroke='%23dabb80' fill='none'%3E%3Cpath d='M0 4.5H36L40 2.5H50L53 4.5 50 6.5H40L36 4.5M124 4.5H88L84 2.5H74L71 4.5 74 6.5H84L88 4.5M56 4.5L62 .6 68 4.5 62 8.4Z'/%3E%3Cpath d='M60 4.5L62 3 64 4.5 62 6Z' fill='%23fff3c2'/%3E%3C/svg%3E") center / 124px 9px no-repeat;
++     }
++   }
++   & :is(#settings,#compendium,#achievements).active .page-heading h2,
++   & :is(#save-dialog,#load-dialog):not([hidden]) .game-dialog-panel > h2,
++   & #home #event-gallery .folio-records-heading h2 {
++     &::before {
++       content:"";display:inline-block;vertical-align:middle;width:1.34em;height:1.34em;
++       margin:0 .43em .12em 0;font-size:1em;transform:none;pointer-events:none;
++       border:0;box-shadow:none;filter:url("#meridian-line-gilt");
++       background:url("./assets/ui/meridian-marks.webp") var(--nt-stamp) / 415% 415% no-repeat;
++     }
++   }
++   & :is(#save-dialog,#load-dialog):not([hidden]) .game-dialog-panel > h2 {margin-bottom:.47em;padding-bottom:.4em}
++   & #home #event-gallery:not([hidden]) {
++      inset:16% auto auto 50%;transform:translateX(-50%);width:min(54vw,856px);max-height:70%;
++      padding:clamp(22px,2.4vw,40px);
++      background:radial-gradient(ellipse at right top,#84644c26,transparent 62%),linear-gradient(110deg,#071420fb,#112635f5)!important;
++      box-shadow:0 22px 83px #020814a3,inset 0 0 0 5px #061321,inset 0 0 0 6px #dec4894f;
++      & .folio-records-heading {padding-bottom:.85em}
++      & .folio-records-heading h2 {margin:0;font-size:clamp(22px,1.85vw,35px)}
++      & p {margin:.56em 0 .1em}
++   }
++   & :is(#compendium,#settings,#achievements).active .page-heading {
++     border-bottom-color:#d4b47415;
++     & button.reference-return {
++       color:#f9ebcb !important;background:linear-gradient(90deg,#061728d9,#17253500) !important;
++       border:0!important;border-block:1px solid transparent!important;box-shadow:none!important;gap:.12em;
++       padding-inline:.52em 1em;
++       &::before {content:"";border:none;transform:none;width:1.55em;height:1.55em;
++         background:url("./assets/ui/meridian-marks.webp") 97.496% 63.247% / 415% 415% no-repeat;
++         filter:url("#meridian-line-gilt")}
++       &:is(:hover,:focus-visible) {
++         background:linear-gradient(90deg,#78501eba,#80542025) !important;
++         border-block-color:#fdd787a6!important;color:#fffaf0!important;
++       }
++     }
++   }
++ }
++}
++@media (min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
++ body.town-shell:not([data-town-intro]):not([data-ui-effects=reduced]) {
++   & :is(#settings,#compendium,#achievements).active .page-heading,
++   & :is(#save-dialog,#load-dialog):not([hidden]) .game-dialog-panel > h2,
++   & #home #event-gallery .folio-records-heading {
++     &::after {animation:lumiere-fold-line .46s .04s cubic-bezier(.24,.64,.25,1) backwards}
++   }
++   & :is(#settings,#compendium,#achievements).active .page-heading h2,
++   & :is(#save-dialog,#load-dialog):not([hidden]) .game-dialog-panel > h2,
++   & #home #event-gallery .folio-records-heading h2 {
++     &::before {animation:lumiere-medal .42s cubic-bezier(.25,.62,.27,1) backwards}
++   }
++   & #home #event-gallery:not([hidden]), & #save-dialog:not([hidden]) .game-dialog-panel {
++      mask-image:linear-gradient(118deg,#000 44%,#0000 52%);mask-size:300% 100%;animation:lumiere-folio-open .32s cubic-bezier(.16,.69,.31,1);
++   }
++   & #load-dialog:not([hidden]) .game-dialog-panel {
++      mask-image:linear-gradient(transparent 0%,black 13%,black 87%,transparent 100%);mask-position:center;mask-size:100% 165%;mask-repeat:no-repeat;animation:lumiere-recall .36s cubic-bezier(.16,.69,.31,1);
++   }
++   & #settings-sound:not([hidden]) .settings-player-art {animation:lumiere-record .5s cubic-bezier(.21,.74,.27,1)}
++   & #compendium.active .compendium-details .compendium-feature::after,
++   & #settings.active [data-settings-panel]:not([hidden])::after {
++     content:"";position:absolute;inset:0;pointer-events:none;
++     background:linear-gradient(113deg,transparent 22%,#cca35d24 42%,#ffdfa278 44%,transparent 44.2%),
++                linear-gradient(113deg,transparent 37%,#efdfb07a 37.1%,transparent 37.3%);
++     background-size:270% 100%;opacity:0;
++     animation:lumiere-turn-sheet .43s cubic-bezier(.28,.56,.26,1);
++   }
++   & #compendium.active .compendium-details .compendium-feature, & #settings.active [data-settings-panel]:not([hidden]) {position:relative}
++   & #achievements.active .unlock-badge-records li::before {animation:lumiere-medal .39s .06s backwards}
++ }
++}
++@keyframes lumiere-fold-line {from{transform:scaleX(.03);opacity:0}45%{opacity:1}to{transform:scaleX(1)}}
++@keyframes lumiere-medal {from{opacity:0;transform:rotateY(73deg) scale(1.56)}58%{opacity:1;transform:rotateY(-13deg) scale(.96)}to{transform:none}}
++@keyframes lumiere-folio-open {from{mask-position:88% 0}to{mask-position:0% 0}}
++@keyframes lumiere-recall {from{opacity:.35;mask-size:100% 12%}to{opacity:1;mask-size:100% 165%}}
++@keyframes lumiere-record {from{rotate:-6deg;scale:.78}to{rotate:0deg;scale:1}}
++@keyframes lumiere-turn-sheet {from{background-position:100% 0;opacity:.4}35%{opacity:.91}to{background-position:0 0;opacity:0}}
++/* The gate star is at (931,182) on the 1600 × 900 station painting.
++   Keep it registered to the cover crop when moving to the save ledger. */
++@media (min-width:1000px) and (min-height:601px) {
++  body[data-screen=start-select] #start-select.active {background-position:55% center!important}
++}
++@media (min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:no-preference) {
++  body:not([data-ui-effects=reduced]):is([data-screen=opening],[data-screen=start-select]) {
++    & :is(#opening,#start-select).active {
++      --nt-gate-x:calc(55vw + max(3.1875vw,5.667dvh));
++      --nt-gate-y:calc(50dvh - max(16.75vw,29.778dvh));
++      &::before, &::after {
++        content:""; position:fixed;pointer-events:none;
++        top:var(--nt-gate-y);left:var(--nt-gate-x);translate:-50% -50%;
++        width:max(16vw,28.44dvh);aspect-ratio:1;opacity:0;
++      }
++      &::before {
++        background:radial-gradient(ellipse closest-side,#fff4b4bd, #ffc05969 22%,transparent 84%),
++          linear-gradient(transparent 49.6%, #fff6cf 50%,transparent 50.4%) center/100% 100% no-repeat;
++        mask-image:radial-gradient(ellipse closest-side,#000 10%,transparent);
++        animation:lumiere-first-light .92s .03s ease-out;
++      }
++      &::after {
++        background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-120 -120 240 240' fill='none' stroke='%23ffe2a2'%3E%3Ccircle r='85' stroke-opacity='.65'/%3E%3Ccircle r='90' stroke-dasharray='1 4.89' stroke-width='5'/%3E%3Ccircle r='97' stroke-dasharray='66 10.18'/%3E%3Cpath d='M0-112L5-96 0-82-5-96ZM0 112L5 96 0 82-5 96ZM112 0L96 5 82 0 96-5ZM-112 0L-96 5-82 0-96-5Z' fill='%23ffdc84'/%3E%3C/svg%3E") center/contain no-repeat;
++        animation:lumiere-gate-index .86s ease-out;
++      }
++      & .opening-select-panel, & .opening-panel {position:relative}
++    }
++    & #opening.active:has(#opening-start:is(:hover,:focus-visible))::before {animation:lumiere-key-light 2.6s ease-in-out infinite}
++    & #start-select.active::after {animation-direction:reverse;animation-duration:.68s}
++    & #start-select.active .opening-select-panel header {animation:lumiere-rail .42s ease-out}
++    & #start-select.active .opening-save-card {animation:lumiere-slot .41s cubic-bezier(.16,.78,.3,1) backwards}
++    & #start-select.active .opening-save-card:nth-child(2) {animation-delay:.052s}
++    & #start-select.active .opening-save-card:nth-child(3) {animation-delay:.104s}
++  }
++}
++@keyframes lumiere-first-light {0%{opacity:0;scale:.25}33%{opacity:.95;scale:1.45 1}to{opacity:0;scale:2 1.3}}
++@keyframes lumiere-key-light {0%,100%{opacity:.26;scale:1.25}50%{opacity:.74;scale:1.75 1.15}}
++@keyframes lumiere-gate-index {
++  from{opacity:0;transform:skewY(-17deg) scale(.25) rotate(-40deg)}
++  36%{opacity:.78;transform:skewY(-17deg) scale(.68) rotate(-4deg)}
++  to{opacity:0;transform:skewY(-17deg) scale(1.2) rotate(12deg)}
++}
++@keyframes lumiere-rail {from{mask-size:270% 100%;mask-position:100% 0;mask-image:linear-gradient(90deg,#000 36%,transparent 62%)}to{mask-size:270% 100%;mask-position:0 0;mask-image:linear-gradient(90deg,#000 36%,transparent 62%)}}
++@keyframes lumiere-slot {from{opacity:.25;translate:2.4% 0}to{opacity:1;translate:0 0}}
++</style>
++<style id="nocturne-observatory">
++.studio-environment,.studio-instrument {display:none}
++.studio-instrument,.studio-instrument * {pointer-events:none!important}
++/* Only the PC party and city skills views opt in. The ring is a decorative
++   overlay, never an input surface. No animation owns a button's hit area. */
++@media (min-width:900px) and (min-height:540px) and (orientation:landscape) and (prefers-reduced-motion:no-preference){
++ body:not([data-ui-effects=reduced]) {
++   & > .game:has(>.studio-environment) {isolation:isolate}
++   & > .game > .studio-environment {display:block;position:fixed;inset:0;z-index:-1;pointer-events:none}
++   & #formation.active #selected-party[data-studio] {
++     & .character-art>img,& .fg-detail {animation:none!important}
++     & .character-art::before {animation-delay:var(--studio-phase,0s)!important}
++     & .character-art[data-studio-landing]::before {
++       animation:fg-orrery 170s linear infinite, studio-land .63s linear!important;
++       animation-delay:var(--studio-phase,0s),0s!important;
++     }
++     & .character-art>.studio-instrument {z-index:-1}
++   }
++   & #progression-panel .training-reference[data-chart][data-studio] {
++     & .meridian-scale {animation-delay:var(--studio-phase,0s)!important}
++     & .training-ref-detail-scroll, & .training-ref-detail header h3 {animation:none!important}
++   }
++   & .studio-instrument {
++     display:block;position:absolute;isolation:isolate;
++     aspect-ratio:1;z-index:0;left:50%;top:48%;translate:-50% -50%;border-radius:50%;
++     color:#f3d695;mix-blend-mode:screen;
++     background:radial-gradient(closest-side,#face740e,#a5e8fd0b 60%,#ffbf5721 86%,transparent 100%);
++     &.studio-flight {position:fixed;z-index:30;top:0;left:0;translate:none;transform-origin:50% 50%}
++     &>i {position:absolute;display:block;border-radius:50%}
++     & .studio-index{
++       inset:1.5%;
++       background:repeating-conic-gradient(#fff1c4 0deg .56deg,transparent .56deg 15deg),
++                  repeating-conic-gradient(#deb9749e 0deg .26deg,transparent .26deg 3deg);
++       mask-image:radial-gradient(closest-side,transparent 95%,#000 96% 98%,transparent 99%);
++     }
++     & .studio-wheel{
++       inset:0;opacity:.76;background-position:center;background-size:contain;background-repeat:no-repeat;
++       filter:url(#meridian-line-gilt)
++     }
++     & .studio-limb{
++       inset:7%;border:1px solid #fee6b2b3;
++       background:conic-gradient(from 52deg,transparent 61%,#baeeff08 80%,#dcf8ff42 99.85%,#fef1bb 100%);
++       box-shadow:inset 0 0 15px #eeb95942,0 0 15px #fea72c20
++     }
++     & .studio-limb::after, & .studio-limb::before {
++       content:"";display:block;position:absolute;top:0;left:50%;translate:-50% -50%;rotate:52deg;
++       transform-origin:50% 50%;border-radius:50%;background:#f9e7b9;width:1.55%;aspect-ratio:1;
++       box-shadow:0 0 3px #ffe5ae,0 0 9px 4px #fab43b9c,0 0 22px 6px #f7a6434d
++     }
++     & .studio-limb::after {height:16%;width:.4%;rotate:0deg;box-shadow:none;background:linear-gradient(transparent,#fff4b5,transparent)}
++     & .studio-arc{inset:13%;border:1px solid #fbd39585;clip-path:polygon(0 0,100% 0,100% 42%,0 24%)}
++     & .studio-arc::before{position:absolute;content:"";width:3.6%;aspect-ratio:1;left:50%;translate:-50% -50%;rotate:45deg;background:#fde3a5;border:2px solid #635032}
++   }
++ }
++}
++
++@keyframes studio-land {from,65%{opacity:0}to{opacity:.74}}
++
++</style>
++<style id="nocturne-stage">
++/* PC conversations share a single scene and a single native dialog. */
++#npc-talk-dialog .nt-rule,#npc-talk-dialog .nt-seal{display:none}
++@media(min-width:1000px) and (min-height:601px) and (prefers-reduced-motion:no-preference){
++  body.town-shell:not([data-town-intro],[data-ui-effects=reduced],[data-screen=training][data-training-context=skills]){
++    --nt-ease:cubic-bezier(.18,.74,.19,1);
++    --nt-ink:linear-gradient(98deg,#000 36%,#0009 49%,transparent 63%);
++    --nt-star:polygon(50% 0,58% 39%,100% 50%,58% 61%,50% 100%,42% 61%,0 50%,42% 39%);
++
++    /* Push into the existing painted surface, never into its controls.
++       The natural image always overscans, no extra scene layer is needed. */
++    & :is(#guild,#inn,#shop.shop-shelf-ui,#training).active::before,
++    & #town.active .town-street-backdrop {
++      transform-origin:66% 44%;
++      transition:scale .48s var(--nt-ease);
++    }
++    &:has(#npc-talk-dialog[open]) :is(#guild,#inn,#shop.shop-shelf-ui,#training).active::before,
++    &:has(#npc-talk-dialog[open]) #town.active .town-street-backdrop {
++      scale:1.028;
++      transition-duration:.66s;
++    }
++    & #npc-talk-dialog[open] {
++      /* The portrait rests at translateY(7%). Preserve that baseline through
++         the whole move instead of snapping back after the arrival. */
++      & .npc-talk-face {animation:nt-portrait .46s var(--nt-ease) both!important}
++      &::backdrop {
++        animation:nt-light .51s var(--nt-ease) both!important;
++      }
++      /* Only the engraved edge draws. Text and hit areas are always ready,
++         including when a line is completed during the very first frame. */
++      & .npc-talk-body>div {
++        animation:none!important;
++        mask-image:none!important;
++        &::before {animation:none!important}
++        &::after {animation:nt-inlay .48s var(--nt-ease) both!important}
++        & .npc-talk-facility::before {animation:nt-rose .48s var(--nt-ease) both!important}
++        & .nt-rule {
++          display:block;position:absolute;inset:0 16px auto;height:1px;
++          pointer-events:none;isolation:isolate;
++          animation:nt-rule .62s ease-out both;
++          &::before,&::after {
++            content:"";position:absolute;top:-11px;height:23px;width:50%;
++            background:
++              radial-gradient(ellipse 19px 3px at calc(100% - 11px) 50%,#fffce0,#ffca71ad 44%,transparent),
++              radial-gradient(ellipse 62px 11px at calc(100% - 11px) 50%,#f6b35c7d,transparent),
++              linear-gradient(90deg,transparent 10%,#d9b274 71%,#fff8cc) left center/calc(100% - 11px) 1px no-repeat,
++              linear-gradient(90deg,transparent 56%,#e7c583ab 85%,transparent 96%) left 7px/calc(100% - 14px) 1px no-repeat;
++            mask-image:linear-gradient(90deg,#000 calc(100% - 12px),transparent);
++            transform-origin:left center;
++            animation:nt-run .62s var(--nt-ease) both;
++          }
++          &::before {left:50%}
++          &::after {left:50%;scale:-1 1}
++        }
++      }
++
++      /* Unfold the enamel within fixed targets so immediate clicks work. */
++      & .reply-tray:not(:empty) {
++        grid-auto-rows:1fr;
++        & button[data-answer] {
++          animation:nt-enamel .245s var(--nt-ease) backwards!important;
++          &+button {animation-delay:44ms!important}
++          &::after {animation:nt-insignia .365s var(--nt-ease) backwards!important}
++        }
++        &::before,&::after {
++          position:absolute;content:"";pointer-events:none;top:50%;justify-self:center;
++        }
++        &::before {
++          width:64%;height:1px;
++          background:linear-gradient(90deg,transparent,#d8b47e 32%,#f9e5ad 43%,transparent 47% 53%,#f9e5ad 57%,#d8b47e 68%,transparent);
++          transform-origin:center;
++          animation:nt-open .42s var(--nt-ease) both;
++        }
++        &::after {
++          width:24px;height:13px;translate:0 -50%;clip-path:var(--nt-star);
++          background:#fff3c1;
++          animation:nt-insignia .35s var(--nt-ease) backwards;
++        }
++      }
++      & .nt-seal {
++        display:block;position:absolute;inset:0 auto auto 0;z-index:3;pointer-events:none;
++        width:0;height:0;filter:drop-shadow(0 0 4px #f7b655);
++        animation:nt-transfer .42s cubic-bezier(.34,.02,.23,1) both;
++        &::before,&::after {content:"";position:absolute;pointer-events:none}
++        &::before {
++          width:71px;height:2px;right:0;top:-1px;
++          background:linear-gradient(90deg,transparent,#eed39b9c 65%,#fff9d5);
++          transform-origin:right center;
++          animation:nt-trail .42s ease-out both;
++        }
++        &::after {
++          width:28px;height:23px;left:-14px;top:-11.5px;
++          clip-path:var(--nt-star);background:#fff5c3;
++        }
++      }
++      & .talk-history li.from-player[data-mark]::after {
++        content:"";pointer-events:none;position:absolute;top:50%;left:1.975em;
++        translate:-50% -50%;width:1.85em;aspect-ratio:1;
++        border-radius:50%;border:1px solid #ffe6a4;
++        box-shadow:0 0 11px #ffb95599,inset 0 0 7px #fff2b097;
++        animation:nt-impress .32s .30s ease-out both;
++      }
++      &[data-scenery] .nt-seal{visibility:hidden}
++    }
++    /* On native close, reveal only the live room. The portrait is never
++       duplicated and the navigation remains stationary and usable. */
++    &:not(:has(dialog[open])) .screen.active[data-nt-return] {
++      & :is(.facility-npc-art,.workshop-smith-art,.shop-merchant-art,.association-elder,.town-street-people){
++        animation:nt-rest .34s var(--nt-ease) both;
++      }
++      & :is(.facility-greeting-line,.shop-greeting-line,.workshop-greeting-line,.town-street-line) {
++        animation:nt-rest .26s var(--nt-ease) both;
++      }
++      & :is(#town-service-menu,#guild-service-menu,#shop-service-menu,#workshop-service-menu,#inn-service-menu,.town-room-actions){
++        animation:nt-return .36s var(--nt-ease) both;
++      }
++    }
++  }
++}
++@keyframes nt-portrait {
++  from {translate:min(5.8vw,85px) 7%;opacity:.77}
++  to {translate:0 7%;opacity:1}
++}
++@keyframes nt-light {
++  from {opacity:.52}
++  to {opacity:1}
++}
++@keyframes nt-inlay {
++  from {opacity:.28;filter:brightness(1.9)}
++  68% {opacity:1;filter:brightness(1.32)}
++  to {opacity:var(--tint);filter:brightness(1)}
++}
++@keyframes nt-rose {
++  from {opacity:.35;translate:0 3px;filter:brightness(1.8)}
++  50% {filter:brightness(1.5)}
++}
++@keyframes nt-rule {
++  0%,100% {opacity:0}
++  14%,68% {opacity:1}
++}
++@keyframes nt-run {from {transform:scaleX(.015)} to {transform:scaleX(1)}}
++@keyframes nt-open {from {scale:0 1} to{scale:1 1}}
++@keyframes nt-enamel {
++  from {mask-image:var(--nt-ink);mask-size:290% 100%;mask-position:90% 0;mask-repeat:no-repeat}
++  to {mask-image:var(--nt-ink);mask-size:290% 100%;mask-position:0 0;mask-repeat:no-repeat}
++}
++@keyframes nt-insignia {from{opacity:.28;rotate:-23deg} to{opacity:1;rotate:0deg}}
++@keyframes nt-transfer {
++  0% {offset-distance:0%;opacity:1}
++  83% {opacity:1}
++  100% {offset-distance:100%;opacity:0}
++}
++@keyframes nt-trail {0%,100%{scale:0 1}45%{scale:1 1}}
++@keyframes nt-impress {from{scale:.68;opacity:0}35%{opacity:.95}to{opacity:0;scale:1.44}}
++@keyframes nt-rest {from{opacity:.66}to{opacity:1}}
++@keyframes nt-return {
++ from{mask-image:linear-gradient(110deg,#000 39%,#0004 60%);mask-size:250% 100%;mask-position:100% 0}
++ to{mask-image:linear-gradient(110deg,#000 39%,#0004 60%);mask-size:250% 100%;mask-position:0% 0}
++}
++</style>
++<style id="service-folio">
++/* The brass mechanism is visual only. The underlying form owns all input. */
++.service-folio, .service-folio *, .service-portrait {
++  pointer-events:none !important;
++  user-select:none;
++}
++.service-folio, .service-portrait {
++  position:absolute !important;
++  display:block !important;
++  inset:auto;
++  margin:0 !important;
++  padding:0 !important;
++  max-width:none !important;
++  max-height:none !important;
++  border:0 !important;
++  z-index:8 !important;
++  transform-origin:0 0;
++}
++.service-folio {
++  isolation:isolate;
++  overflow:hidden;
++  color:#ffe1a4;
++}
++.service-folio > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
++.service-folio .sf-main { filter:drop-shadow(0 1px 3px #120802bc) drop-shadow(0 0 6px var(--sf-glow)); }
++.service-folio .sf-gleam { filter:drop-shadow(0 0 5px var(--sf-glow)); }
++.service-portrait { object-fit:contain; z-index:7 !important; }
++@media (min-width:1000px) and (min-height:601px) {
++  body.town-shell[data-screen=inn]:not([data-town-intro]) #inn-storage-dialog[open] {
++    background:
++      linear-gradient(90deg,transparent,#ffde9d,transparent) 50% 0 / 68% 1px no-repeat,
++      radial-gradient(ellipse at 90% -10%,#50496c98,transparent 58%),
++      linear-gradient(141deg,#182939f7,#101b2bf7 58%,#101522fa) !important;
++    border-color:#efcc8db5 !important;
++    box-shadow:0 12px 56px #020711bd,inset 0 0 0 4px #08121a,inset 0 0 0 5px #b8915766,inset 0 0 32px #854b2824 !important;
++    & #inn-storage-title { display:flex; align-items:center; justify-content:space-between; }
++    & .sf-key { width:clamp(96px,10vw,144px); height:auto; overflow:visible; }
++    & .storage-summary {
++      font:500 clamp(13px,1.05vw,17px)/1.5 var(--room-body);
++      letter-spacing:.06em;
++      color:#f5e4cc;
++    }
++    & .storage-tabs button[aria-pressed=true] {
++      background:radial-gradient(ellipse at 50% 115%,#be8e559c,transparent 76%),linear-gradient(0deg,#544334,#262633) !important;
++      color:#ffebb7 !important;
++      border-color:#ddb879 !important;
++    }
++  }
++}
++@media (max-width:999px), (max-height:600px) { #inn-storage-dialog .sf-key { display:none; } }
++</style>
  </body>
  </html>
  
 --- a/npc-portraits.js
 +++ b/npc-portraits.js
-@@ -89,19 +89,23 @@
+@@ -76,6 +76,7 @@
+   document.addEventListener("DOMContentLoaded",()=>{
+     const d=dialog();
+     if(!d)return;
++    stageConversation(d);
+     d.querySelector(".scene-hide").addEventListener("click",()=>showSceneOnly(true));
+     d.querySelector(".scene-return").addEventListener("click",()=>showSceneOnly(false));
+     const history=d.querySelector(".talk-history");
+@@ -88,20 +89,93 @@
+       if(d.open && followHistory) history.scrollTop=history.scrollHeight;
      }).observe(history);
    });
++  const stageDesktop=matchMedia("(min-width:1000px) and (min-height:601px)");
++  const stageMotion=()=>stageDesktop.matches && !reducedUiEffects()
++    && document.body.matches(".town-shell:not([data-town-intro]):not([data-screen=training][data-training-context=skills])");
++  function stageConversation(d){
++    // Only decorate the existing reading rail. Never retain a copy of its text,
++    // image or controls while the next line or the room is already interactive.
++    const trim=document.createElement("span");
++    trim.className="nt-rule";
++    trim.setAttribute("aria-hidden","true");
++    d.querySelector(".npc-talk-body>div").append(trim);
++    let room=null,returning=null,timer;
++    new MutationObserver(()=>{
++      clearTimeout(timer);
++      returning?.removeAttribute("data-nt-return");
++      returning=null;
++      d.querySelector(".nt-seal")?.remove();
++      if(d.open){
++        room=stageMotion()?document.querySelector(".game main .screen.active"):null;
++        if(room){
++          // The generic panel wipe would also mask text and the advance key.
++          for(const a of trim.parentElement.getAnimations())if(a.id==="lumiere-rule")a.cancel();
++        }
++        return;
++      }
++      // An open-attribute observer runs before the next paint even on Esc.
++      // Native close, focus restoration and scripted completions never wait.
++      if(!room)return;
++      // Do not leave a previous speaker on screen while another room loads.
++      d.querySelector(".npc-talk-face").removeAttribute("src");
++      if(!room.matches(".active") || !stageMotion())return;
++      returning=room;
++      room=null;
++      returning.setAttribute("data-nt-return","");
++      timer=setTimeout(()=>{
++        returning?.removeAttribute("data-nt-return");
++        returning=null;
++      },620);
++    }).observe(d,{attributes:true,attributeFilter:["open"]});
++  }
++  function answerSeal(d,index){
++    if(!CSS.supports("offset-path",'path("M0 0L1 1")'))return null;
++    const button=d.querySelector('[data-answer="'+index+'"]');
++    if(!button || d.hasAttribute("data-scenery")) return null;
++    const b=button.getBoundingClientRect(),root=d.getBoundingClientRect();
++    const badge=getComputedStyle(button,"::after");
++    return {x:b.left-root.left+parseFloat(badge.left)+parseFloat(badge.width)/2,
++      y:b.top-root.top+b.height/2};
++  }
++  function conveySeal(d,from){
++    const row=d.querySelector(".talk-history > li.from-player:last-child[data-mark]");
++    if(!row || !row.offsetParent)return;
++    // Use the unanimated layout destination. The transcript independently scrolls
++    // into position, so a fast key press cannot redirect the trace off screen.
++    const log=row.offsetParent,r=log.getBoundingClientRect(),root=d.getBoundingClientRect();
++    const icon=getComputedStyle(row,"::before");
++    const x=r.left-root.left+row.offsetLeft+parseFloat(icon.left)+parseFloat(icon.width)/2;
++    const y=r.top-root.top+row.offsetTop-log.scrollTop+row.offsetHeight/2;
++    if(!Number.isFinite(x+y+from.x+from.y))return;
++    // Bow the trace around the transcript, always behind the live text.
++    const bend=Math.min(root.width*.59,r.right-root.left+134);
++    const spark=document.createElement("span");
++    spark.setAttribute("aria-hidden","true");
++    spark.className="nt-seal";
++    spark.style.offsetPath='path("M '+from.x+' '+from.y+' C '+bend+' '+from.y+' '+bend+' '+y+' '+x+' '+y+'")';
++    spark.addEventListener("animationend",e=>{if(!e.pseudoElement)spark.remove();});
++    spark.addEventListener("animationcancel",()=>spark.remove());
++    d.append(spark);
++  }
++
    // Ephemeral conversation history. Choices never write to the save, shop or story ledger.
 -  const tales={"smith":[{"prompt":"俺が金槌を振ると、隣から一拍遅れてカンッて返ってくるんだ。何だと思う？","options":[["やまびこ？","はっはっは、街のど真ん中でか！　隣のちびがな、木のさじで鍋を叩いてるんだ。"],["弟子ができた？","おう、今年で三つだ！　金槌は木のさじ、金床はおふくろさんの鍋ときた。"]],"lead":"しーっ、ちょいと耳を貸しな。うちにゃ、もう一人、腕のいい鍛冶屋がいてな。"},{"prompt":"ちょうどひと息入れようと思ってたんだ。あったかいのと冷たいの、どっちがいい？","options":[["あったかいの","ほい、豆のスープだ！　よーく冷ませよ。俺は今、舌をやけどしたとこだ。"],["冷たいの","そこの水筒だ。井戸で冷やしといたぞ。重い荷物を背負ってりゃ、喉も渇くよな！"]],"lead":"おおい、こっちこっち！　今ちょうど、いいものを用意したんだ。"},{"lead":"おい、いい音だろ？　さっきからずっと、こいつとにらめっこよ。","prompt":"この釘一本、何に使うと思う？","options":[["大きな船を造る？","いいなあ、いつかやろうぜ！　手始めに今日は、うちの椅子の脚だ。座るたびに出航しやがる！"],["椅子の修理かな","大当たり！　がたつくもんだから、ずっと片脚浮かせて飯食ってた。おかげで腹筋は立派になったよ！"]]},{"lead":"そうだ、あんたに聞いておきたかったんだ！　工房の看板、そろそろ新しくしようと思ってな。","prompt":"俺の顔と、金槌を構えた俺。どっちがいい？","options":[["どっちも店主じゃないか","わははっ、ばれたか！　金槌だけにすると、裏の大工とおんなじ看板になっちまうんだよ。"],["笑っているところがいい","そいつはいい！　雨の日でもあそこにゃ陽が差してるってな。よし、描いてもらう間、くすぐってくれ！"]]}],"miruka":[{"prompt":"一日だけ店番を頼むなら、猫とフクロウ、どちらがよいかの？","options":[["猫に任せよう","客の膝で寝るぞ、あやつは。……そうか、客が帰れぬ！　なかなかの商才じゃ。",2],["フクロウにしよう","値切られるたびに「ほう？」と聞き返すのじゃな。ふむ、わらわも使おう。",1]],"lead":"お主、ちいと知恵を貸さぬか。明日は仕入れで店を空けるのじゃ。","pose":3},{"prompt":"迷宮の奥に宝箱がひとつ。お主なら、何が入っておるとうれしい？","options":[["ぎっしり詰まった金貨","よし、その時はうちの店を通り過ぎぬようにの。わらわが表で旗を振っておこう！",1],["次の宝のありかを示す地図","ひと箱では足りぬと申すか。ふふっ、わらわより欲張りな者がここにおったわ。",2]],"lead":"ほう、その袋……まだずいぶんと余裕があるようじゃの。","pose":3},{"lead":"おや、気づいたか。あの秤は、先代の頃からここにあるのじゃ。","prompt":"昔、わらわがあれで量って、こっぴどく叱られたものがある。さて、何じゃろう？","options":[["金貨の重さ？","金貨ならよい。載せたのは、わらわじゃ。釣り合うまで豆を積めば、夕飯に何杯食えるかと思うての。",3],["ミルカ自身？","……お主、どこで聞いた？　片方の皿に乗るとな、もう片方に積んだ豆が、こう、ぱぁっと……。",2]],"pose":1},{"lead":"お主、袖を出せ。……ほれ、ここの縫い目、もうほどけかけておるぞ。","prompt":"針も糸もある。そこへ座るがよい。糸は紺と金、どちらにするかの？","options":[["目立たない紺で","うむ。商いも繕い物も、裏を見れば腕がわかるものじゃ。……ほれ、どちらが表かわからぬじゃろ？",0],["せっかくだから金で","任せておけ。星をひとつ刺してやろう。ふふ、これでお主も、うちの看板を背負う仲じゃな。",1]],"pose":3}],"noel":[{"lead":"……あのね。今朝、枕元に目覚ましが三つも並んでたの。","prompt":"チリリッ、カチン！　……『四つです』だって。ねぇ、ひとつ、もらってくれない？","options":[["ひとつ借りようかな","あ、トキが首振ってる。……『お客様には、私が起こしに行きます』。きみ、ほんと働くねぇ。"],["四つ目はどこに？","……え。トキ、自分を数えてたの？　それは……貸せないなぁ。わたしが起きられなくなるもん。"]]},{"lead":"……ちょっと、声、落として。今ね、トキがやっと眠ったとこ。","prompt":"あ、片目だけ開けた。……今のうちに、何かしてあげよっか。","options":[["小さな毛布を掛けよう","……ふふ。羽の先まで、ぴしっと畳み直してる。寝てるときまで几帳面なんだから。"],["代わりに帳場に立とう","……チリ、って。『二人なら任せます』だって。うん……今日はわたし、起きてるよ。"]]},{"lead":"……トキ。鍵、ひとつ多くない？　あれ……それ、わたしの部屋の。","prompt":"キリ、チリン。……『本日のお仕事はおしまいです』。ねえ、もう少しここにいちゃ、だめかなぁ。","options":[["一緒に休憩しよう","……じゃ、半分こしよ。トキが焼いたビスケット。大きいほうがきみの……あ、きっちり同じだ。"],["トキの言うとおりだよ","……ふたりがかりは、ずるいよ。じゃあ、おやすみ……。トキ、明日はわたしが起こす番ね。"]]},{"lead":"……あのね。夜中、廊下をとことこ歩く音がしても、怖がらないでね。","prompt":"トキ、何してると思う？　あんなに小さな足で、毎晩、全部屋を回るんだよ。","options":[["見回り？","うん……扉の前で、靴をそろえてくれてるの。朝、迷わず一歩めを出せるように、だって。"],["眠れないのかな","……ふふ。そう思って、子守唄を歌ったらね……。朝、廊下で毛布にくるまってた。わたしが。"]]}]};
 +  const tales={"smith":[{"prompt":"俺が金槌を振ると、隣から一拍遅れてカンッて返ってくるんだ。何だと思う？","marks":["echo","group"],"options":[["やまびこ？","はっはっは、街のど真ん中でか！　隣のちびがな、木のさじで鍋を叩いてるんだ。"],["弟子ができた？","おう、今年で三つだ！　金槌は木のさじ、金床はおふくろさんの鍋ときた。"]],"lead":"しーっ、ちょいと耳を貸しな。うちにゃ、もう一人、腕のいい鍛冶屋がいてな。"},{"prompt":"ちょうどひと息入れようと思ってたんだ。あったかいのと冷たいの、どっちがいい？","marks":["fire","ice"],"options":[["あったかいの","ほい、豆のスープだ！　よーく冷ませよ。俺は今、舌をやけどしたとこだ。"],["冷たいの","そこの水筒だ。井戸で冷やしといたぞ。重い荷物を背負ってりゃ、喉も渇くよな！"]],"lead":"おおい、こっちこっち！　今ちょうど、いいものを用意したんだ。"},{"lead":"おい、いい音だろ？　さっきからずっと、こいつとにらめっこよ。","prompt":"この釘一本、何に使うと思う？","marks":["anchor","anvil"],"options":[["大きな船を造る？","いいなあ、いつかやろうぜ！　手始めに今日は、うちの椅子の脚だ。座るたびに出航しやがる！"],["椅子の修理かな","大当たり！　がたつくもんだから、ずっと片脚浮かせて飯食ってた。おかげで腹筋は立派になったよ！"]]},{"lead":"そうだ、あんたに聞いておきたかったんだ！　工房の看板、そろそろ新しくしようと思ってな。","prompt":"俺の顔と、金槌を構えた俺。どっちがいい？","marks":["group","speech"],"options":[["どっちも店主じゃないか","わははっ、ばれたか！　金槌だけにすると、裏の大工とおんなじ看板になっちまうんだよ。"],["笑っているところがいい","そいつはいい！　雨の日でもあそこにゃ陽が差してるってな。よし、描いてもらう間、くすぐってくれ！"]]}],"miruka":[{"prompt":"一日だけ店番を頼むなら、猫とフクロウ、どちらがよいかの？","marks":["cat","owl"],"options":[["猫に任せよう","客の膝で寝るぞ、あやつは。……そうか、客が帰れぬ！　なかなかの商才じゃ。",2],["フクロウにしよう","値切られるたびに「ほう？」と聞き返すのじゃな。ふむ、わらわも使おう。",1]],"lead":"お主、ちいと知恵を貸さぬか。明日は仕入れで店を空けるのじゃ。","pose":3},{"prompt":"迷宮の奥に宝箱がひとつ。お主なら、何が入っておるとうれしい？","marks":["purse","chart"],"options":[["ぎっしり詰まった金貨","よし、その時はうちの店を通り過ぎぬようにの。わらわが表で旗を振っておこう！",1],["次の宝のありかを示す地図","ひと箱では足りぬと申すか。ふふっ、わらわより欲張りな者がここにおったわ。",2]],"lead":"ほう、その袋……まだずいぶんと余裕があるようじゃの。","pose":3},{"lead":"おや、気づいたか。あの秤は、先代の頃からここにあるのじゃ。","prompt":"昔、わらわがあれで量って、こっぴどく叱られたものがある。さて、何じゃろう？","marks":["purse","crystal"],"options":[["金貨の重さ？","金貨ならよい。載せたのは、わらわじゃ。釣り合うまで豆を積めば、夕飯に何杯食えるかと思うての。",3],["ミルカ自身？","……お主、どこで聞いた？　片方の皿に乗るとな、もう片方に積んだ豆が、こう、ぱぁっと……。",2]],"pose":1},{"lead":"お主、袖を出せ。……ほれ、ここの縫い目、もうほどけかけておるぞ。","prompt":"針も糸もある。そこへ座るがよい。糸は紺と金、どちらにするかの？","marks":["blue","gold"],"options":[["目立たない紺で","うむ。商いも繕い物も、裏を見れば腕がわかるものじゃ。……ほれ、どちらが表かわからぬじゃろ？",0],["せっかくだから金で","任せておけ。星をひとつ刺してやろう。ふふ、これでお主も、うちの看板を背負う仲じゃな。",1]],"pose":3}],"noel":[{"lead":"……あのね。今朝、枕元に目覚ましが三つも並んでたの。","prompt":"チリリッ、カチン！　……『四つです』だって。ねぇ、ひとつ、もらってくれない？","marks":["clock","telescope"],"options":[["ひとつ借りようかな","あ、トキが首振ってる。……『お客様には、私が起こしに行きます』。きみ、ほんと働くねぇ。"],["四つ目はどこに？","……え。トキ、自分を数えてたの？　それは……貸せないなぁ。わたしが起きられなくなるもん。"]]},{"lead":"……ちょっと、声、落として。今ね、トキがやっと眠ったとこ。","prompt":"あ、片目だけ開けた。……今のうちに、何かしてあげよっか。","marks":["moon","letter"],"options":[["小さな毛布を掛けよう","……ふふ。羽の先まで、ぴしっと畳み直してる。寝てるときまで几帳面なんだから。"],["代わりに帳場に立とう","……チリ、って。『二人なら任せます』だって。うん……今日はわたし、起きてるよ。"]]},{"lead":"……トキ。鍵、ひとつ多くない？　あれ……それ、わたしの部屋の。","prompt":"キリ、チリン。……『本日のお仕事はおしまいです』。ねえ、もう少しここにいちゃ、だめかなぁ。","marks":["moon","owl"],"options":[["一緒に休憩しよう","……じゃ、半分こしよ。トキが焼いたビスケット。大きいほうがきみの……あ、きっちり同じだ。"],["トキの言うとおりだよ","……ふたりがかりは、ずるいよ。じゃあ、おやすみ……。トキ、明日はわたしが起こす番ね。"]]},{"lead":"……あのね。夜中、廊下をとことこ歩く音がしても、怖がらないでね。","prompt":"トキ、何してると思う？　あんなに小さな足で、毎晩、全部屋を回るんだよ。","marks":["telescope","moon"],"options":[["見回り？","うん……扉の前で、靴をそろえてくれてるの。朝、迷わず一歩めを出せるように、だって。"],["眠れないのかな","……ふふ。そう思って、子守唄を歌ったらね……。朝、廊下で毛布にくるまってた。わたしが。"]]}]};
@@ -1545,7 +2515,7 @@
      d.querySelector(".reply-tray").replaceChildren();
      d.querySelector("[data-npc-next]").hidden=false;
      pendingChoices=null;thread=null;currentLine=currentName="";
-@@ -111,11 +115,13 @@
+@@ -111,11 +185,13 @@
      lastControl=null;
      delete d.dataset.chime;
    }
@@ -1560,7 +2530,7 @@
      const who=document.createElement("strong");
      who.textContent=speaker;
      const words=document.createElement("span");
-@@ -123,8 +129,11 @@
+@@ -123,8 +199,11 @@
      row.append(who,words);history.append(row);
      followHistory=true;
      history.scrollTop=history.scrollHeight;
@@ -1574,16 +2544,20 @@
        history.getAnimations({subtree:true}).filter(a=>a.id==="lumiere-log").forEach(a=>a.cancel());
        for(const piece of history.children){
          piece.animate([{translate:"0 "+offset+"px"},{translate:"0 0"}],
-@@ -140,7 +149,7 @@
+@@ -138,9 +217,11 @@
+     if(!chosen)return;
+     pendingChoices=null;
      const d=dialog();
++    const seal=stageMotion() ? answerSeal(d,i) : null;
      d.querySelector(".reply-tray").replaceChildren();
      delete d.dataset.choosing;
 -    remember();remember("コタマ",chosen[0],true);
 +    remember();remember("コタマ",chosen[0],true,thread[step].marks?.[i]);
++    if(seal) conveySeal(d,seal);
      thread.push({text:chosen[1],mood:"happy",pose:chosen[2]});
      step++;paint();
      d.querySelector("[data-npc-next]").focus({preventScroll:true});
-@@ -157,6 +166,12 @@
+@@ -157,6 +238,12 @@
        pendingChoices.forEach(([label],i)=>{
          const b=document.createElement("button");b.type="button";b.dataset.answer=String(i);
          b.textContent=label;b.onclick=()=>choose(i);
@@ -1596,6 +2570,17 @@
          tray.append(b);
        });
        d.dataset.choosing="true";
+@@ -222,7 +309,9 @@
+     const next=d.querySelector("[data-npc-next]");next.textContent="▼";next.setAttribute("aria-label",step===(sequence?.length??thread?.length??actor.lines.length)-1?"会話を終える":"次へ");
+     d.querySelectorAll("[data-npc-select]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.npcSelect===active)));
+     offer(page,typing);
+-    setFacility(active,face.expression);
++    // The room figure is fully hidden. Keep its resting illustration ready
++    // instead of requesting the last speaking pose behind the native dialog.
++    if(!stageMotion()) setFacility(active,face.expression);
+   }
+   function open(id, pages=null, done=null) {
+     const d=dialog(), face=resolve(id);
 --- a/script.js
 +++ b/script.js
 @@ -540,6 +540,14 @@
@@ -2062,11 +3047,23 @@
   return "neutral";
  }
  function skillIconMarkup(charId,entry){
-+ if(entry&&state.screen==="home")return meridianGlyph(entry);
++ if(entry&&state.screen==="home")return meridianGlyph(entry,charId);
   if(!entry)return "";
   const tree=skillTreeDefinitions[charId];
   const nodes=treeNodes(charId);
-@@ -2136,6 +2417,8 @@
+@@ -1969,6 +2250,11 @@
+     if(charId==="knight")return [{label:"防御力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
+     if(charId==="mage")return [{label:"SP攻撃力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
+     if(charId==="warrior"||charId==="samurai")return [{label:"基礎能力補正",before:pct(level*.02),after:pct(nextLevel*.02)}];
++    // City training: stat passives use treeStatBonus's 2%, not the 3% skill damage bonus.
++    if(node.effect==="stats" && (state.screen==="training" || state.screen==="home")){
++      const label=node.stat==="attack"?"攻撃力補正":node.stat==="mage"?"SP攻撃力補正":"基礎能力補正";
++      return [{label,before:pct(level*.02),after:pct(nextLevel*.02)}];
++    }
+   }
+   if(charId==="kotama"&&node.id==="kotama-shock-spark")return [{label:"SP攻撃の基礎倍率",before:pct(.60+.10*level),after:pct(.60+.10*nextLevel)}];
+   if(charId==="kotama"&&node.id==="kotama-shock-bolt")return [{label:"SP攻撃の基礎倍率",before:pct(.90+.10*level),after:pct(.90+.10*nextLevel)}];
+@@ -2136,6 +2422,8 @@
    setTreeLevel(charId,nodeId,selected.level);
    unlockedSkills[charId]=treeNodes(charId).filter(n=>getTreeLevel(charId,n.id)>0).map(n=>n.id);
    selectedTrainingSkill=nodeId;renderAll();persistAutoSave();
@@ -2075,7 +3072,7 @@
    closeSkillUpgradeDialog({focusTarget:focusAfterRender});
    installSkillUpgradeCommitShield();
    setSystemMessage(c.name+"の「"+node.name+"」をLv."+selected.level+"まで"+(eligibility.level?"強化":"習得")+"しました（"+selected.cost+" 育成SP）。");
-@@ -2159,7 +2442,91 @@
+@@ -2159,7 +2447,102 @@
    setSystemMessage(c.name+"のスキルを振り直しました。育成SPを"+refund+"pt返還し、キャラクターレベルが"+level+"→"+(level-1)+"になりました。");
    return {ok:true,refund,level:level-1};
  }
@@ -2107,7 +3104,18 @@
 + [[119,328,525,728,932,1139],[113,322,523,725,918,1127]],
 + [[117,319,524,728,935,1145],[117,321,519,723,925,1127]]
 +];
-+function meridianGlyph(node){
++// Additional jobs share action names. Resolve their engravings by role and tree position.
++function meridianGlyph(node,charId){
++ const rowIndex=["assassin","gunner","highlander","princess","reaper"].indexOf(charId);
++ if(rowIndex>=0){
++  const tree=skillTreeDefinitions[charId];
++  const column=[tree.passive,tree.a,tree.b,tree.derived].findIndex(n=>n?.id===node.id);
++  if(column>=0){
++   const x=([161,430,695,966][column]-130)/8.62;
++   const y=([149,410,669,922,1196][rowIndex]-130)/11.42;
++   return `<i class="meridian-mark" aria-hidden="true" style="background-image:url('./assets/ui/zenith-court.webp');background-size:431.54% 539.23%;background-position:${x.toFixed(2)}% ${y.toFixed(2)}%"></i>`;
++  }
++ }
 + const slot=zenithSkills.get(node.name);
 + if(slot!==undefined){
 +  const plate=Math.floor(slot/36), [columns,rows]=zenithCentres[plate];
@@ -2168,7 +3176,7 @@
   const nodes=[],links=[];
   const put=(node,x,y,icon)=>{const point={node,x,y,icon};nodes.push(point);return point;};
   const link=(from,to,requiredLevel=1)=>links.push({from,to,available:level(from.node)>=requiredLevel});
-@@ -2182,11 +2549,12 @@
+@@ -2182,11 +2565,12 @@
    const source=put(tree[route],11,50,route==="a"?"↯":"◇");
    roots(route).forEach((root,i,branch)=>{
     const band=84/branch.length,center=8+band*(i+.5),fork=put(root,40,center,"✦");
@@ -2182,12 +3190,12 @@
   return `<div class="training-ref-scroll"><div class="training-ref-graph" aria-label="スキルの前提関係">
    <div class="training-ref-rings" aria-hidden="true"></div>
    ${links.map(({from,to,available})=>{
-@@ -2215,13 +2583,15 @@
+@@ -2215,13 +2599,15 @@
   const conditionFor=node=>{const ex=(skillTreeExpansionDefinitions[c.id]||[]).find(n=>n.id===node.id);if(ex)return ex.kind==="root"?"派生元SPスキルLv.3・第4ステージ到達":ex.kind==="branch"?"前段階の派生スキルLv.3・第4ステージ到達":"基礎パッシブLv.1以上・第4ステージ到達";if(!isNewTree){if(node===passive)return "第1ステージ到達・キャラクターLv.1";if(node===a||node===b)return `基礎パッシブ取得後・第${stageForLevel(Math.max(getTreeLevel(c.id,node.id)+1,1))}ステージ到達・キャラクターLv.1以上`;return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";}if(node===passive)return "第1ステージ到達";if(node===a||node===b)return "基礎マスタリーLv.1以上・第2ステージ到達";return "SP A・SP Bを両方Lv.3以上・第4ステージ到達";};
   const canUpgrade=node=>getTrainingUpgradeEligibility(c.id,node.id).allowed;
   const stateLabel=node=>{const lv=getTreeLevel(c.id,node.id),expansion=(skillTreeExpansionDefinitions[c.id]||[]).some(n=>n.id===node.id),max=expansion?(node.kind==="root"?3:1):(isNewTree?10:(node===a||node===b?5:1));if(lv>=max)return "最大レベル";return canUpgrade(node)?(lv>0?"強化可能":"取得可能"):"条件未達成";};
 + const atlas=fieldTraining?state.screen==="home":trainingContext==="skills";
-+ const drawSkill=node=>atlas?meridianGlyph(node):skillIconMarkup(c.id,node);
++ const drawSkill=node=>atlas?meridianGlyph(node,c.id):skillIconMarkup(c.id,node);
   const nodeCard=(node,icon,graph=false)=>{
    const lv=getTreeLevel(c.id,node.id),ex=(skillTreeExpansionDefinitions[c.id]||[]).find(n=>n.id===node.id);
    const max=ex?(ex.kind==="root"?3:1):(isNewTree?10:(node===a||node===b?5:1));
@@ -2199,7 +3207,7 @@
    }
    return `<button type="button" class="skill-node-select skill-${available?"available":lv>0?"opened":"locked"} ${selected?"selected":""}" data-select-skill="${node.id}" aria-pressed="${selected}" title="${esc(node.name)} Lv.${lv}/${max}"><span class="skill-node-name">${skillIconMarkup(c.id,node)}${esc(node.name)}</span><span class="skill-node-level"><span class="skill-level-current">${lv}</span><span class="skill-level-divider"> / </span>${max}</span></button>`;
   };
-@@ -2239,6 +2609,21 @@
+@@ -2239,6 +2625,21 @@
    // Inventory training uses the same skill-tree design as home; only the
    // roster (party members) and the gear workshop stay field-specific.
    const expansions=skillTreeExpansionDefinitions[c.id]||[];
@@ -2221,7 +3229,7 @@
    const routes=[["base","基本ルート"],...["a","b"].filter(side=>expansions.some(n=>n.kind==="root"&&n.sourceNode===side)).map(side=>[side,`SP ${side.toUpperCase()}`]),...(expansions.some(n=>n.kind==="solo")?[["solo","独立スキル"]]:[])];
    if(!routes.some(([route])=>route===trainingTownRoute))trainingTownRoute="base";
    const learned=treeNodes(c.id).filter(n=>getTreeLevel(c.id,n.id)>0);
-@@ -2246,7 +2631,9 @@
+@@ -2246,7 +2647,9 @@
    if(!fieldTraining){if(trainingContext==="skills"&&trainingTownView==="gear")trainingTownView="tree";if(trainingContext!=="skills")trainingTownView="gear";}
    const refView=fieldTraining?(trainingTownView==="learned"?"learned":"tree"):trainingTownView;
    const description=selectedNode.desc||selectedExpansion?.skill?.description||"";
@@ -2232,7 +3240,7 @@
      <div class="training-ref-roster">
       <div class="training-character-tabs" aria-label="強化する仲間">${characterTabs}</div>
       <span class="training-ref-points">育成SP <b>${points}</b></span>
-@@ -2261,18 +2648,19 @@
+@@ -2261,18 +2664,19 @@
       </aside>
       ${refView==="tree"?`<section class="training-ref-tree" aria-label="${esc(c.name)}のスキルツリー">
        <div class="training-ref-routes" aria-label="スキル系統">${routes.map(([route,label])=>`<button type="button" data-training-route="${route}" aria-pressed="${route===trainingTownRoute}">${label}</button>`).join("")}</div>
@@ -2257,7 +3265,7 @@
      </div>
     </div>`;
    const scroll=box.querySelector(".training-ref-scroll");
-@@ -2298,6 +2686,11 @@
+@@ -2298,6 +2702,11 @@
    selectedTrainingSkill=null;
    if(!fieldTraining)trainingTownRoute="base";
   }));
@@ -2269,7 +3277,27 @@
   box.querySelectorAll("[data-select-skill]").forEach(btn=>btn.onclick=()=>selectTrainingControl("select-skill",btn.dataset.selectSkill,()=>{
    selectedTrainingSkill=btn.dataset.selectSkill;
   }));
-@@ -4943,6 +5336,7 @@
+@@ -2592,7 +3001,18 @@
+ });$("start-button")?.addEventListener("click",()=>{if(townIntroPhase()||state.screen!=="home")return;if(state.party.filter(Boolean).length<4){$("start-warning").textContent="戦闘を始めるには仲間を4〜5人編成してください。";sound("error");return;}if(typeof fieldStartFromHome==="function"){fieldStartFromHome();return;}// [FIELD] フィールドから冒険を始める
+ if(!state.firstStageStarted){startBattle(1);return;}openStageSelectDialog();});setupAudioSettings();$("save-button")?.addEventListener("click",saveGame);$("load-button")?.addEventListener("click",openLoadDialog);$("skip-button")?.addEventListener("click",()=>{battleSpeed=battleSpeed===1?2:1;battleState.fast=battleSpeed===2;syncBattleSpeedUI();persistAudioSettings();setSystemMessage(battleSpeed===2?"戦闘速度を2.0倍にしました。":"戦闘速度を1.0倍に戻しました。");});$("list-button")?.addEventListener("click",()=>{const m=$("list-menu");m.hidden=!m.hidden;$("list-button").setAttribute("aria-expanded",String(!m.hidden));updateListMenuForScreen();});document.addEventListener("click",e=>{const m=$("list-menu"),b=$("list-button");if(!m||m.hidden)return;const target=e.target;if(m.contains(target)||b?.contains(target))return;m.hidden=true;b?.setAttribute("aria-expanded","false");});const openSkills=view=>{if(townIntroPhase()||!townScreens.has(state.screen))return;showScreen("training",view==="learned"?"learned":"tree");};
+ $("skills-menu-button")?.addEventListener("click",()=>{openSkills("tree");$("list-menu").hidden=true;});
+-$("formation-skills")?.addEventListener("click",()=>openSkills("tree"));
++$("formation-skills")?.addEventListener("click",()=>{
++  // On desktop the detail lens opens on the companion we were inspecting.
++  if(state.screen==="formation" && !townIntroPhase() && nocturneObservatory.desktop.matches){
++    const hero=$("selected-party")?.querySelector(".selected-character:not([hidden]) img[data-appearance-character]")?.dataset.appearanceCharacter;
++    if(hero && hero!==trainingCharacterId && state.party.includes(hero) && skillTreeDefinitions[hero]){
++      trainingCharacterId=hero;
++      selectedTrainingSkill=null;
++      trainingTownRoute="base";
++    }
++  }
++  openSkills("tree");
++});
+ document.querySelectorAll("[data-skills-view]").forEach(b=>b.addEventListener("click",()=>{trainingTownView=b.dataset.skillsView;document.querySelectorAll("[data-skills-view]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderProgressionPanel();}));
+ $("compendium-menu-button")?.addEventListener("click",()=>{showScreen("compendium");$("list-menu").hidden=true;});$("achievements-menu-button")?.addEventListener("click",()=>{showScreen("achievements");$("list-menu").hidden=true;});$("save-dialog-close")?.addEventListener("click",()=>$("save-dialog").hidden=true);$("load-dialog-close")?.addEventListener("click",()=>$("load-dialog").hidden=true);$("new-game-button")?.addEventListener("click",startNewGameFromLoad);$("save-dialog")?.addEventListener("click",e=>{if(e.target===$("save-dialog"))$("save-dialog").hidden=true;});$("load-dialog")?.addEventListener("click",e=>{if(e.target===$("load-dialog"))$("load-dialog").hidden=true;});}
+ 
+@@ -4943,6 +5363,7 @@
  function townMissionPurpose(areaNumber){
   if(story6fPendingReport())return "組合へ帰還を報告する";
   if(stageCleared[areaNumber])return "迷宮へ再出発する";
@@ -2277,7 +3305,7 @@
   return "迷宮へ出発する";
  }
  function missionSummaryHtml(summary){
-@@ -5325,3 +5719,256 @@
+@@ -5325,3 +5746,539 @@
    if(receipt.words)original.append(part("span","receipt-words",receipt.words));
    return choice;
  }
@@ -2289,13 +3317,13 @@
 +  const allowed = () => desktop?.matches && !reducedUiEffects() && !townIntroPhase();
 +  const city = id => townScreens.has(id) || id==="opening" || id==="start-select";
 +  const devices = {
-+    home:["#ffe5a5","#f4b75936","M0 -29Q4 -4 24 0Q4 4 0 29Q-4 4 -24 0Q-4 -4 0 -29ZM0 -12L3 0L0 12L-3 0ZM-13 -12L-9 -8M13 -12L9 -8M-13 12L-9 8M13 12L9 8"],
-+    town:["#dcf7ff","#77beee4d","M-22 20H22M-18 20V-3L-9 -10V20M18 20V-3L9 -10V20M-9 -10V-14H9V20M-9 -14L0 -24L9 -14M0 -24V-29M0 -10A6 6 0 1 0 .1 -10M0 -8V-4L3 -3M-4 20V11Q0 4 4 11V20M-14 4V10M14 4V10"],
-+    guild:["#a8f4d2","#58d6b74d","M0 -18Q2 -8 9 0Q4 8 4 16H-4Q-4 8 -9 0Q-2 -8 0 -18ZM0 -18V-2M0 -2A2 2 0 1 0 .01 -2M0 2V16M0 20L3 24L0 28L-3 24ZM-6 -19H6M-4 -22L0 -28L4 -22M-9 14Q-19 7 -14 -4Q-25 -14 -20 -21Q-39 1 -9 14ZM-26 -9Q-25 -4 -14 1M-24 1L-15 6M9 14Q19 7 14 -4Q25 -14 20 -21Q39 1 9 14ZM26 -9Q25 -4 14 1M24 1L15 6"],
-+    association:["#ffda98","#c785404a","M-4 -19Q-13 -13 -22 -14V-3Q-22 15 0 25Q22 15 22 -3V-14Q13 -13 4 -19M-17 -9V-3Q-17 8 -7 14M17 -9V-3Q17 8 7 14M-3 -8V14L0 23L3 14V-8M-12 -8H-4L0 -12L4 -8H12M-4 -8L0 -4L4 -8M0 -12V-21M0 -21A3 3 0 1 0 .01 -21"],
-+    inn:["#ffe7b7","#b499f250","M6 -22A22 22 0 1 0 22 8A19 19 0 0 1 6 -22ZM12 -18Q13 -10 20 -9Q13 -8 12 0Q11 -8 4 -9Q11 -10 12 -18ZM-13 5L-10 2L-7 5L-10 8Z"],
-+    shop:["#ffe8b6","#e3925a55","M0 -25L4 -19L0 -13L-4 -19ZM0 -13V14M-19 -9L0 -13L19 -9M-9 19L0 14L9 19ZM-14 -10L-23 7H-5L-14 -10ZM14 -10L5 7H23L14 -10ZM-23 7Q-14 19 -5 7M5 7Q14 19 23 7"],
-+    training:["#ffc286","#ff803d66","M-19 -4L-4 -20L4 -12L-12 3ZM-13 -10L-5 -3M-2 -6L16 11L21 6L3 -11M-20 9H5Q5 15 -2 16L1 22H-12L-10 16Q-17 16 -20 9ZM13 -23V-16M24 -14L18 -10M21 -21L17 -17"]
++    home:["#ffe5a5","#f4b75936"],
++    town:["#dcf7ff","#77beee4d"],
++    guild:["#a8f4d2","#58d6b74d"],
++    association:["#ffda98","#c785404a"],
++    inn:["#ffe7b7","#b499f250"],
++    shop:["#ffe8b6","#e3925a55"],
++    training:["#ffc286","#ff803d66"]
 +  };
 +  // Each room projects a different construction behind the centre jewel.
 +  const constellations = {
@@ -2313,6 +3341,35 @@
 +    '<path d="M61 -31Q91 -7 134 -7M61 31Q91 7 134 7" opacity=".45"/>'+
 +    '<path class="lm-spark" fill="#fff6c5" stroke="none" d="M0 -5L1 -1L15 0L1 1L0 5L-1 1L-15 0L-1 -1Z"/></g>').join("");
 +  const marks = Array.from({length:60},(_,i) => '<path transform="rotate('+i*6+')" d="M0 -60v'+(i%5?3:8)+'"/>').join("");
++  // Railway arch, shield, quill, crescent, cut stone, furnace and north star.
++  // Each profile is half a window. Two reflected leaves meet over the route change.
++  const panes = {
++    town:["town","66.083% 1.996%","M0 -530V-342Q310 -273 310 0V530","M0 -485Q450 -376 450 0V525M0 -417Q379 -312 379 0V525M360 -126L430 -163M304 -230L362 -296M212 -312L252 -374M115 -375L135 -437M307 197H459M307 209H459M390 215V510M333 218V510"],
++    guild:["guild","2.942% 1.681%","M0 -530V-272C56 -136 204 -309 396 -358Q379 -98 137 0Q373 58 391 324Q101 231 0 530","M126 -173Q421 -269 548 -396Q478 -90 254 0Q506 112 544 415Q367 235 232 249M479 -218L322 -116M426 -142L248 -54M462 188L316 110M510 291L356 177"],
++    association:["union","34.250% 1.681%","M0 -530V-322L160 -259L336 -293V-25Q322 180 0 365V530","M0 -388L159 -318L394 -362V-25Q394 208 0 439M0 -410L159 -339L414 -389V-25Q414 221 0 463M339 -272L393 -329M330 0H394M318 80L383 105M236 191L283 238M129 280L168 324"],
++    inn:["inn","33.304% 33.199%","M0 -530V-332A332 332 0 0 1 0 332V530","M56 -445A450 450 0 0 1 56 445M0 -409A409 409 0 0 1 0 409M302 -275L378 -205L418 -65L392 54L321 186L272 300M376 -222L382 -206L398 -202L382 -198L376 -183L370 -198L355 -202L370 -206ZM351 105L355 117L369 121L355 125L351 137L347 125L335 121L347 117Z"],
++    shop:["shop","1.891% 33.514%","M0 -530V-282H207L380 -70L0 359V530","M0 -360H238L478 -76L0 463M25 -291L214 -350L200 -286L455 -70L371 -70L264 138L251 82L179 251L0 359M220 -346L365 -69L225 238"],
++    training:["workshop","65.348% 33.304%","M0 -530V-309H96L110 -275L174 -247L213 -262L270 -207L252 -170L279 -105L316 -92V-24L283 0L267 60L297 94L267 150L224 148L165 203L174 252L110 285L74 253L0 267V530","M0 -366A373 373 0 0 1 0 380M0 -400A407 407 0 0 1 0 414M0 -447A454 454 0 0 1 0 461M290 -292L343 -356M360 -142L447 -170M409 0H480M360 175L430 220M272 311L350 397"],
++    home:["home","1.891% 94.555%","M0 -530Q32 -29 475 0Q32 29 0 530","M0 -479L215 -197L554 0L215 197L0 479M0 -437L134 -136L500 0L134 136L0 437M0 -361L58 -247L228 -200L154 -131L380 0L154 131L228 200L58 247L0 361"]
++  };
++  function glassHouse(node,name) {
++    const [view,crest,edge,ribs] = panes[name];
++    node.style.setProperty("--lm-view",'url("./assets/ui/'+view+'-steampunk-20261224.webp")');
++    node.style.setProperty("--lm-crest",crest);
++    node.dataset.outward = String(name==="home" || (name==="town" && state.screen!=="home"));
++    const rays = Array.from({length:24},(_,i)=>
++      '<path transform="rotate('+(7.5*i+3.75)+')" d="M0 -364V-'+(i%3 ? 392 : 459)+'M0 -486V-1150"/>').join("");
++    const leaf = '<svg viewBox="0 -500 1100 1000" preserveAspectRatio="xMinYMid slice" fill="none" stroke="#f6dd9e">'+
++      '<path d="'+edge+'H1450V-530Z" fill="#08141f" fill-opacity=".76" stroke="none"/>'+
++      '<g opacity=".17">'+rays+'</g><path d="'+ribs+'" opacity=".58"/>'+
++      '<path d="'+edge+'" transform="scale(1.03 1.03)" stroke-width="2" opacity=".45"/>'+
++      '<path d="'+edge+'" transform="scale(1.06 1.06)" stroke-dasharray="1 7" stroke-width="5" opacity=".6"/>'+
++      '<path class="lm-scribe" pathLength="1" d="'+edge+'" stroke-width="2.5"/>'+
++      '<g opacity=".49"><circle r="516"/><circle r="526" stroke-dasharray="1 13" stroke-width="5"/>'+
++      '<path d="M427 0H1500M505 0L544 -9L603 0L544 9ZM520 0L544 -4L573 0L544 4Z" fill="#d5b36e"/></g></svg>';
++    node.insertAdjacentHTML("afterbegin",'<div class="lm-scenery"></div><div class="lm-wings">'+leaf+leaf+'</div>');
++    node.querySelector(".lm-face").insertAdjacentHTML("beforeend",'<i class="lm-relic"></i>');
++  }
 +  let passage, expiry;
 +  function clear() {
 +    clearTimeout(expiry);
@@ -2323,7 +3380,7 @@
 +  function begin(curtain,name) {
 +    clear();
 +    if(!allowed() || !devices[name])return;
-+    const [ink,halo,path] = devices[name];
++    const [ink,halo] = devices[name];
 +    const node = document.createElement("div");
 +    node.className = "lm-passage";
 +    node.dataset.room = name;
@@ -2337,8 +3394,9 @@
 +      '<g class="lm-bezel"><circle r="64" stroke-opacity=".66"/><circle r="53" stroke-opacity=".55"/><circle r="45" fill="#081824c9"/>'+
 +      '<path d="M0 -72L72 0L0 72L-72 0Z" stroke-opacity=".6"/><path d="M0 -83L6 -66L0 -57L-6 -66ZM0 83L6 66L0 57L-6 66Z" fill="#112535"/>'+
 +      '<g class="lm-needle" opacity=".78">'+marks+'<circle r="49" stroke="'+ink+'" stroke-dasharray="47 30" stroke-width="1.6" transform="rotate(18)"/></g></g>'+
-+      '<path class="lm-device" d="'+path+'" stroke="'+ink+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><strong></strong></div>';
++      '</svg><strong></strong></div>';
 +    node.querySelector("strong").textContent = curtain.textContent;
++    glassHouse(node,name);
 +    node.addEventListener("animationend",e=>{
 +      if(e.target===node && passage===node)clear();
 +    });
@@ -2463,6 +3521,7 @@
 +        }
 +        break;
 +      case "training":
++        if(typeof serviceFolio!=="undefined" && serviceFolio.owns(root))return;
 +        if(state.screen==="training" && trainingContext==="workshop" && root.hasAttribute("data-salon-bench")){
 +          draw(".salon-forge-tabs","rule");
 +          draw(".training-ref-portrait","seal",25);
@@ -2504,6 +3563,11 @@
 +  // subtree, which also contains the clock, inventory and live counters.
 +  document.addEventListener("DOMContentLoaded",()=>{
 +    if(!desktop || typeof MutationObserver==="undefined")return;
++    // Yield the view to the first intentional input once the route is ready.
++    const finishGlass=()=>{ if(passage && !townTravelPending)clear(); };
++    document.addEventListener("pointerdown",finishGlass,true);
++    document.addEventListener("keydown",finishGlass,true);
++    desktop.addEventListener?.("change",()=>{if(!allowed()){clear();stop();}});
 +    const panels = new MutationObserver(changes=>{
 +      const changed = new Set(changes.filter(c=>c.oldValue!==c.target.getAttribute(c.attributeName)).map(c=>c.target));
 +      for(const el of changed){
@@ -2521,6 +3585,7 @@
 +    document.addEventListener("click",event=>{
 +      const target=event.target.closest?.("[data-monster-category],[data-category],[data-shop-service=buy],[data-shop-service=sell],[data-forge-mode],[data-storage-mode]");
 +      if(!target || target.getAttribute("aria-pressed")==="true" || !allowed())return;
++      if(typeof serviceFolio!=="undefined" && serviceFolio.owns(target))return;
 +      const screen=state.screen;
 +      cancelAnimationFrame(frame);
 +      frame=requestAnimationFrame(()=>{
@@ -2534,6 +3599,252 @@
 +  },{once:true});
 +  return {begin,arrive};
 +})();
++
++/* Nocturne • observatory */
++const nocturneObservatory = (() => {
++  const desktop = matchMedia("(min-width:900px) and (min-height:540px) and (orientation:landscape)");
++  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
++  const body = document.body, team = $("selected-party"), panel = $("progression-panel");
++  if (!team || !panel || !Element.prototype.animate) return {desktop};
++
++  const canPlay = () => desktop.matches && !reduce.matches &&
++    body.dataset.uiEffects !== "reduced" && !reducedUiEffects();
++  const playing = new Set(), extras = new Set();
++  const ease = "cubic-bezier(.18,.76,.2,1)";
++  let last = null, departure = null;
++  function clear() {
++    for (const motion of playing) motion.cancel();
++    for (const node of extras) node.remove();
++    playing.clear();
++    extras.clear();
++  }
++  function run(node, id, frames, duration, delay=0, easing=ease, dispose=false) {
++    if (!node) return;
++    const motion = node.animate(frames, {
++      id: "observatory-"+id, duration, delay, easing, fill: "backwards"
++    });
++    playing.add(motion);
++    motion.onfinish = motion.oncancel = () => {
++      playing.delete(motion);
++      if (dispose) {
++        node.remove();
++        extras.delete(node);
++      }
++    };
++  }
++  function ringPosition(node, party) {
++    if (!node) return null;
++    const b = node.getBoundingClientRect();
++    if (!b.width || !b.height) return null;
++    return {
++      x:b.left + b.width/2, y:b.top + b.height*(party ? .49 : .5),
++      d:party? b.width*1.04 : Math.min(b.width,b.height),
++      image:party?getComputedStyle(node,"::before").backgroundImage:
++          getComputedStyle(node.querySelector(".meridian-scale") || node).backgroundImage
++    };
++  }
++
++  // Departure is sampled before the scene renderer releases its image elements.
++  document.addEventListener("click", event => {
++    departure=null;
++    if (!canPlay() || !event.target.closest) return;
++    const start = event.target.closest("#formation-skills");
++    const back = event.target.closest('#skills-service-menu [data-screen="formation"]');
++    if (start || back) {
++      const anchor = start? team.querySelector(".selected-character:not([hidden]) .character-art"):
++        panel.querySelector(".meridian-dial") || panel.querySelector(".training-ref-portrait");
++      const position=ringPosition(anchor,!!start);
++      const stage=body.querySelector(":scope > .game");
++      if (position && stage) {
++        const background=getComputedStyle(stage).background;
++        departure={position,stage,background,from:body.dataset.screen,t:performance.now()};
++      }
++    }
++  }, true);
++
++  // The same brass ring travels from the character plate to the chart.
++  // Decorative paint alone crosses the gap. All controls stay live.
++  function instrument(parent, target, source=null, direction=1) {
++    if (!target) return;
++    const ring=document.createElement("span");
++    ring.className = "studio-instrument"+(source?" studio-flight":"");
++    ring.setAttribute("aria-hidden","true");
++    ring.style.width = target.d+"px";
++    function layer(name) {
++      const child=document.createElement("i");
++      child.className="studio-"+name;
++      ring.append(child);
++      return child;
++    }
++    if (source) {
++      const wheel=layer("wheel");
++      wheel.style.backgroundImage=target.image;
++      // Match the angle of the slowly turning plate as it seats in the frame.
++      const period=direction>0?140000:170000;
++      wheel.style.rotate=(360*((performance.now()+500)%period)/period)+"deg";
++    }
++    const index=layer("index"), limb=layer("limb"), arc=layer("arc");
++    parent.append(ring);
++    extras.add(ring);
++    const duration=source?640:510;
++    run(index,"index",[{rotate:(-44*direction)+"deg"},{rotate:"0deg"}],duration);
++    run(arc,"sighting",[{rotate:(120*direction)+"deg"},{rotate:(-70*direction)+"deg"}],duration);
++    run(limb,"sweep",[{rotate:(-160*direction)+"deg"},{rotate:(85*direction)+"deg"}],duration);
++    if(source) {
++      function pose(x,y,d,turn) {
++        return "translate("+(x-target.d/2)+"px,"+(y-target.d/2)+"px) scale("+(d/target.d)+") rotate("+turn+"deg)";
++      }
++      const destination=pose(target.x,target.y,target.d,0);
++      run(ring,"flight",[
++        {transform:pose(source.x,source.y,source.d,-42*direction),opacity:.68,easing:"cubic-bezier(.38,.03,.18,1)"},
++        {transform:destination,opacity:.5,offset:.72},
++        {transform:destination,opacity:0}
++      ],duration,0,"linear",true);
++    } else {
++      run(ring,"align",[
++        {opacity:.1,scale:.79},{opacity:.85,scale:.96,offset:.48},{opacity:0,scale:1.08}
++      ],duration,0,"cubic-bezier(.2,.53,.17,1)",true);
++    }
++  }
++
++  // Place the light at a node according to its real graph coordinate. Branches
++  // that reunite finish together even if the skill list is in a different order.
++  function drawBranches(chart, start) {
++    const time=x=>start + Math.round(Math.max(0,x-10)*4.55);
++    for (const wire of chart.querySelectorAll(".meridian-track")) {
++      const path=wire.firstElementChild;
++      const values=path.getAttribute("d").match(/-?[\d.]+/g).map(Number);
++      const delay=time(values[0]/10), duration=Math.max(85,time(values.at(-2)/10)-delay);
++      run(path,"etch",{strokeDasharray:["100 100","100 100"],strokeDashoffset:[100,0]},duration,delay,"linear");
++      run(wire.querySelector(".meridian-joint"),"rivet",[{opacity:0},{opacity:1}],120,delay+duration*.5);
++      run(wire.querySelector(".meridian-pulse"),"light",[{opacity:0},{opacity:1}],175,delay+duration);
++      const tip=path.cloneNode(false);
++      tip.style.cssText="stroke:#fff2b9;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:6 100;filter:drop-shadow(0 0 4px #ffcb66)";
++      wire.append(tip);
++      extras.add(tip);
++      run(tip,"spark",[{strokeDashoffset:6,opacity:0},{opacity:1,offset:.24},{strokeDashoffset:-99,opacity:.05}],duration,delay,"linear",true);
++    }
++    for (const point of chart.querySelectorAll(".training-ref-point")) {
++      const delay=time(parseFloat(point.style.getPropertyValue("--node-x")))-40;
++      const button=point.querySelector("button");
++      run(button,"socket",[{opacity:.34},{opacity:1}],196,Math.max(0,delay));
++      run(button.querySelector(".training-ref-node-icon .meridian-mark"),"stamp",[
++        {scale:.55,rotate:"-19deg"},{scale:1.08,rotate:"2deg",offset:.64},{scale:1,rotate:"0deg"}
++      ],265,Math.max(0,delay));
++      run(button.querySelector(".training-ref-node-name"),"legend",[{opacity:.2,translate:"0 5px"},{opacity:1,translate:"0 0"}],205,delay+48);
++    }
++  }
++
++  function appear(node, label, dx, dy, delay=0, duration=290) {
++    run(node,label,[{opacity:.38,translate:dx+"px "+dy+"px"},{opacity:1,translate:"0px 0px"}],duration,delay);
++  }
++  function portrait(art, entered) {
++    const hero=art.querySelector("img");
++    if(hero)hero.loading="eager";
++    run(hero,"portrait",[
++      {opacity:.5,scale:1.045},{opacity:1,scale:1}
++    ],320);
++    appear(art.querySelector(".fg-art-name"),"caption",0,7,34);
++    if(!entered)instrument(art,ringPosition(art,true));
++    art.parentElement.querySelectorAll(".fg-vital,.character-stats span,.lv-exp,.equip-row").forEach((node,i)=>{
++      appear(node,"attribute",i<2?0:7,i<2?4:0,Math.min(105,i*9),225);
++    });
++  }
++  function starChart(chart, fromFormation, journey, switched) {
++    const graph=chart.querySelector(".training-ref-graph");
++    const dial=chart.querySelector(".meridian-dial");
++    if(graph && dial) {
++      const target=ringPosition(dial,false);
++      const dir=chart.querySelector('[data-training-route="b"][aria-pressed="true"]')?-1:1;
++      instrument(journey?body:graph,target,journey,dir);
++      if(journey) {
++        run(dial,"settle",[{opacity:0},{opacity:.26}],207,426,"linear");
++      } else {
++        run(dial,"dial",[
++          {opacity:.11,rotate:(-27*dir)+"deg",scale:.93},
++          {opacity:.4,rotate:"0deg",scale:1,offset:.72},
++          {opacity:.26,rotate:"0deg",scale:1}
++        ],510);
++      }
++      drawBranches(chart,journey?115:42);
++    }
++    if(switched || fromFormation) {
++      const photo=chart.querySelector(".training-ref-portrait");
++      run(photo,"seal",[{scale:fromFormation?1.28:.92,opacity:.37},{scale:1,opacity:1}],360);
++      chart.querySelectorAll(".training-ref-stats>div").forEach((n,i)=>appear(n,"summary",6,0,36+i*18,210));
++    }
++    appear(chart.querySelector(".training-ref-detail"),"reading",13,0,journey?125:53,300);
++  }
++  function observe() {
++    const screen=body.dataset.screen;
++    const formation=screen==="formation";
++    const skill=(screen==="training" && body.dataset.trainingContext==="skills") ||
++      (screen==="home" && panel.closest("#field-inventory-dialog[open]"));
++    if(!canPlay() || (!formation&&!skill)) {
++      if(last || playing.size)clear();
++      last=departure=null;
++      return;
++    }
++    const chart=skill && panel.querySelector(".training-reference[data-chart]");
++    const art=formation && team.querySelector(".selected-character:not([hidden]) .character-art");
++    const root=art||chart;
++    if(!root) { clear(); last=null; return; }
++    if(last?.root===root) return;
++    const previous=last;
++    const hero=formation?art.querySelector("img")?.dataset.appearanceCharacter:chart.dataset.hero;
++    const signature=chart?.dataset?.chart;
++    last={root,screen,hero,signature};
++    clear();
++    const fromTeam=previous?.screen==="formation"&&screen==="training";
++    const fromChart=previous?.screen==="training"&&formation;
++    const journey=(fromTeam||fromChart) && previous.screen===departure?.from && performance.now()-departure.t<400 ? departure.position:null;
++    if (journey && departure.background) {
++      // Keep the previous room visible behind the incoming UI while the new
++      // illustration is decoded. No duplicate screen or live controls.
++      const image=document.createElement("div");
++      image.className="studio-environment";
++      image.setAttribute("aria-hidden","true");
++      image.style.background=departure.background;
++      departure.stage.append(image);
++      extras.add(image);
++      run(image,"room",[
++        {opacity:1,scale:1},
++        {opacity:.7,scale:1.008,offset:.23},
++        {opacity:0,scale:1.036,translate:formation?"1.3% 0":"-1.3% 0"}
++      ],398,0,"cubic-bezier(.29,.34,.39,1)",true);
++    }
++    departure=null;
++    const host=formation?team:chart;
++    host.dataset.studio="";
++    host.style.setProperty("--studio-phase",-(performance.now()%(formation?170000:140000))+"ms");
++    if (formation) {
++      if (journey) {
++        art.dataset.studioLanding="";
++        instrument(body,ringPosition(art,true),journey,-1);
++      }
++      if (!previous || previous.hero!==hero || fromChart) portrait(art,fromChart);
++    } else {
++      // This renderer replaces nodes even for a single selection. Reassemble
++      // only when the chart changes, never on a simple detail read.
++      chart.removeAttribute("data-assemble");
++      if (previous?.signature!==signature || fromTeam) {
++        starChart(chart,fromTeam,journey,previous?.hero!==hero);
++      } else {
++        appear(chart.querySelector(".training-ref-detail-scroll"),"description",4,0,0,175);
++      }
++    }
++  }
++  const watch=new MutationObserver(observe);
++  watch.observe(body,{attributes:true,attributeFilter:["data-screen","data-ui-effects","data-training-context"]});
++  watch.observe(team,{childList:true});
++  watch.observe(panel,{childList:true});
++  const bag=$("field-inventory-dialog");
++  if(bag)watch.observe(bag,{attributes:true,attributeFilter:["open","data-menu-tab"]});
++  for(const media of [desktop,reduce])media.addEventListener("change",observe);
++  return {desktop};
++})();
++
++/* End observatory */
 --- a/workshop-scene.js
 +++ b/workshop-scene.js
 @@ -10,3 +10,437 @@
