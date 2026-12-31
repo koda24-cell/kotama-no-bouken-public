@@ -129,3 +129,11 @@ body:has(dialog[open]) #inn>.magi-owl,
 #npc-talk-dialog[open][data-actor=miruka] .npc-talk-face {
   mask-image:linear-gradient(to bottom,#000 76%,#000d 83%,#0004 90%,transparent 93%);
 }
+/* With reduced motion, the outgoing visibility transition can outlast
+   focus restoration when the portrait view or the conversation closes. */
+@media(prefers-reduced-motion:reduce){
+  #npc-talk-dialog,#npc-talk-dialog *,
+  :is(#inn,#training,#shop,#guild,#town,#association) *{
+    transition-property:none!important;
+  }
+}
