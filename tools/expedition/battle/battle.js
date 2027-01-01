@@ -191,7 +191,13 @@
     if (!motion()) return;
     caption.classList.add('bt-play');
     if (ally) {
-      if(d.kind==='guard')impact({...d,targetId:d.actorId},'guard');
+      if(d.kind==='guard'){
+        const source=battleState.enemy;
+        // Wait for the formation observer to put rear-row members in their slots.
+        queueMicrotask(()=>requestAnimationFrame(()=>{
+          if(source===battleState.enemy)impact({...d,targetId:d.actorId},'guard');
+        }));
+      }
       const hero = battle.querySelector('.battle-preview-hero');
       play(hero, [
         {translate:'14px 1px',opacity:.72},
