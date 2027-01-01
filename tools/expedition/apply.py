@@ -24,6 +24,11 @@ def inventory(data):
         ('try{return renderProgressionPanelUnsafe();}', 'try{renderProgressionPanelUnsafe();if(box.closest("#field-inventory-dialog[open]")) ExpeditionLedger.sync();}'),
     ]:
         data=once(data,a,b)
+    # Use the existing SE engine so the same volume, mute and priority rules apply.
+    data=once(data,'const settings={move:[610,',
+        'const settings={page:[495,.061,"triangle",.026],trinket:[1450,.074,"sine",.022],gear:[770,.047,"triangle",.032],move:[610,')
+    data=once(data,'sound("select");if($("bgm-toggle")?.checked)startBgm();});',
+        'sound(b.dataset.expeditionCue||"select");if($("bgm-toggle")?.checked)startBgm();});')
     return data
 
 def assemble(src,parts):

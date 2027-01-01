@@ -609,22 +609,22 @@ body[data-screen="field"] #field.active #field-map-rail::before {
   content:"";position:absolute;left:20%;right:20%;top:-1px;height:1px;
   background:linear-gradient(90deg,transparent,var(--exp-gold),transparent);
 }
-body[data-city-motion] #field.active #exp-orientation svg{transition:transform .33s cubic-bezier(.23,.85,.24,1.14)}
+body[data-city-motion] #field.active #exp-orientation svg{transition:transform .33s cubic-bezier(.23,.85,.24,1.14)!important}
 body[data-city-motion] #field.active :is(#field-inventory-open,#exp-commands button,.field-fullmap-head button,#field-map-palette button,#field-pad button,#exp-clue){
-  transition:translate .25s,scale .25s,box-shadow .22s,border-color .18s;
+  transition:translate .25s,scale .25s,box-shadow .22s,border-color .18s!important;
 }
-body[data-city-motion] #field.active #field-danger .danger-meter i{transition:color .3s,background-color .26s,box-shadow .3s}
+body[data-city-motion] #field.active #field-danger .danger-meter i{transition:color .3s,background-color .26s,box-shadow .3s!important}
 body[data-city-motion] #field.active :is(#field-inventory-open,#exp-commands button,.field-fullmap-head button,#field-map-palette button,#field-pad button,#exp-clue):is(:active,.is-pressed){
-  scale:.955;transition-duration:.075s;
+  scale:.955;transition-duration:.075s!important;
 }
-body[data-city-motion] #field.active #exp-commands button:not([hidden]){animation:exp-near .4s cubic-bezier(.23,.83,.24,1) backwards}
-body[data-city-motion] #field.active #field-danger:is([data-level="3"],[data-level="4"]) .danger-state{animation:exp-warn 1.45s alternate infinite}
-body[data-city-motion] #field.active #field-party-hud .exp-critical .kph-portrait{animation:exp-alert 1.35s alternate infinite}
-body[data-city-motion] #field.active #field-map-palette button[aria-pressed="true"]::after{animation:exp-gleam .6s ease-out}
+body[data-city-motion] #field.active #exp-commands button:not([hidden]){animation:exp-near .4s cubic-bezier(.23,.83,.24,1) backwards!important}
+body[data-city-motion] #field.active #field-danger:is([data-level="3"],[data-level="4"]) .danger-state{animation:exp-warn 1.45s alternate infinite!important}
+body[data-city-motion] #field.active #field-party-hud .exp-critical .kph-portrait{animation:exp-alert 1.35s alternate infinite!important}
+body[data-city-motion] #field.active #field-map-palette button[aria-pressed="true"]::after{animation:exp-gleam .6s ease-out!important}
 @media (hover:hover) {
   body[data-city-motion] #field.active :is(#field-inventory-open,#exp-commands button,.field-fullmap-head button,#field-map-palette button):not(:disabled):hover:not(:active){translate:0 -2px}
-  body[data-city-motion] #field.active #exp-clue:hover svg{animation:exp-ring .68s ease-in-out}
-  body[data-city-motion] #field.active :is(#field-inventory-open,#exp-commands button):hover::after{animation:exp-gleam .58s ease-out}
+  body[data-city-motion] #field.active #exp-clue:hover svg{animation:exp-ring .68s ease-in-out!important}
+  body[data-city-motion] #field.active :is(#field-inventory-open,#exp-commands button):hover::after{animation:exp-gleam .58s ease-out!important}
 }
 @keyframes exp-gleam{0%{box-shadow:0 0 1px #fff}38%{box-shadow:0 0 16px 4px #ffedbb;background:#fff}}
 @keyframes exp-ring{20%{transform:rotate(-15deg)}45%{transform:rotate(13deg)}70%{transform:rotate(-6deg)}}

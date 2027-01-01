@@ -200,6 +200,28 @@ window.KotamaTrail = (() => {
     dlg.prepend(banner);
     return banner;
   }
+  // The signal travels down both sides while the first line is being typed.
+  function illuminate(dlg) {
+    if (reducedCityMotion()) return;
+    const ns="http://www.w3.org/2000/svg", frame=document.createElementNS(ns,"svg");
+    frame.setAttribute("viewBox","0 0 960 600");
+    frame.setAttribute("preserveAspectRatio","none");
+    frame.setAttribute("aria-hidden","true");
+    frame.classList.add("trail-frame");
+    for (const side of [1,-1]) {
+      for (const kind of ["rule","star"]) {
+        const edge=document.createElementNS(ns,"path");
+        edge.setAttribute("d","M480 10H906Q932 10 932 28L950 46V554L932 572Q932 590 906 590H480");
+        if(side<0)edge.setAttribute("transform","translate(960,0) scale(-1,1)");
+        edge.setAttribute("vector-effect","non-scaling-stroke");
+        edge.setAttribute("pathLength","100");
+        edge.classList.add("trail-"+kind);
+        frame.append(edge);
+      }
+    }
+    dlg.append(frame);
+    return frame;
+  }
   function clearMovement() {
     fieldInput.keys.clear();
     fieldInput.pad.clear();
@@ -209,9 +231,10 @@ window.KotamaTrail = (() => {
     const flags = fieldState.flags, dlg = $("field-dialog"), id = `trail:${n}:${phase + 1}`;
     fieldState.lock = true;
     clearMovement();
-    let banner;
+    let banner, frame;
     try {
       banner = heading(dlg, n, phase, event.title);
+      if (event.ask) frame=illuminate(dlg);
       const first = event.ask ? (await fieldAsk(event.ask, event.options)) === 0 : choice(n);
       if (flags !== fieldState.flags || !fieldIsActive() || floor() !== n) return;
       STORY_SCENES[id] = { once: true, lines: sceneLines(n, phase, event, first) };
@@ -222,6 +245,7 @@ window.KotamaTrail = (() => {
       persistAutoSave();
     } finally {
       delete STORY_SCENES[id];
+      frame?.remove();
       banner?.remove();
       delete dlg.dataset.trail;
       if (flags === fieldState.flags && fieldIsActive() && floor() === n) {

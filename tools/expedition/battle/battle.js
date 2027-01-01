@@ -30,6 +30,7 @@
     elements.forEach(el => el.remove());
     elements.clear();
     gauges.clear();
+    liveImpacts.clear();
     actor = '';
     caption = null;
   }
@@ -190,6 +191,7 @@
     if (!motion()) return;
     caption.classList.add('bt-play');
     if (ally) {
+      if(d.kind==='guard')impact({...d,targetId:d.actorId},'guard');
       const hero = battle.querySelector('.battle-preview-hero');
       play(hero, [
         {translate:'14px 1px',opacity:.72},
@@ -204,6 +206,51 @@
     const unit = [...enemy.querySelectorAll('[data-enemy-id]')].find(n => n.dataset.enemyId === String(d.targetId));
     return unit?.querySelector('img') || unit || enemy.querySelector('.enemy-image,.enemy-placeholder,.wolf-unit img');
   }
+  // Draw the trail on the stable battle surface. Enemy rows can be rebuilt on
+  // the same tick as damage, before their first animation frame is painted.
+  const svgNs='http://www.w3.org/2000/svg';
+  const liveImpacts=new Map();
+  function blade(target, size, color, arcane, powerful) {
+    const ms=battleDelayMs(arcane?620:485);
+    const fx=transient('bt-cut',ms);
+    place(fx,target);
+    fx.style.width=Math.max(104,Math.min(size*1.39,battle.clientHeight*.45))+'px';
+    fx.style.color=color;
+    const svg=document.createElementNS(svgNs,'svg');
+    svg.setAttribute('viewBox','0 0 200 200');
+    svg.setAttribute('fill','none');
+    fx.append(svg);
+    const path=(d,width,stroke='currentColor')=>{
+      const p=document.createElementNS(svgNs,'path');
+      for(const [key,value] of Object.entries({d,stroke,'stroke-width':width,'stroke-linecap':'round',pathLength:100}))p.setAttribute(key,value);
+      svg.append(p);
+      return p;
+    };
+    if(arcane){
+      const loop='M100 32a68 68 0 1 1-.01 0';
+      const line=path(loop,2.4);
+      const seal=path('M100 33 158 133 42 133Z M100 167 42 67 158 67Z',1.1,'#ecffff');
+      for(const shape of [line,seal]){
+        shape.animate([{strokeDasharray:'0 100',opacity:.85},{strokeDasharray:'100 100',opacity:1,offset:.38},
+          {strokeDasharray:'100 100',opacity:0}],{duration:ms,fill:'both'});
+      }
+      svg.animate([{transform:'scale(.25) rotate(-62deg)'},{transform:'scale(1) rotate(12deg)',offset:.42},
+        {transform:'scale(1.17) rotate(33deg)'}],{duration:ms,fill:'both',easing:'ease-out'});
+    }else{
+      const stroke=(curve,wait)=>{
+        for(const [width,ink,light] of [[8,'currentColor',.33],[2.3,'#fffde3',1]]){
+          const edge=path(curve,width,ink);
+          edge.animate([{strokeDasharray:'0 100',strokeDashoffset:0,opacity:light},
+            {strokeDasharray:'94 100',strokeDashoffset:-6,opacity:light,offset:.32},
+            {strokeDasharray:'0 100',strokeDashoffset:-100,opacity:0}],
+            {duration:ms*.77,delay:wait,easing:'cubic-bezier(.22,.6,.33,1)',fill:'both'});
+        }
+      };
+      stroke('M186 24Q152 98 13 143',0);
+      if(powerful)stroke('M27 42Q94 124 175 151',ms*.19);
+    }
+    fx.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0}],{duration:ms,fill:'both'});
+  }
   function impact(d, type) {
     if (!enabled() || !motion()) return;
     const target = targetFor(d);
@@ -211,7 +258,11 @@
     const ally = d.side === 'party';
     const singleTarget = !ally && !target.closest('.enemy-group-unit');
     // The weapon trace sits below the existing damage count and burst total.
-    const layer = ally ? battle : target.closest('.enemy-group-unit,#battle-enemy') || battle;
+    const key=d.side+'/'+d.targetId;
+    const now=performance.now();
+    if(now-(liveImpacts.get(key)??-1000)<battleDelayMs(58))return;
+    liveImpacts.set(key,now);
+    const layer = battle;
     const fx = transient('bt-fx bt-' + type, battleDelayMs(type === 'heal' ? 760 : 590), layer);
     const r = place(fx, target);
     const size = ally ? r.width * 1.46 : singleTarget ? Math.min(355, r.height * 1.2) : Math.min(210, Math.max(105, r.width * 1.1));
@@ -220,10 +271,25 @@
     const color = ({hurt:'#ff806d',heal:'#74ffcd',guard:'#85d9ff',evade:'#c4e7ff'})[type]
       || tones[d.element || d.action?.element] || (magic ? '#79f6ff' : '#ffe1a0');
     fx.style.setProperty('--bt-color', color);
+    if(type==='strike' && r.width && r.height){
+      blade(target,size,color,magic,['union','sp'].includes(d.action?.kind));
+      play(target,[{translate:'0 0'},{translate:'-7px -2px',offset:.16},{translate:'3px 0',offset:.49},{translate:'0 0'}],battleDelayMs(300));
+    }
+    if(type==='hurt'||type==='guard'||type==='heal'){
+      const member=findMember(d.targetId);
+      if(member){
+        const wash=transient('bt-reply',battleDelayMs(510));
+        const box=place(wash,member);
+        wash.style.width=box.width+'px';wash.style.height=box.height+'px';
+        wash.style.color=color;
+        wash.animate([{opacity:0},{opacity:.82,offset:.13},{opacity:0}],{duration:battleDelayMs(510),fill:'both'});
+        if(type==='hurt')play(target,[{translate:'0 0'},{translate:'-4px 0',offset:.16},{translate:'3px 0',offset:.47},{translate:'0 0'}],battleDelayMs(290));
+      }
+    }
     // A second crescent only on weapon hits. Native sprite work remains visible underneath.
     make('i','bt-orbit',fx);
     if (type === 'strike' || type === 'hurt') {
-      make('i', magic ? 'bt-sigil' : 'bt-edge',fx);
+      if(ally)make('i', magic ? 'bt-sigil' : 'bt-edge',fx);
       make('i','bt-star',fx);
     }
     if (type === 'guard') make('i','bt-shield',fx);
@@ -261,3 +327,29 @@
     if (d.amount > 0) queueMicrotask(() => requestAnimationFrame(() => impact({...d,side:'party'},'heal')));
   });
 })();
+
+// Keep decoded stills mounted during consecutive hits. Animated enemies and
+// changes in the encounter's membership follow the game's native renderer.
+function renderExpeditionEnemies(group,markup) {
+  if(!matchMedia('(min-width:900px)').matches || !group.children.length || markup.includes("data-enemy-idle")){
+    return extRenderEnemyGroup(group,markup);
+  }
+  const template=document.createElement('template');
+  template.innerHTML=markup;
+  const next=[...template.content.children];
+  const same=next.length===group.children.length&&next.every((row,i)=>{
+    const old=group.children[i],image=old.querySelector('img');
+    return old.dataset.enemyId===row.dataset.enemyId&&image&&!image.hasAttribute("data-enemy-idle")&&
+      image.getAttribute("src")===row.querySelector("img")?.getAttribute("src");
+  });
+  if(!same)return extRenderEnemyGroup(group,markup);
+  for(const [i,fresh] of next.entries()){
+    const unit=group.children[i];
+    unit.classList.remove("target-highlight");
+    for(const selector of [":scope > span",":scope > .enemy-unit-hp",":scope > .enemy-unit-status",":scope > small"]){
+      const value=fresh.querySelector(selector),prior=unit.querySelector(selector);
+      if(value&&!prior)unit.append(value);
+      else if(value&&!value.isEqualNode(prior))prior.replaceWith(value);
+    }
+  }
+}

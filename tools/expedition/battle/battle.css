@@ -756,3 +756,19 @@ body.battle-speed-fast #battle.bt-motion #battle-enemy .sp-damage-hit {animation
 @keyframes bt-target {from {scale:.35;opacity:0} to {scale:1;opacity:1}}
 @keyframes bt-panel {from {opacity:.46;clip-path:inset(0 6% 0 6%)}to {opacity:1;clip-path:inset(-48px)}}
 @keyframes bt-ready {0%,22% {translate:-72% 0} 76%,100% {translate:72% 0}}
+
+/* Thin trails cross the target, never the command or number layers. */
+#battle .bt-cut,#battle .bt-reply {
+ position:absolute;translate:-50% -50%;z-index:22;pointer-events:none;user-select:none;
+}
+#battle .bt-cut {aspect-ratio:1;contain:layout}
+#battle .bt-cut svg {width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 4px currentColor)}
+#battle .bt-reply{
+ background:linear-gradient(94deg,currentColor,transparent 47%);mask-image:linear-gradient(95deg,#0009,#0002 46%,transparent 90%);
+ border:2px solid currentColor;box-sizing:border-box
+}
+@media (min-width:900px){
+ #battle.battle-ui-preview:not(.bt-motion) #battle-enemy .combat-number.damage{
+   animation:none!important;transition:none!important;opacity:1!important;transform:translate(-50%,-50%)!important
+ }
+}

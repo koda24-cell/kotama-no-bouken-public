@@ -19,10 +19,77 @@ const ExpeditionLedger = (() => {
   const faces=crown.querySelector("div");
   const active=()=>state.screen==="field" && dlg.open;
   const motion=()=>!reducedCityMotion();
+  const moving=new WeakMap();
   const animate=(el,frames,time=390,delay=0)=>{
-    if(el&&motion())el.animate(frames,{duration:time,delay,easing:"cubic-bezier(.18,.78,.22,1)",fill:"backwards"});
+    if(!el?.animate||!motion())return;
+    moving.get(el)?.cancel();
+    const a=el.animate(frames,{duration:time,delay,easing:"cubic-bezier(.18,.78,.22,1)",fill:"backwards"});
+    moving.set(el,a);
+    a.onfinish=a.oncancel=()=>{if(moving.get(el)===a)moving.delete(el);};
   };
-  const reveal=el=>animate(el,[{translate:"0 10px",opacity:.18},{translate:"0 0",opacity:1}]);
+  const reveal=el=>animate(el,[{translate:"0 10px",opacity:.42},{translate:"0 0",opacity:1}],310);
+
+  // One flight at a time. The cursor and all controls stay live throughout.
+  let flight;
+  function stopFlight(){flight?.remove();flight=null;}
+  function routeLight(from,to,kind){
+    stopFlight();
+    if(!motion()||!active()||!from||!to||from===to||innerWidth<750)return;
+    const a=from.getBoundingClientRect(),b=to.getBoundingClientRect(),o=dlg.getBoundingClientRect();
+    if(!a.width||!b.width||a.bottom<0||a.top>innerHeight||b.bottom<0||b.top>innerHeight)return;
+    const sx=a.left+a.width/2-o.left,sy=a.top+a.height/2-o.top;
+    const x=b.left+b.width/2-o.left,y=b.top+b.height/2-o.top;
+    const rail=kind==="tab",duration=rail?340:420;
+    const cx=(sx+x)*.5-(rail?Math.min(28,Math.abs(sy-y)*.095):0);
+    const cy=(sy+y)*.5-(rail?0:Math.min(77,Math.abs(sx-x)*.14));
+    const layer=document.createElement("div");
+    layer.className="ledger-flight";layer.setAttribute("aria-hidden","true");
+    flight=layer;dlg.append(layer);
+    const d="M"+sx+" "+sy+"Q"+cx+" "+cy+" "+x+" "+y;
+    for(let n=0;n<7;n++){
+      const bead=document.createElement("i");
+      bead.style.offsetPath='path("'+d+'")';
+      bead.style.offsetAnchor="center";
+      bead.style.width=bead.style.height=(n===0?6:Math.max(1.15,3.5-n*.4))+"px";
+      layer.append(bead);
+      bead.animate([{offsetDistance:"0%",opacity:0},{opacity:1-n*.1,offset:.16},{opacity:.87-n*.1,offset:.8},{offsetDistance:"100%",opacity:0}],
+        {duration:duration-60,delay:n*12,fill:"both",easing:"cubic-bezier(.35,0,.22,1)"});
+    }
+    for(let n=0;n<2;n++){
+      const wave=document.createElement("b");
+      layer.append(wave);
+      const size=Math.min(290,b.width*(rail?1.6:1.05));
+      Object.assign(wave.style,{width:size+"px",height:size+"px",left:x+"px",top:y+"px"});
+      wave.animate([{transform:"translate(-50%,-50%) scale(.24)",opacity:0},{opacity:.86,offset:.2},
+        {transform:"translate(-50%,-50%) scale("+(1.13+n*.22)+")",opacity:0}],
+        {duration:410,delay:duration-130+n*72,fill:"both",easing:"ease-out"}).onfinish=()=>{
+          if(n===1&&flight===layer)stopFlight();
+        };
+    }
+  }
+  dlg.addEventListener("scroll",stopFlight,true);
+  window.addEventListener("resize",stopFlight);
+  function pageTurn(prev,next){
+    stopFlight();
+    if(!motion())return;
+    const dir=prev<0?0:Math.sign(next-prev);
+    const seal=tabs[next].querySelector("svg");
+    routeLight(tabs[prev]?.querySelector("svg"),seal,"tab");
+    animate(seal,[{rotate:(dir*-65)+"deg",filter:"brightness(1.8)"},{rotate:"0deg",filter:"brightness(1)"}],430);
+    animate(crown.firstElementChild,[{opacity:.5,translate:"0 "+(dir*13)+"px"},{opacity:1,translate:"0 0"}],300);
+    // Keep the hit areas stationary. Text and illustrations arrive separately.
+    const rows=list.querySelectorAll(".field-formation-slots button img,.field-audio-settings>*,.nocturne-purpose>*");
+    [...rows].slice(0,8).forEach((el,i)=>animate(el,[{translate:"0 14px",opacity:.5},{translate:"0 0",opacity:1}],340,i*31));
+    if(next===4){
+      const tree=list.querySelector(".training-ref-tree");
+      animate(tree?.querySelector("svg"),[{scale:".84",rotate:"-9deg",opacity:.4},{scale:"1",rotate:"0deg",opacity:1}],580);
+      [...list.querySelectorAll(".training-ref-node")].slice(0,18).forEach((el,i)=>{
+        animate(el.firstElementChild,[{scale:".7",filter:"brightness(1.8)"},{scale:"1",filter:"brightness(1)"}],380,i*16);
+      });
+    }
+    if(next===5)animate(list.querySelector(".nocturne-journal h3"),[{opacity:.4,letterSpacing:".28em"},{opacity:1,letterSpacing:".13em"}],425);
+    if(next!==0&&next!==2&&next!==1)animate(list,[{opacity:.68},{opacity:1}],190);
+  }
   let tab=-1, category=0, selected="";
   const fresh=new Set();
   let lastFlags, vitalSigns;
@@ -60,6 +127,8 @@ const ExpeditionLedger = (() => {
   function open(){
     if(!active())return;
     dlg.prepend(crown);
+    for(const b of tabs)b.dataset.expeditionCue="page";
+    $("field-return-to-exploration").dataset.expeditionCue="back";
     dlg.setAttribute("aria-label","探索メニュー");
     tabs.forEach((b,i)=>{b.insertAdjacentHTML("afterbegin",emblem(i));b.title=b.textContent;});
     faces.innerHTML=getParty().map(c=>'<button type="button" aria-label="'+esc(c.name)+'" title="'+esc(c.name)+'" data-face="'+esc(c.id)+'"><span>'+getCharacterImage(c)+'</span></button>').join("");
@@ -69,7 +138,9 @@ const ExpeditionLedger = (() => {
     animate(crown,[{opacity:0,translate:"0 -8px"},{opacity:1,translate:"0 0"}]);
     [...faces.children].forEach((b,i)=>animate(b,[{scale:".7",opacity:0},{scale:"1",opacity:1}],360,i*40));
     dlg.addEventListener("close",()=>{
-      crown.remove();dlg.removeAttribute("aria-label");
+      lastShown="";stopFlight();crown.remove();
+      for(const b of tabs)delete b.dataset.expeditionCue;
+      delete $("field-return-to-exploration").dataset.expeditionCue;dlg.removeAttribute("aria-label");
       tabs.forEach(b=>{b.querySelector("svg")?.remove();b.removeAttribute("title");});
       tab=-1;category=0;selected=previousHero="";vitalSigns=null;
     },{once:true});
@@ -93,9 +164,9 @@ const ExpeditionLedger = (() => {
     }
     if(tab===5)journal();
     if(tab!==2)vitalSigns=null;
-    if(prev!==tab)reveal(list);
+    if(prev!==tab)pageTurn(prev,tab);
   }
-  let previousHero="";
+  let previousHero="",lastShown="";
   function sync(){
     if(!active())return;
     const id=tab===1?$("field-status-character")?.value:tab===2?$("field-skill-actor")?.value:tab===4?list.querySelector("[data-training-character][aria-pressed=true]")?.dataset.trainingCharacter:null;
@@ -109,7 +180,13 @@ const ExpeditionLedger = (() => {
       level.className="nocturne-level";
       const exp=levelOf(person)>=LEVEL_CAP?1:levelExpNow(person)/Math.max(1,levelExpToNext(levelOf(person)));
       level.style.setProperty("--exp",100*exp+"%");
-      animate(list.querySelector(".field-status-art img"),[{translate:"5% 0",opacity:0},{translate:"0 0",opacity:1}],470);
+      const delta=[...faces.children].findIndex(b=>b.dataset.face===id)-[...faces.children].findIndex(b=>b.dataset.face===lastShown);
+      lastShown=id;
+      const art=list.querySelector(".field-status-art img");
+      animate(art,[{translate:(delta<0?"-5%":"5%")+" 0",scale:"1.075",opacity:.2},
+        {opacity:1,offset:.54},{translate:"0 0",scale:"1",opacity:1}],535);
+      animate(level,[{rotate:"-22deg",scale:".76"},{rotate:"0deg",scale:"1"}],530,65);
+      animate(list.querySelector(".field-status-art-caption"),[{translate:"0 18px",opacity:.1},{translate:"0 0",opacity:1}],390,105);
       [...list.querySelectorAll(".field-status-info > *")].forEach((e,i)=>animate(e,[{opacity:0,translate:"-14px 0"},{opacity:1,translate:"0 0"}],300,i*27));
     }
     if(tab===2)skills(getCharacter(id));
@@ -205,7 +282,7 @@ const ExpeditionLedger = (() => {
     const discard=[...list.querySelectorAll("[data-discard]")];
     const key=x=>group(x)+":"+x.id;
     const art=x=>window.KotamaShopArt.forLedger(x.id);
-    function select(i,focus){
+    function select(i,focus,fly=false){
       const x=rows[i];selected=key(x);
       items.forEach((item,j)=>item.setAttribute("aria-pressed",String(i===j)));
       detail.innerHTML='<figure></figure><small>'+groups[group(x)]+'　／　所持数 '+x.n+'</small><h3>'+esc(x.name)+'</h3><p>'+esc(x.item?.description||x.item?.effect||(group(x)===3?"迷宮で得た素材。街の商店で売却できます。":"所持アイテム"))+'</p>';
@@ -215,17 +292,22 @@ const ExpeditionLedger = (() => {
       button.setAttribute("aria-label",x.name+"を1個捨てる");
       detail.append(button);detail.scrollTop=0;
       animate(figure.firstChild,[{scale:".73",rotate:"-9deg",opacity:.2},{scale:"1.04",offset:.67,opacity:1},{scale:"1",rotate:"0deg",opacity:1}],450);
+      if(fly){
+        routeLight(items[i],figure,"item");
+        animate(detail.querySelector("h3"),[{translate:"0 7px",opacity:.68},{translate:"0 0",opacity:1}],230);
+      }
       if(focus)items[i].focus({preventScroll:true});
     }
     items.forEach((button,i)=>{
       button.replaceChildren(art(rows[i]),document.createElement("span"),document.createElement("b"));
       button.children[1].textContent=rows[i].name;
       button.children[2].textContent="× "+rows[i].n;
-      button.onclick=()=>select(i);grid.append(button);
+      button.dataset.expeditionCue=group(rows[i])===1?"gear":"trinket";
+      button.onclick=()=>select(i,false,true);grid.append(button);
     });
     const filters=document.createElement("section");filters.className="nocturne-filters";
     function filter(n,focus){
-      category=n;
+      stopFlight();category=n;
       [...filters.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===n)));
       let rank=0;
       items.forEach((b,i)=>{
@@ -238,7 +320,7 @@ const ExpeditionLedger = (() => {
       else detail.innerHTML="<h3>所持品なし</h3><p>探索で手に入れた品がここに並びます。</p>";
     }
     groups.forEach((title,n)=>{
-      const b=document.createElement("button");b.type="button";b.textContent=title;
+      const b=document.createElement("button");b.type="button";b.textContent=title;b.dataset.expeditionCue="page";
       b.disabled=!!n&&!rows.some(x=>group(x)===n);b.onclick=()=>filter(n);filters.append(b);
     });
     bag.append(filters,grid);
@@ -293,12 +375,14 @@ const ExpeditionLedger = (() => {
     const duration=circle?410:510;
     path.animate([{strokeDasharray:"0 100"},{strokeDasharray:"100 100"}],{duration,fill:"forwards"});
     for(const [delay,radius] of [[0,2.8],[26,1.65],[51,1.12]]){
-      const star=document.createElementNS(ns,"circle");
-      star.setAttribute("r",radius);
-      star.setAttribute("fill","#fffbda");
-      star.style.offsetPath='path("'+d+'")';star.style.offsetAnchor="center";
+      // Reuse the border path. A separate offset-path on an SVG circle
+      // inherits a viewport-based anchor and drifts away from the stroke.
+      const star=path.cloneNode(false);
+      star.setAttribute("stroke-width",2*radius);
+      star.setAttribute("stroke","#fffbda");
+      star.setAttribute("stroke-dasharray",".01 100");
       svg.append(star);
-      star.animate([{offsetDistance:"0%"},{offsetDistance:"100%"}],{duration,delay,fill:"both"});
+      star.animate([{strokeDashoffset:"0"},{strokeDashoffset:"-99.99"}],{duration,delay,fill:"both"});
     }
     svg.animate([{opacity:.4},{opacity:1,offset:.2},{opacity:.92,offset:.72},{opacity:0}],duration+215)
       .onfinish=()=>{if(trace===svg)clear();};
@@ -307,5 +391,10 @@ const ExpeditionLedger = (() => {
   document.addEventListener("focusin",draw);
   document.addEventListener("scroll",clear,true);
   document.addEventListener("click",clear,true);
+  document.addEventListener("close",clear,true);
+  document.addEventListener("pointerout",e=>{
+    const el=e.target.closest?.(selector);
+    if(el&&!(e.relatedTarget instanceof Node&&el.contains(e.relatedTarget)))clear();
+  });
   window.addEventListener("resize",clear);
 })();

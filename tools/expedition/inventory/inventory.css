@@ -215,27 +215,22 @@ body[data-screen=field] #field-inventory-dialog[open][data-menu-tab] {
  & .nocturne-item figure::before{background:radial-gradient(circle at 50% 0,#ffeda6 0 2px,transparent 3px),radial-gradient(circle at 50% 100%,#ffeda6 0 2px,transparent 3px)}
 }
 body[data-city-motion]:not([data-ui-effects=reduced]){
- & #field-inventory-dialog[open][data-menu-tab] .nocturne-head:before{content:"";position:absolute;bottom:-1px;width:27%;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,#ffdf95,transparent);box-shadow:0 0 9px #edcd7055;animation:ledger-spark 7.9s infinite ease-in-out}
- & #field-inventory-dialog[open][data-menu-tab] .nocturne-item figure::before{animation:ledger-turn 28s linear infinite}
- & #field-inventory-dialog[open][data-menu-tab] .nocturne-faces button[aria-pressed=true]::before{border-top:2px solid #fff5be;border-bottom:2px solid #fff5be;border-inline-color:#efc87d55;animation:ledger-turn 6s linear infinite}
- & #field-inventory-dialog[open] .nocturne-journal article{animation:ledger-ink .66s ease-out both}
- & #field-inventory-dialog[open] .nocturne-journal article:nth-of-type(2){animation-delay:.09s}
- & #field-inventory-dialog[open] .nocturne-journal article:nth-of-type(n+3){animation-delay:.18s}
- & #field-inventory-dialog[open] .field-formation-slots button[aria-pressed=true] img{animation:ledger-swap .45s ease-out}
+ & #field-inventory-dialog[open][data-menu-tab] .nocturne-head:before{content:"";position:absolute;bottom:-1px;width:27%;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,#ffdf95,transparent);box-shadow:0 0 9px #edcd7055;animation:ledger-spark 7.9s infinite ease-in-out!important}
+ & #field-inventory-dialog[open][data-menu-tab] .nocturne-item figure::before{animation:ledger-turn 28s linear infinite!important}
+ & #field-inventory-dialog[open][data-menu-tab] .nocturne-faces button[aria-pressed=true]::before{border-top:2px solid #fff5be;border-bottom:2px solid #fff5be;border-inline-color:#efc87d55;animation:ledger-turn 6s linear infinite!important}
  & #field-inventory-dialog[open] .field-formation-slots button[aria-pressed=true] strong:before{content:"✦ ";color:#ffdc8a}
  & #field-inventory-dialog[open] :is(button,button>svg,.shop-shelf-art,.field-formation-art img), & #stage-select-dialog .field-floor-button,& #kotama-choice-dialog button{transition:scale .18s,filter .18s,background-color .18s,border-color .18s,box-shadow .18s!important}
  & #field-inventory-dialog[open] :is(.nocturne-grid button:hover .shop-shelf-art,.field-formation-slots button:hover img,nav button:hover>svg){scale:1.07}
  & :is(#field-inventory-dialog[open],#stage-select-dialog,#kotama-choice-dialog) button:not(:disabled):active{scale:.953!important;transition-duration:.055s!important}
- & :is(#stage-select-dialog:not([hidden]),#kotama-choice-dialog[open]){animation:ledger-veil .25s ease-out}
- & #stage-select-dialog:not([hidden]) .game-dialog-panel,& #kotama-choice-dialog[open] :is(h2,p,.kotama-choice-actions){animation:ledger-in .38s cubic-bezier(.18,.7,.18,1) backwards}
- & #stage-select-dialog:not([hidden]) .field-floor-button{animation:ledger-in .46s .09s cubic-bezier(.18,.7,.18,1) backwards}
- & #stage-select-dialog:not([hidden]) .field-floor-button:nth-child(2),& #kotama-choice-dialog[open] p{animation-delay:.13s}
- & #stage-select-dialog:not([hidden]) .field-floor-button:nth-child(3),& #kotama-choice-dialog[open] .kotama-choice-actions{animation-delay:.17s}
+ & :is(#stage-select-dialog:not([hidden]),#kotama-choice-dialog[open]){animation:ledger-veil .25s ease-out!important}
+ & #stage-select-dialog:not([hidden]) .game-dialog-panel,& #kotama-choice-dialog[open] :is(h2,p,.kotama-choice-actions){animation:ledger-in .38s cubic-bezier(.18,.7,.18,1) backwards!important}
+ & #stage-select-dialog:not([hidden]) .field-floor-button{animation:ledger-in .46s .09s cubic-bezier(.18,.7,.18,1) backwards!important}
+ & #stage-select-dialog:not([hidden]) .field-floor-button:nth-child(2),& #kotama-choice-dialog[open] p{animation-delay:.13s!important}
+ & #stage-select-dialog:not([hidden]) .field-floor-button:nth-child(3),& #kotama-choice-dialog[open] .kotama-choice-actions{animation-delay:.17s!important}
 }
 @keyframes ledger-swap{0%{translate:0 0}38%{translate:0 -8px;filter:brightness(1.26)}100%{translate:0 0}}
 @keyframes ledger-veil{from{opacity:.3}}
 @keyframes ledger-in{from{opacity:0;translate:0 16px}}
-@keyframes ledger-ink{from{opacity:.2;clip-path:inset(0 85% 0 0)}to{opacity:1;clip-path:inset(0)}}
 @keyframes ledger-turn{to{rotate:1turn}}
 @keyframes ledger-spark{0%,65%,100%{opacity:0}0%{translate:0}25%{opacity:.88}65%,100%{translate:265%}}
 body #stage-select-dialog:has(.dungeon-select-groups){
@@ -382,7 +377,7 @@ body[data-screen=field] #field-inventory-dialog[open][data-menu-tab] #field-skil
    border:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 40 40' stroke='%23ffe8ae' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M5 18Q7 4 20 4Q30 4 35 14M5 23Q7 32 3 35M8 18Q11 6 20 7Q34 8 32 23T37 33M10 12Q5 8 12 5M8 21Q12 26 7 36M12 23Q12 10 21 11Q29 12 29 21Q29 33 35 36M13 26Q14 31 11 37M16 35Q18 29 16 22Q16 15 21 15Q25 15 25 21Q24 30 29 36M20 19Q19 28 23 37M35 19L36 27'/%3E%3C/svg%3E") center/contain no-repeat;
    width:31px;height:31px;left:16px;transform:translateY(-50%) rotate(-18deg);filter:drop-shadow(0 0 4px #ffcf746b);box-shadow:none
  }
- body[data-city-motion][data-screen=field] #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice].is-selected::before{animation:ledger-print .42s ease-out}
+ body[data-city-motion][data-screen=field] #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice].is-selected::before{animation:ledger-print .42s ease-out!important}
 }
 @keyframes ledger-print{0%{opacity:0;transform:translateY(-50%) rotate(-28deg) scale(1.42)}40%{opacity:1;transform:translateY(-50%) rotate(-18deg) scale(.92)}100%{transform:translateY(-50%) rotate(-18deg)}}
 body[data-screen=field] #field-inventory-dialog[open][data-menu-tab]{
@@ -412,7 +407,7 @@ body[data-screen=field] #field-inventory-dialog[open][data-menu-tab] #field-inve
 }
 body[data-city-motion][data-screen=field] #field-skill-options .nocturne-targets div:has(.ledger-gain)::after{
  content:"";position:absolute;bottom:1.8dvh;left:var(--from);width:var(--gain);height:6px;background:#c4ffdb;
- box-shadow:0 0 13px #79ffc9;transform-origin:left;animation:ledger-heal .87s ease-out both;pointer-events:none
+ box-shadow:0 0 13px #79ffc9;transform-origin:left;animation:ledger-heal .87s ease-out both!important;pointer-events:none
 }
 @keyframes ledger-heal{0%{transform:scaleX(0)}50%{opacity:1}100%{transform:scaleX(1);opacity:0}}
 @media(min-width:901px) and (min-height:580px){
@@ -421,3 +416,39 @@ body[data-city-motion][data-screen=field] #field-skill-options .nocturne-targets
  }
  body[data-screen=field] #field-inventory-dialog[open][data-menu-tab] #field-inventory-list #field-skill-options>header img[data-appearance-character=warrior]{object-position:50% 0%}
 }
+
+/* The moving point crosses a fixed rail. The two rings dissolve outwards. */
+#field-inventory-dialog .ledger-flight{
+ position:absolute;inset:0;z-index:60;pointer-events:none;overflow:hidden;contain:strict
+}
+#field-inventory-dialog .ledger-flight i,#field-inventory-dialog .ledger-flight b{
+ position:absolute;top:0;left:0;display:block;border-radius:50%;pointer-events:none
+}
+#field-inventory-dialog .ledger-flight i{
+ background:#fffbe2;box-shadow:0 0 4px 1px #fff3a8,0 0 11px 3px #e5a849ae
+}
+#field-inventory-dialog .ledger-flight b{
+ border:1px solid #ffe9ac;box-shadow:0 0 5px #e2bb7259,inset 0 0 11px #ecc47e6b
+}
+body[data-screen=field] #field-inventory-dialog[open][data-menu-tab] .nocturne-journal .ledger-new small{
+ color:#ffce89
+}
+body[data-city-motion][data-screen=field]:not([data-ui-effects=reduced]) #field-inventory-dialog[open][data-menu-tab]{
+ & .nocturne-journal article{animation:ledger-wash .51s cubic-bezier(.24,.67,.22,1) backwards!important}
+ & .nocturne-journal article:nth-of-type(2){animation-delay:70ms!important}
+ & .nocturne-journal article:nth-of-type(3){animation-delay:110ms!important}
+ & .nocturne-journal article:nth-of-type(n+5){animation:none!important}
+ & .nocturne-journal .ledger-new{background:linear-gradient(106deg,#ecc5840d,transparent)}
+ & .nocturne-item figure::after{animation:ledger-open .78s cubic-bezier(.16,.71,.27,1) both!important}
+ & .field-status-art::before{animation:ledger-dial 1.16s cubic-bezier(.19,.8,.15,1) both!important}
+ & .field-status-stats progress{transform-origin:left;animation:ledger-measure .55s cubic-bezier(.2,.68,.19,1) .08s backwards!important}
+ & .nocturne-faces button[aria-pressed=true] span{animation:ledger-aperture .41s cubic-bezier(.19,.78,.25,1)!important}
+ & .nocturne-item .shop-shelf-art img{animation:ledger-float 7.7s ease-in-out .65s infinite!important}
+ & .field-formation-slots button[aria-pressed=true] img{animation:ledger-swap .45s ease-out!important}
+}
+@keyframes ledger-wash{from{opacity:.34;clip-path:ellipse(17% 80% at 5% 28%)}to{opacity:1;clip-path:ellipse(117% 216% at 5% 28%)}}
+@keyframes ledger-open{from{rotate:-54deg;scale:.57;opacity:0}45%{opacity:1}to{rotate:0deg;scale:1}}
+@keyframes ledger-float{0%,100%{translate:0 0}42%{translate:0 -3%}70%{translate:0 -1%}}
+@keyframes ledger-dial{from{opacity:0;rotate:-24deg;scale:.74}to{rotate:0deg;scale:1}}
+@keyframes ledger-measure{from{transform:scaleX(.2)}}
+@keyframes ledger-aperture{0%{filter:brightness(1.6);scale:.75}65%{scale:1.045}100%{scale:1}}

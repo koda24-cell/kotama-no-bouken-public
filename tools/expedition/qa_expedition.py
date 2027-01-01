@@ -49,6 +49,16 @@ def menus(p):
     p.keyboard.press("i")
     p.locator("#field-inventory-dialog[open]").wait_for()
     expect_frame(0)
+    assert p.evaluate("""()=>{
+      const figure=document.querySelector(".nocturne-item figure");
+      return parseFloat(getComputedStyle(figure,"::after").animationDuration)>.5;
+    }""")
+    assert p.evaluate("""()=>{
+      const dialog=$('field-inventory-dialog'),tabs=dialog.querySelectorAll(":scope>nav button");
+      for(let i=0;i<15;i++) tabs[i%7].click();
+      return dialog.dataset.menuTab==="field-inventory-items-tab"&&dialog.querySelectorAll(".ledger-flight").length===1;
+    }""")
+    p.wait_for_function("!document.querySelector('.ledger-flight')")
     p.locator(".nocturne-filters button").nth(2).click()
     p.locator("[data-item-detail]",has_text="回復薬").click()
     assert "30" in p.locator(".nocturne-item").inner_text()
@@ -127,12 +137,27 @@ def menus(p):
     p.wait_for_function("!fieldState.lock")
     p.evaluate("""()=>fieldStartEncounterBattle(["forest-goblin","goblin-scout","mushroom"])""")
     p.wait_for_function("document.querySelectorAll('#battle-party [role=meter]').length===15")
+    assert p.evaluate("""()=>{
+      const pics=[...$('battle-enemy').querySelectorAll('.enemy-group-unit > img')];
+      renderBattle();
+      return pics.length===3&&pics.every(pic=>pic.isConnected);
+    }""")
     shot("battle")
     assert p.evaluate("document.documentElement.scrollHeight<=innerHeight+1")
     p.locator("#battle-commands [data-action=skill]").click()
     shot("combat-skill")
     p.evaluate("""()=>{
-      window.hits=[];
+      window.hits=[];window.hitPositions=[];
+      new MutationObserver(entries=>{
+        for(const added of entries.flatMap(e=>[...e.addedNodes])){
+          if(!added.dataset?.hitUnit||!added.isConnected)continue;
+          const host=$("battle-enemy"),frame=host.getBoundingClientRect();
+          const unit=[...host.querySelectorAll("[data-enemy-id]")].find(n=>n.dataset.enemyId===added.dataset.hitUnit);
+          if(!unit)continue;
+          const image=(unit.querySelector("img")||unit).getBoundingClientRect();
+          if(image.width) hitPositions.push(Math.abs(frame.left+frame.width*parseFloat(added.style.left)/100-image.left-image.width/2));
+        }
+      }).observe($("battle-enemy"),{childList:true,subtree:true});
       document.addEventListener('battle:damage:applied',e=>hits.push(e.detail.side));
       document.addEventListener('battle:turn:end',()=>hits.push('end'));
     }""")
@@ -143,7 +168,8 @@ def menus(p):
             target.first.click()
     p.wait_for_function("hits.includes('end')", timeout=50000)
     assert p.evaluate("hits.length>1")
-    print("Turn",p.evaluate("hits"),flush=True)
+    print("Turn",p.evaluate("[hits, hitPositions]"),flush=True)
+    assert p.evaluate("hitPositions.every(x=>x<8)")
 
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),args=["--disable-dev-shm-usage","--mute-audio"])
