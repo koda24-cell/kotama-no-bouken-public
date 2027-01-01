@@ -1,0 +1,114 @@
+#victory-screen.laurels,.laurel-find{
+ --gilt:#f3da9d;--ice:#ace1fb;--rule:#d4b87a78;--serif:"Yu Mincho","Noto Serif CJK JP",serif;
+ font:500 clamp(13px,min(1.18vw,2.08vh),22px)/1.44 var(--serif);color:#f5f4ef;
+ & .shop-shelf-art{display:grid;position:relative;width:100%;height:100%;place-items:center}
+ & .shop-shelf-art img{display:block;position:absolute;width:96%;height:96%;object-fit:contain;filter:drop-shadow(0 6px 5px #0008)}
+ & .shop-shelf-art.has-image .shop-art-fallback,& .shop-shelf-art:has(.shop-assigned-art.is-loaded) .shop-kind-art{display:none}
+ & .laurel-gem{height:3.2em;aspect-ratio:1;display:grid;place-items:center;background:radial-gradient(#b1cfff59,transparent 72%)}
+ & .laurel-light{position:absolute;inset:0;opacity:0;background:linear-gradient(111deg,transparent 24%,#ffedb692 50%,transparent 75%);pointer-events:none}
+}
+#victory-screen.laurels{
+ background:linear-gradient(100deg,#04081952,#11183769 34%,#060c1cf5 55%,#040713fa),url(./assets/ui/skills-sky.webp) center/cover #0b1631;
+ animation:none!important;cursor:default;
+ & .laurel-stage{position:relative;width:min(100%,180vh);min-width:min(100%,870px);min-height:100%;margin:auto;display:grid;grid-template-columns:44% 52%;align-items:center}
+ & button{box-sizing:border-box;border:0;min-height:0;min-width:0;position:relative;color:inherit;cursor:pointer;font:inherit;box-shadow:none;border-radius:0;overflow:hidden;transition:background .22s,filter .22s;text-align:left}
+ & button:is(:hover,:focus-visible){filter:brightness(1.24);background-color:#6174934a}
+ & button:focus-visible{outline:2px solid var(--ice);outline-offset:1px}
+ & header{position:absolute;inset:5.6% 56% auto 0;text-align:center;color:var(--gilt);z-index:2;text-shadow:0 2px 9px #030617}
+ & header small,& .laurel-caption small{display:flex;align-items:center;justify-content:center;gap:1em;font:500 .87em/2 Georgia,serif;letter-spacing:.26em}
+ & header small:before,& header small:after,& .laurel-caption small:before,& .laurel-caption small:after{content:"";height:1px;width:19%;background:linear-gradient(90deg,transparent,var(--gilt))}
+ & header small:after,& .laurel-caption small:after{scale:-1}
+ & h1#victory-heading{margin:0;color:#ffeac1;letter-spacing:.08em;font:500 3.38em/1.22 Georgia,var(--serif);text-shadow:0 4px 14px #02081f}
+ & .laurel-focus{position:absolute;inset:0 56% 0 0;overflow:hidden;isolation:isolate}
+ & .laurel-wheel{position:absolute;width:83%;aspect-ratio:1;top:48%;left:50%;translate:-50% -50%;border:1px solid var(--rule);border-radius:50%;background:radial-gradient(#7f9fe2bb,#51679663 50%,transparent 71%);box-shadow:0 0 38px #a0c1ff32,inset 0 0 27px #9bbafc41}
+ & .laurel-wheel:before,& .laurel-wheel:after{content:"";position:absolute;inset:2%;border:1px solid var(--rule);border-radius:50%;background:repeating-conic-gradient(#e6c581aa 0 .24deg,transparent .24deg 3deg);mask:radial-gradient(closest-side,transparent 96%,black 96%)}
+ & .laurel-wheel:after{inset:8%;background:repeating-conic-gradient(transparent 0 14deg,var(--gilt) 14deg 15deg,transparent 15deg 30deg);mask:radial-gradient(closest-side,transparent 97%,black 97%)}
+ & .laurel-art{position:absolute;inset:18% 0 0;display:grid;place-items:center;mask:linear-gradient(black 54%,transparent 92%)}
+ & .laurel-art>img{position:absolute;top:0;left:50%;translate:-50%;width:105%;height:auto;max-width:none;max-height:none;filter:drop-shadow(0 6px 20px #0008)}
+ & .laurel-art.is-item{inset:26% 19% 29%;mask:none;filter:drop-shadow(0 0 26px #badcfd63)}
+ & .laurel-caption{position:absolute;bottom:7%;width:100%;text-align:center;color:var(--gilt);font-size:1.25em;text-shadow:0 2px 6px #030612,0 1px 14px #000}
+ & .laurel-caption strong{font-size:1.84em;color:white;letter-spacing:.08em}
+ & .laurel-caption span{font:1.45em Georgia,serif;margin-left:.6em}
+ & .laurel-caption div{margin:.55em auto 0;background:linear-gradient(90deg,transparent,#060b1fda 30% 70%,transparent);padding:.24em;font-size:.94em}
+ & .laurel-spark{position:absolute;width:.8em;height:1.6em;background:#fff4b6;clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%);opacity:0}
+ & main{grid-column:2;width:100%;min-width:0;margin:0;padding:1.5em 0;background:none;display:flex;flex-direction:column;gap:.32em;text-align:left}
+ & .laurel-stats,& footer{display:flex;align-items:center;gap:1.5em}
+ & .laurel-stats strong{font-size:1.39em;letter-spacing:.05em}
+ & .laurel-stats small{display:block;font-size:.9em;color:#bccbe0}
+ & .laurel-stats div:last-child{margin-left:auto;text-align:right;color:var(--gilt)}
+ & .laurel-stats div:last-child strong{font:1.99em Georgia,serif}
+ & .laurel-rank{position:relative;text-align:center;color:var(--gilt);font:2.32em/1 Georgia,serif;width:1.7em;text-shadow:0 0 16px #ffd367bd}
+ & .laurel-rank small{font-size:.32em;letter-spacing:.15em;color:inherit}
+ & .laurel-rank:before{content:"";position:absolute;inset:0;border:1px solid var(--rule);transform:rotate(45deg)}
+ & h2{display:flex;align-items:center;font:600 1.06em/1.7 var(--serif);letter-spacing:.1em;color:var(--gilt);gap:.9em;margin:.59em 0 .17em;padding:0;border:none}
+ & h2:before{content:"";width:.46em;height:.46em;background:var(--gilt);rotate:45deg;box-shadow:0 0 .52em #f1c775aa}
+ & h2:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--rule),transparent)}
+ & h2 small{font:normal .73em Georgia,serif;letter-spacing:.21em;color:#b5a47f}
+ & .laurel-ally{display:grid;align-items:center;grid-template-columns:3.52em 26% 1fr 22%;gap:.85em;padding:.19em .9em;background:linear-gradient(90deg,#5b78a340,#3f598637,transparent);border-bottom:1px solid #97cae82e}
+ & button[aria-pressed=true]{background:linear-gradient(90deg,#c3a26554,#8e805927);box-shadow:inset .21em 0 var(--gilt),inset 0 1px var(--rule),inset 0 -1px var(--rule)}
+ & .laurel-face{width:3.44em;aspect-ratio:1;position:relative;overflow:hidden;border-radius:50%;border:1px solid #d5bb8896;background:radial-gradient(#adb9d0,#142341)}
+ & [data-face=kotama]{--scale:226%;--rise:-7%;--x:53%}
+ & [data-face=warrior]{--scale:167%;--x:44%}
+ & [data-face=knight]{--scale:238%;--rise:-38%}
+ & [data-face=mage]{--scale:148%;--x:42%}
+ & [data-face=healer]{--scale:245%;--rise:-49%}
+ & [data-face=princess]{--scale:218%;--rise:-7%;--x:55%}
+ & [data-face=reaper]{--scale:225%;--rise:-37%;--x:55%}
+ & [data-face=highlander]{--scale:215%;--rise:-32%}
+ & [data-face=samurai]{--scale:234%;--rise:-20%}
+ & .laurel-face img{position:absolute;top:0;left:50%;width:var(--scale,185%);height:auto;max-width:none;max-height:none;translate:calc(-1 * var(--x,50%)) 0;margin-top:var(--rise,0%);scale:1}
+ & .laurel-label strong{display:block;font-size:1.13em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ & .laurel-label span,& .laurel-exp,& .laurel-up{font:1em/1.4 Georgia,serif;font-variant-numeric:tabular-nums;color:var(--ice)}
+ & .laurel-exp{display:grid;gap:.32em;font-size:.92em;color:#d9e6f6}
+ & .laurel-exp i{display:block;height:.32em;background:#050710;border:1px solid #9aacc463}
+ & .laurel-exp b{position:relative;display:block;background:linear-gradient(90deg,#4c85d8,#9feaff);height:100%;box-shadow:0 0 9px #5cafde82}
+ & .laurel-exp b:after{content:"";position:absolute;right:-1px;top:50%;translate:0 -50%;height:.58em;width:2px;background:white;box-shadow:0 0 6px #a3deff}
+ & .laurel-up{text-align:right}
+ & .laurel-up b{display:block;font-weight:500;letter-spacing:.1em;color:var(--gilt);text-shadow:0 0 .76em #efb1378a}
+ & .growing .laurel-label span{color:var(--gilt)}
+ & .fallen{filter:grayscale(.8);opacity:.7}
+ & .laurel-drops{display:flex;align-items:center;flex-wrap:wrap;gap:.65em;min-height:3.5em;color:#bacbdc}
+ & button.victory-loot{display:flex;align-items:center;gap:.61em;padding:.1em .98em .1em .25em;background:linear-gradient(120deg,#343a55ab,#111627aa);border:1px solid #caba904d;color:white;font-size:1em}
+ & .victory-loot b{color:var(--gilt);font:1.22em Georgia,serif}
+ & .laurel-notes{white-space:pre-line;font-size:.93em;color:#d1dff0;line-height:1.7}
+ & .laurel-notes p{margin:0}
+ & .laurel-notes b{color:var(--gilt)}
+ & footer{justify-content:space-between;margin-top:.75em;border-top:1px solid var(--rule);padding-top:1em}
+ & footer small{color:#a8b6cb;font-size:.87em}
+ & footer button.victory-primary{border:1px solid var(--gilt);text-align:center;background:linear-gradient(115deg,#fff0c8,#dfc190);color:#141725;font:700 1.09em var(--serif);width:39%;min-height:2.8em;letter-spacing:.12em;box-shadow:inset 0 0 0 3px #231c4330}
+ & .victory-primary:after{content:"　✦"}
+}
+#field .laurel-find{
+ position:absolute;z-index:500;top:33%;left:50%;translate:-50% -50%;pointer-events:none;
+ width:85%;display:flex;align-items:center;justify-content:center;gap:1.4em;
+ padding:1.12em;background:linear-gradient(90deg,transparent,#05091df2 18% 82%,transparent);
+ border-block:1px solid;border-image:linear-gradient(90deg,transparent,#e1c589,transparent) 1;
+ &>div,&>strong{color:var(--gilt);font-size:1.31em;letter-spacing:.13em}
+ &>span{position:relative;overflow:hidden;display:flex;align-items:center;gap:.6em;font-size:1.1em}
+ & b{color:var(--gilt)}
+}
+#victory-screen.laurels{
+ & .laurel-up b[hidden]{display:none}
+ & .laurel-orbit{position:absolute;inset:0;border-radius:50%;transform:rotate(62deg);background:conic-gradient(transparent 290deg,#fae6a5 360deg);mask:radial-gradient(closest-side,transparent 99%,black 99.6%)}
+ & .laurel-focus{background:linear-gradient(0deg,#03061b7a,transparent 35%);mask:linear-gradient(90deg,black 88%,transparent)}
+ & .laurel-art[data-face=healer]:not(.is-item)>img,& .laurel-art[data-face=knight]:not(.is-item)>img{top:-11%}
+ & .laurel-art[data-face=mage]:not(.is-item)>img{width:87%}
+ & .laurel-art:not(.is-item){mask:linear-gradient(transparent,black 7% 51%,transparent 91%)}
+ & .laurel-caption{background:radial-gradient(ellipse at center,#02081dab,transparent 68%)}
+ & .laurel-caption strong{display:inline-block;max-width:60%;overflow-wrap:anywhere}
+ & .laurel-exp b[data-empty]:after{display:none}
+ & .laurel-notes{overflow-wrap:anywhere}
+}
+@media (max-height:675px),(max-aspect-ratio:3/2){
+ #victory-screen.laurels{
+  & main{gap:.16em;padding:1em 0}
+  & .laurel-face{width:3em}
+  & .laurel-ally{grid-template-columns:3em 26% 1fr 22%;gap:.58em}
+  & h1#victory-heading{font-size:2.72em}
+  & footer{margin-top:.25em;padding-top:.6em}
+  & .laurel-notes{line-height:1.5}
+ }
+}
+#victory-screen.laurels[data-still],#field .laurel-find[data-still]{
+ &, & *{transition:none!important;animation:none!important}
+}

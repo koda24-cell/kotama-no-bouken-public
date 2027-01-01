@@ -404,9 +404,100 @@ def regalia(p,stage):
     assert p.evaluate("!battleRegalia.curtain($('stage-transition'))&&!battleRegalia.land()")
 
 
+def results(p):
+    def collect(expr):
+        p.evaluate("()=>{window.lootAction="+expr+"}")
+        p.wait_for_selector('#field-dialog:not([hidden])')
+        p.wait_for_function("!!fieldDialogAdvance")
+        seen = p.locator(".laurel-find").all_inner_texts()
+        p.evaluate("()=>{fieldActionPressed()}")
+        # A companion may speak after opening a chest. Only the first line carries the award.
+        p.wait_for_function("()=>$('field-dialog').hidden||!!fieldDialogAdvance")
+        if not p.evaluate("$('field-dialog').hidden"):
+            assert not p.locator(".laurel-find").count()
+            p.evaluate("()=>{fieldActionPressed()}")
+        p.wait_for_function("$('field-dialog').hidden")
+        assert not p.locator(".laurel-find").count()
+        return "".join(seen)
+
+    box="fieldOpenChest({key:'chest:qa',reward:{gold:45,item:'potion',count:2,material:'slime_jelly'}})"
+    p.evaluate("fieldState.flags['chest:first-opened']=true")
+    message=collect(box)
+    assert all(word in message for word in ["回復薬","×2","スライムゼリー","45 G"]),message
+    assert not collect(box)
+    assert p.evaluate("[inventory.potion,materials.slime_jelly]")==[5,3]
+    point="fieldGather({key:'gather:qa',gatherKind:'take',gatherDef:{uses:1}})"
+    assert '×' in collect(point)
+    assert not collect(point)
+    print("PASS grants and cleanup",flush=True)
+
+    p.evaluate("""()=>{fieldStartEncounterBattle(['forest-goblin','goblin-scout','mushroom'])}""")
+    p.wait_for_selector("#battle-commands [data-action=attack]")
+    p.evaluate("""async()=>{
+      for(const [i,c] of getParty().entries()){
+        characterLevels[c.id]=i===2?LEVEL_CAP:1; levelExp[c.id]=0;
+        c.hp=i===1?0:effectiveStats(c).maxHp;
+      }
+      battleState.enemy.hp=0;
+      for(const m of battleState.enemy.members)m.hp=0;
+      battleState.busy=true;
+      window.oldPoints=trainingPoints.kotama||0;
+      await finishStage();
+      window.snapshot=()=>JSON.stringify([state.gold,characterLevels,levelExp,trainingPoints,materials,inventory]);
+      window.saved=snapshot();
+    }""")
+    p.wait_for_selector("dialog.laurels[open]")
+    assert p.evaluate("!reducedCityMotion() && $('victory-screen').getAnimations({subtree:true}).some(a=>a.effect.getTiming().duration>200)")
+    p.wait_for_function("document.querySelector('.victory-primary').textContent==='迷宮へ戻る'")
+    assert p.locator(".laurel-ally").count()==5
+    assert p.locator(".fallen .laurel-up").inner_text()=="戦闘不能"
+    assert p.locator(".laurel-exp").get_by_text("MAX").count()==1
+    points=p.evaluate("trainingPoints.kotama-oldPoints")
+    assert points>3 and '＋'+str(points) in p.locator(".laurel-caption").inner_text()
+    p.locator(".laurel-ally").nth(1).click()
+    assert p.locator(".laurel-caption").is_visible()
+    assert p.evaluate("snapshot()===saved")
+    p.wait_for_timeout(480)
+    p.locator(".victory-primary").click()
+    p.wait_for_function("state.screen==='field'&&!document.querySelector('#victory-screen')")
+    print("PASS actual encounter, points, cap, KO, selection and return",flush=True)
+
+    # Replay a display snapshot with known values to exercise reduced motion and rapid advance.
+    p.evaluate("""()=>{
+      window.calls=0;window.nextStage=()=>{calls++};
+      window.sample=()=>showVictoryResult({members:getParty().map(c=>({
+        id:c.id,name:c.name,active:true,from:3,to:5,before:66,after:7,gained:142,ko:false
+      }))},[1,2].map(count=>({id:'slime_jelly',name:'スライムゼリー',count})));
+      battleSpeed=2;
+      sample();
+    }""")
+    p.keyboard.press("Enter")
+    p.keyboard.press("Enter")
+    assert p.evaluate("calls===0&&$('victory-screen').open")
+    assert p.locator(".victory-loot").count()==1 and "×3" in p.locator(".victory-loot").inner_text()
+    p.locator(".victory-loot").focus()
+    p.keyboard.press("Enter")
+    assert "所持数" in p.locator(".laurel-caption").inner_text()
+    assert p.evaluate("calls===0")
+    p.wait_for_timeout(360)
+    p.evaluate("()=>{const b=document.querySelector('.victory-primary');b.click();b.click()}")
+    p.wait_for_function("calls===1&&!$('victory-screen')")
+    p.evaluate("()=>{uiEffects='reduced';sample()}")
+    assert p.evaluate("""()=>!$('victory-screen').getAnimations({subtree:true}).length &&
+      document.querySelector('.laurel-caption').innerText.includes('＋6')""")
+    p.keyboard.press("Enter")
+    p.wait_for_function("calls===2&&!$('victory-screen')")
+    p.set_viewport_size(dict(width=800,height=600))
+    p.evaluate("sample()")
+    assert p.locator("#victory-screen .victory-content").count()==1
+    print("PASS skip, repeat, keyboard, loot, reduced and narrow display",flush=True)
+
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),args=["--disable-dev-shm-usage","--mute-audio"])
     tests=["walk"] if os.getenv("KOTAMA_ALL_ROUTES")=="1" else ["menus","walk"]
+    if os.getenv("KOTAMA_RESULTS_QA")=="1":
+        tests=["results"]
     for test in (["boss1","boss2","direction","arts"] if os.getenv("KOTAMA_ARTS_QA")=="1" else tests):
         p=b.new_page(viewport=dict(width=1366,height=768),locale="ja-JP",reduced_motion="reduce")
         p.route("**/*",local)
@@ -414,7 +505,9 @@ with sync_playwright() as pw:
         p.set_default_timeout(13000)
         try:
             start(p)
-            if test=="menus":
+            if test=="results":
+                results(p)
+            elif test=="menus":
                 menus(p)
             elif test.startswith("boss"):
                 regalia(p,int(test[-1]))
