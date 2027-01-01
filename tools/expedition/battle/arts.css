@@ -1,0 +1,83 @@
+/* The original cut-in keeps its own lifecycle, SE and accessible text. */
+#union-cutin-layer.arts-running{background:linear-gradient(90deg,#030611bd,#050916a6);isolation:isolate}
+#union-cutin-layer.arts-running::before{display:none!important}
+#union-cutin-layer.arts-running>.union-cutin-swipe{position:absolute!important;clip-path:inset(100%)!important;animation:none!important;visibility:visible}
+#union-cutin-layer .art-cinema{
+ --u:min(1vw,1.82vh);position:relative;isolation:isolate;width:100vw;height:min(84vh,55vw);
+ color:var(--hue);background:#070914;overflow:hidden;clip-path:polygon(0 10%,100% 1%,100% 90%,0 99%);
+ font-family:"Shippori Mincho B1","Yu Mincho","Noto Serif CJK JP",serif;
+ & *{box-sizing:border-box;pointer-events:none}
+ & .art-sky{position:absolute;inset:0;background:
+ radial-gradient(ellipse 40% 69% at 30% 47%,color-mix(in srgb,var(--hue) 47%,transparent),transparent),
+ radial-gradient(ellipse at 75% 48%,#21273d30,#03061696),
+ linear-gradient(102deg,#05071130,#050914bd 63%,#06081adc),url("./assets/ui/skills-sky.webp") center/cover}
+ & .art-wheel,& .art-axis{position:absolute;aspect-ratio:1;width:calc(55 * var(--u));top:50%;left:28%;translate:-50% -50%;opacity:.76}
+ & .art-wheel svg,& .art-axis svg,& .art-seal svg{width:100%;height:100%;display:block}
+ & .art-axis{width:calc(76 * var(--u));left:76%;opacity:.17;color:#ffdf9d}
+ & .art-cast{position:absolute;inset:0 46% 0 2%;display:flex;align-items:start;justify-content:center}
+ & .art-figure{position:relative;flex:none;width:100%;height:100%;transform-origin:50% 45%;filter:drop-shadow(0 2px 12px #03071da8);margin-top:4%}
+ & .art-figure img{display:block;margin:auto;width:100%;height:173%;object-fit:contain;object-position:50% top}
+ & .art-figure:is([data-hero=kotama],[data-hero=mage],[data-hero=samurai]){width:114%;margin-top:6%}
+ & .art-pair .art-figure{width:74%;margin-inline:-15%;margin-top:9%}
+ & .art-pair .art-figure:last-child{margin-top:14%;width:76%}
+ & .art-verse{position:absolute;top:49%;left:74%;translate:-50% -50%;display:grid;justify-items:center;width:43%;text-align:center;text-shadow:0 2px 7px #030716,0 0 12px #050710}
+ & .art-seal{width:calc(5.6 * var(--u));aspect-ratio:1;filter:drop-shadow(0 0 8px currentColor)}
+ & .art-union{font:500 calc(1.14 * var(--u)) Georgia,serif;letter-spacing:.52em;padding:.93em 0 .88em .52em}
+ & .art-rule{height:1px;width:90%;position:relative;background:linear-gradient(90deg,transparent,#daa969 15%,#fff4cf,#daa969 85%,transparent)}
+ & .art-rule:before,& .art-rule:after{content:"";position:absolute;right:14%;width:7px;height:7px;rotate:45deg;translate:0 -45%;background:#ffe9b3;box-shadow:0 0 9px #efac4c}
+ & .art-rule:before{right:86%}
+ & strong{font:700 calc(3.64 * var(--u))/1.6 "Shippori Mincho B1","Yu Mincho","Noto Serif CJK JP",serif;letter-spacing:.07em;text-indent:.07em;white-space:nowrap;color:#fff5d9;padding:.14em 0 .21em}
+ & .art-verse span{font-weight:600;font-size:calc(1.6 * var(--u));letter-spacing:.22em;color:#f0ddbc}
+ & .art-dust,& .art-flare{position:absolute;inset:0}
+ & .art-dust i{position:absolute;width:calc(1.32 * var(--u));aspect-ratio:1;background:radial-gradient(#fff 12%,currentColor 48%,transparent 70%);clip-path:polygon(50% 0,57% 42%,100% 50%,57% 58%,50% 100%,43% 58%,0 50%,43% 42%)}
+ & .art-flare{background:radial-gradient(ellipse 60% 1.2% at 50% 50%,white 3%,currentColor 29%,transparent),radial-gradient(ellipse 54% 22% at 50%,color-mix(in srgb,currentColor 56%,transparent),transparent);mix-blend-mode:screen;rotate:-4deg}
+ &::after,&::before{content:"";position:absolute;width:105%;height:2px;left:-2%;top:6.5%;rotate:-2.7deg;z-index:7;background:linear-gradient(90deg,#66502b,#f3d08a,white,#e7ca92,#655234);box-shadow:0 0 9px #f6cb7a76}
+ &::after{top:93.5%}
+}
+#battle .bt-cast:has(.art-sigil){padding-left:clamp(60px,5.4vw,91px)}
+#battle .art-sigil{position:absolute;top:50%;left:clamp(9px,1vw,18px);translate:0 -50%;width:clamp(38px,3.3vw,62px);color:var(--bt-color);filter:drop-shadow(0 0 6px currentColor)}
+#battle .art-sigil svg{display:block;width:100%}
+#union-cutin-layer .art-cast .art-figure:is([data-hero=gunner],[data-hero=princess],[data-hero=assassin]){margin-top:8%}
+#battle .art-air{position:absolute;inset:0;width:100%;height:100%;z-index:21;pointer-events:none}
+#battle .art-native{opacity:.43}
+#battle .art-impact{background:radial-gradient(closest-side,currentColor,transparent 75%);mix-blend-mode:screen}
+#battle .art-ward{position:absolute;width:clamp(32px,4.5vh,70px);transform:translate(-50%,-50%);z-index:22;pointer-events:none;filter:drop-shadow(0 0 7px currentColor)}
+#battle .art-ward svg{width:100%;display:block;filter:drop-shadow(0 1px 1px #000)}
+
+@media(min-width:900px){
+ #battle.battle-ui-preview .art-cost{
+  display:flex;align-items:center;gap:8px;white-space:nowrap;font:600 clamp(14px,1.2vw,21px) Georgia,serif;
+  padding-right:13px;border-right:1px solid #e4c69575;order:-1;pointer-events:none;
+ }
+ #battle.battle-ui-preview .art-cost svg{width:27px;height:27px}
+ #battle.battle-ui-preview .command-info-window:has(.art-cost) .window-title{display:none!important}
+ #battle.battle-ui-preview .sp-track .art-spend{
+  position:absolute;display:block;inset:0 auto 0;z-index:8;transform-origin:right;
+  background:repeating-linear-gradient(120deg,#704e23 0 2px,#ffe6ac 2px 6px);
+  border-left:2px solid white;pointer-events:none
+ }
+ #battle.battle-ui-preview #battle-enemy .sp-damage-total[data-hits="1"]{display:none!important}
+ #battle.battle-ui-preview #battle-enemy .sp-damage-total{
+  position:absolute;inset:3px 50% auto auto;translate:50% 0;align-items:center;
+  display:flex;flex-direction:row;gap:11px;padding:6px 18px;
+  background:linear-gradient(90deg,transparent,#081429ed 10% 90%,transparent);transform:none;
+ }
+ #battle.battle-ui-preview #battle-enemy .sp-damage-total span{
+  font:600 clamp(12px,1.12vw,17px) Georgia,serif;letter-spacing:.06em;-webkit-text-stroke:0;text-shadow:0 1px 3px black
+ }
+ #battle.battle-ui-preview #battle-enemy .sp-damage-total .sp-damage-total-value{font-size:clamp(18px,1.72vw,30px)}
+ #battle.battle-ui-preview #battle-enemy .sp-damage-hit b{
+   font:700 clamp(26px,3.35vw,62px)/1 Georgia,serif;letter-spacing:0;transform:skewX(6deg);
+ }
+ #battle.battle-ui-preview.bt-motion #battle-enemy .combat-number[data-hit-unit].damage{
+   animation:art-number 1.18s both!important;opacity:1
+ }
+ body.battle-speed-fast #battle.bt-motion #battle-enemy .combat-number[data-hit-unit].damage{animation-duration:.59s!important}
+}
+@keyframes art-number{
+  0%{opacity:.5;transform:translate(-50%,-50%) scale(.52)}
+  10%{opacity:1;transform:translate(-50%,-93%) scale(1.18)}
+  25%{opacity:1;transform:translate(-50%,-107%) scale(1)}
+  66%{opacity:1;transform:translate(-50%,-111%)}
+  100%{opacity:0;transform:translate(-50%,-155%)}
+}

@@ -27,7 +27,9 @@
     setTimeout(() => { el.remove(); elements.delete(el); }, ms + 50);
     return el;
   }
+  const arts=installBattleArts({battle,party,enabled,motion,make,place,transient,findMember});
   function reset() {
+    arts.clear();
     elements.forEach(el => el.remove());
     elements.clear();
     for(const mark of locks.values())mark.remove();
@@ -228,6 +230,7 @@
     caption.style.setProperty('--bt-color', ally ? tones[d.element] || '#f1d296' : '#ffb7a4');
     make('small', '', caption).textContent = owner || (ally ? '味方' : '敵');
     make('strong', '', caption).textContent = skill;
+    arts.identify(caption,d);
     if (!motion()) return;
     caption.classList.add('bt-play');
     if (ally) {
@@ -239,7 +242,7 @@
         }));
       }
       const hero = battle.querySelector('.battle-preview-hero');
-      play(hero, [
+      if(!arts.prepare(d,hero))play(hero, [
         {translate:'14px 1px',opacity:.72},
         {translate:'-6px 0',opacity:1,offset:.62},
         {translate:'0 0',opacity:1}
@@ -318,6 +321,7 @@
       || tones[d.element || d.action?.element] || (magic ? '#79f6ff' : '#ffe1a0');
     fx.style.setProperty('--bt-color', color);
     if(type==='strike' && r.width && r.height){
+      if(arts.contact(d,target,size)){fx.remove();elements.delete(fx);return;}
       blade(target,size,color,magic,['union','sp'].includes(d.action?.kind));
       play(target,[{translate:'0 0'},{translate:'-7px -2px',offset:.16},{translate:'3px 0',offset:.49},{translate:'0 0'}],battleDelayMs(300));
     }

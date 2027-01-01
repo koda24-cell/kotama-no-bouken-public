@@ -170,6 +170,15 @@ def menus(p):
     shot("battle")
     assert p.evaluate("document.documentElement.scrollHeight<=innerHeight+1")
     p.locator("#battle-commands [data-action=skill]").click()
+    first=p.locator("#battle-commands [data-skill]:enabled").first
+    before=p.evaluate("currentActor().sp")
+    first.hover()
+    p.wait_for_selector(".art-spend")
+    assert first.evaluate("""b=>{
+      const c=currentActor(),skill=getCharacterSkills(c).find(s=>s.id===b.dataset.skill);
+      return document.querySelector('.art-cost').textContent==='SP '+c.sp+' → '+(c.sp-battleArtCost(c,skill));
+    }""")
+    assert p.evaluate("currentActor().sp")==before
     shot("combat-skill")
     p.evaluate("""()=>{
       window.hits=[];window.hitPositions=[];
@@ -201,10 +210,51 @@ def menus(p):
     assert p.evaluate("hits.length>1")
     print("Turn",p.evaluate("[hits, hitPositions]"),flush=True)
     assert p.evaluate("hitPositions.every(x=>x<8)")
+    assert not p.locator(".art-cost,.art-spend").count()
+
+def arts(p):
+    """Exercise cut-in layout and cleanup separately from combat resolution."""
+    p.evaluate("""()=>fieldStartEncounterBattle(['forest-goblin','goblin-scout','mushroom'])""")
+    p.wait_for_selector('#battle-commands [data-action=attack]')
+    p.locator('#battle-speed-tab').click()
+    assert p.evaluate('battleSpeed')==2
+    for width,height in [(1280,720),(900,600)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        names=p.evaluate("""async()=>{
+          const shown=[];
+          for(const id of ['kotama','knight','warrior','healer','mage','assassin','samurai','gunner','highlander','princess','reaper']){
+            const cast=[getCharacter(id)];
+            if(id==='warrior')cast.push(getCharacter('kotama'));
+            const playing=showUnionCutin(unionSkills[id],cast);
+            await Promise.resolve();
+            const layer=document.querySelector('.art-cinema');
+            const title=layer?.querySelector('strong');
+            if(!title||layer.dataset.voice!==id||title.textContent!==unionSkills[id].name)throw Error(id+' title');
+            if(layer.querySelectorAll('.art-figure img').length!==cast.length)throw Error(id+' cast');
+            if(title.offsetWidth>layer.querySelector('.art-verse').clientWidth+1)throw Error(id+' width');
+            if(!layer.getAnimations({subtree:true}).length)throw Error(id+' motion');
+            await playing;
+            if(document.querySelector('.art-cinema,.arts-running'))throw Error(id+' cleanup');
+            shown.push(title.textContent);
+          }
+          return shown;
+        }""")
+        print("UNION",width,names,flush=True)
+    assert p.evaluate("""async()=>{
+      uiEffects='reduced';
+      document.body.removeAttribute('data-city-motion');
+      const playing=showUnionCutin(unionSkills.kotama,[getCharacter('kotama')]);
+      await Promise.resolve();
+      const layer=document.querySelector('.art-cinema');
+      const still=layer && !layer.getAnimations({subtree:true}).length;
+      await playing;
+      return still && !document.querySelector('.art-cinema');
+    }""")
 
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),args=["--disable-dev-shm-usage","--mute-audio"])
-    for test in (["walk"] if os.getenv("KOTAMA_ALL_ROUTES")=="1" else ["menus","walk"]):
+    tests=["walk"] if os.getenv("KOTAMA_ALL_ROUTES")=="1" else ["menus","walk"]
+    for test in (["arts"] if os.getenv("KOTAMA_ARTS_QA")=="1" else tests):
         p=b.new_page(viewport=dict(width=1366,height=768),locale="ja-JP",reduced_motion="reduce")
         p.route("**/*",local)
         p.on("pageerror",lambda e: errors.append(str(e)))
@@ -213,6 +263,8 @@ with sync_playwright() as pw:
             start(p)
             if test=="menus":
                 menus(p)
+            elif test=="arts":
+                arts(p)
             else:
                 for result in p.evaluate((root/"verify.js").read_text(),os.getenv("KOTAMA_ALL_ROUTES")=="1"):
                     print(result,flush=True)
