@@ -59,6 +59,21 @@ if(node?.matches?.(".battle-member")&&!node.dataset.previewRow)window.kotamaBatt
     assert source.count('actor.sp-='+cost+';')==1
     source=source.replace('actor.sp-='+cost+';', 'actor.sp-=battleArtCost(actor,skill);')
     source+='\nfunction battleArtCost(actor,skill){return '+cost+';}\n'
+    # Keep the original warning input handling. The illustrated card owns
+    # its own timing and is removed with the existing warning layer.
+    for old,new in [
+        ('document.body.appendChild(layer);\n  return new Promise(resolve=>{\n    let finished=false,timer;',
+         'document.body.appendChild(layer);\n  battleRegalia?.introduce(layer);\n  return new Promise(resolve=>{\n    let finished=false,timer;'),
+        ('    await wait(reducedUiEffects()?650:isMaouStage?4600:4000);',
+         '''    const opening=!resumedBattle&&!battleState.tutorialMode&&battleRegalia?.curtain(overlay);
+    await wait(opening?700:reducedUiEffects()?650:isMaouStage?4600:4000);
+    if(opening)overlay.classList.remove("regalia-curtain");'''),
+        ('function playBossEntryVfx(){','function playBossEntryVfx(){\n  if(battleRegalia?.land())return;'),
+        ('  if(enemy?.name!=="魔王"){\n    arena.classList.add("enemy-pixel-defeating");',
+         '  if(battleRegalia?.finish(enemy)){await wait(620);arena.classList.add("enemy-defeated");return;}\n  if(enemy?.name!=="魔王"){\n    arena.classList.add("enemy-pixel-defeating");')
+    ]:
+        assert source.count(old)==1,old
+        source=source.replace(old,new)
     # The root event is shared by every monster in a mixed encounter.
     # Scope the cue to one unit, including early exits (healing, seals, KO).
     for old,new in [
