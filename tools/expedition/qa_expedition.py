@@ -212,6 +212,91 @@ def menus(p):
     assert p.evaluate("hitPositions.every(x=>x<8)")
     assert not p.locator(".art-cost,.art-spend").count()
 
+def direction(p):
+    """Use real enemy, party and union resolution in an isolated encounter."""
+    p.evaluate("""()=>{
+      state.party=['kotama','mage','warrior','knight','healer'];
+      if(isSkillRestricted(getCharacter('warrior')))equipment.warrior={weapon:null,armor:null,accessory1:null,accessory2:null};
+      fieldStartEncounterBattle(['forest-goblin','goblin-scout','mushroom']);
+    }""")
+    p.wait_for_selector('#battle-commands [data-action=attack]')
+    p.locator('#battle-speed-tab').click()
+    assert p.evaluate('battleSpeed')==2
+    p.evaluate("""()=>{
+      window.trace={locks:[],edges:[],labels:[],scores:[],damage:[],blocks:[]};
+      const host=$('battle');
+      new MutationObserver(list=>{
+        for(const el of list.flatMap(r=>[...r.addedNodes])){
+          if(!el.matches)continue;
+          if(el.matches('.incoming-lock')){
+            const id=el.dataset.receiver;
+            const pic=host.querySelector('[data-party-id="'+id+'"] .battle-portrait').getBoundingClientRect();
+            const r=host.getBoundingClientRect();
+            trace.locks.push([id,Math.round(Math.abs(parseFloat(el.style.left)+host.clientLeft+r.left-pic.left-pic.width/2)),
+              Math.round(Math.abs(parseFloat(el.style.top)+host.clientTop+r.top-pic.top-pic.height/2))]);
+          }
+          if(el.matches('.incoming-edge'))trace.edges.push(el.dataset.receiver);
+          if(el.matches('.incoming-title'))trace.labels.push(el.querySelector('strong').textContent);
+          if(el.matches('.incoming-block'))trace.blocks.push(el.textContent);
+          if(el.matches('.finisher-score'))trace.scores.push([Number(el.querySelector('strong').textContent),el.querySelector('span')?.textContent]);
+        }
+      }).observe(host,{childList:true,subtree:true});
+      document.addEventListener('battle:damage:applied',e=>trace.damage.push([e.detail.targetId,e.detail.amount]));
+      battleState.busy=true;battleState.actions=[];
+      window.incoming=async (id,opts)=>{
+        const c=getCharacter(id);
+        extEmitEnemyActionStart();
+        try{renderBattle();await applyPartyDamageAnimated(c,49,{sureHit:true,...opts})}
+        finally{extEmitActionEnd()}
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      };
+    }""")
+    p.evaluate("""async()=>{
+      await incoming('warrior',{normalAttack:true});
+      battleState.fullGuardActive=true;
+      await incoming('mage',{magic:true,element:'炎'});
+      battleState.fullGuardActive=false;
+      addStatus(getCharacter('healer'),'royalBarrier',{turns:2,power:100});
+      await incoming('healer',{normalAttack:true});
+      await incoming('mage',{statusDamage:true,element:'炎'});
+    }""")
+    t=p.evaluate("trace")
+    print('Incoming',t,flush=True)
+    assert [r[0] for r in t['locks']]==['warrior','knight']
+    assert t['edges']==['warrior','knight','healer']
+    assert all(max(row[1:])<4 for row in t['locks'])
+    assert [r[0] for r in t['damage']]==['warrior','knight','mage']
+    assert t['blocks']==['吸収']
+    p.evaluate("""async()=>{
+      const e=battleState.enemy;
+      const forced=['棍棒','素早い突き','頭突き'];
+      window.kotamaAdminBattleSettings={enemyActions:Object.fromEntries(e.members.map((m,i)=>[m.id,forced[i]])),enemyTargetId:'kotama'};
+      extEmitEnemyActionStart();
+      try{await enemyTurn()}finally{extEmitActionEnd()}
+      trace.damage=[];
+      const a={actor:'warrior',type:'union',partner:'kotama'};
+      for(const c of getParty()){
+        c.hp=effectiveStats(c).maxHp;
+        battleState.unionGauges[c.id]=unionSkills[c.id].requiredHits;
+      }
+      battleState.actions=[a];battleState.actingIds=[a.actor];renderBattle();
+      extEmitActionStart(extActionInfo(a));
+      try{await extExecutePartyAction(a)}finally{extEmitActionEnd()}
+    }""")
+    t=p.evaluate("trace")
+    print('Attack names and union hits',t,flush=True)
+    assert t['labels']==['棍棒','素早い突き','頭突き']
+    values=[r[1] for r in t['damage']]
+    assert len(values)==4 and [r[0] for r in t['scores']]==values
+    assert t['scores'][-1][1]=='計 '+str(sum(values))
+    p.wait_for_selector('.finisher-score,.art-air,.incoming-lock,.incoming-edge',state='detached')
+    p.evaluate("""async()=>{
+      uiEffects='reduced';document.body.removeAttribute('data-city-motion');
+      trace.locks=[];trace.edges=[];
+      await incoming('mage',{normalAttack:true});
+    }""")
+    assert p.evaluate("!trace.locks.length&&!trace.edges.length&&!document.querySelector('.art-air')")
+
 def arts(p):
     """Exercise cut-in layout and cleanup separately from combat resolution."""
     p.evaluate("""()=>fieldStartEncounterBattle(['forest-goblin','goblin-scout','mushroom'])""")
@@ -254,7 +339,7 @@ def arts(p):
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),args=["--disable-dev-shm-usage","--mute-audio"])
     tests=["walk"] if os.getenv("KOTAMA_ALL_ROUTES")=="1" else ["menus","walk"]
-    for test in (["arts"] if os.getenv("KOTAMA_ARTS_QA")=="1" else tests):
+    for test in (["direction","arts"] if os.getenv("KOTAMA_ARTS_QA")=="1" else tests):
         p=b.new_page(viewport=dict(width=1366,height=768),locale="ja-JP",reduced_motion="reduce")
         p.route("**/*",local)
         p.on("pageerror",lambda e: errors.append(str(e)))
@@ -263,6 +348,8 @@ with sync_playwright() as pw:
             start(p)
             if test=="menus":
                 menus(p)
+            elif test=="direction":
+                direction(p)
             elif test=="arts":
                 arts(p)
             else:

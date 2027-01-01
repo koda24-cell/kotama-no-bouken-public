@@ -51,6 +51,7 @@ def assemble(src,parts):
         script=patch_script(script)
         script=once(script,'  await battleVfxSleep(peak);','  battleEmit("vfx:launch",{targetVisual,fx,safeKind,peak,action:battleState._evAction});\n  await battleVfxSleep(peak);')
         script+="\n"+(ROOT/"battle/arts.js").read_text()
+        script+="\n"+(ROOT/"battle/direction.js").read_text()
         files['battle-support-vfx.js']=patch_support(get('battle-support-vfx.js'))
     style=''
     for part in parts:
@@ -62,6 +63,7 @@ def assemble(src,parts):
     files['script.js']=script
     if 'battle' in parts:
         style+='\n'+(ROOT/'battle/arts.css').read_text()
+        style+='\n'+(ROOT/'battle/direction.css').read_text()
     for name,content in files.items():
         pattern=r'(src="\./'+re.escape(name)+r'\?v=)[^"]+'
         html,n=re.subn(pattern,lambda m:m[1]+'expedition-'+hashlib.sha256(content.encode()).hexdigest()[:12],html)

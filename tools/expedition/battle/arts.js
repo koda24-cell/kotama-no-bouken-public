@@ -1,5 +1,6 @@
 /* Battle presentation. Only the existing action, hit and union clocks set the timing.
    No added awaits, random rolls or writes to actors, actions or save data. */
+let battleDirection;
 function installBattleArts({battle,party,enabled,motion,make,place,transient,findMember}) {
   const voices={
     kotama:     ['#8fe7ff','bolt',  'M24 2L28 18L46 24L28 28L24 46L20 28L2 24L20 18Z M13 13L35 35M35 13L13 35'],
@@ -52,6 +53,127 @@ function installBattleArts({battle,party,enabled,motion,make,place,transient,fin
       ${circle(209,'1 4',.8)}${circle(192,'140 11',.9)}${circle(175,'none',.7)}${circle(169,'2 4',.7)}${circle(130,'none',.46)}
       <path d="M0 -175L152 87L-152 87ZM0 175L152 -87L-152 -87Z" opacity=".44"/>${ticks}</svg>`;
   }
+  // Orbit behind the party; long exposure strokes stop short of the face.
+  function corona(backdrop,group,layer,color,paired){
+    const tracks=make('div','art-corona',backdrop.parentElement);
+    group.before(tracks);
+    const arc=(r,a,b)=>{
+      const xy=t=>[r*Math.cos(t),r*Math.sin(t)].join(' ');
+      return 'M'+xy(a)+'A'+r+' '+r+' 0 0 1 '+xy(b);
+    };
+    const tracksSvg=[];
+    for(let j=0;j<7;j++){
+      const r=154+(j%3)*23;
+      const angle=.79+j*2.43;
+      tracksSvg.push('<path pathLength="1" d="'+arc(r,angle,angle+2.56)+'"/>');
+    }
+    tracks.innerHTML='<svg viewBox="-215 -215 430 430" fill="none" stroke="currentColor">'+tracksSvg.join('')+'</svg>';
+    for(const [j,line] of [...tracks.querySelectorAll('path')].entries()){
+      line.style.stroke=j%3===0?'#fff2c4':color;
+      line.style.strokeWidth=j%3===0?1.6:3.2;
+      animate(line,[
+        {strokeDasharray:'0 1',strokeDashoffset:'0',opacity:0},
+        {strokeDasharray:'.64 1',strokeDashoffset:'-.1',opacity:1,offset:.37},
+        {strokeDasharray:'.36 1',strokeDashoffset:'-.58',opacity:.84,offset:.7},
+        {strokeDasharray:'0 1',strokeDashoffset:'-1',opacity:0}
+      ],1080,j*42);
+    }
+    animate(tracks,[{rotate:'-72deg',scale:'.64'},{rotate:'-10deg',scale:'1',offset:.61},{rotate:'24deg',scale:'1.3'}],1300);
+    const stream=make('div','art-stream',layer);
+    // A little parallax at the near edge of the lens. The distant field
+    // accelerates towards the same exit as the foreground facets.
+    for(let i=0;i<16;i++){
+      const gem=make('i','',stream);
+      const pos=(i*11%17)/17, far=i%3===0;
+      gem.style.left=(pos*104-2)+'%';
+      gem.style.top=(i%2===0?10+pos*8:92-pos*11)+'%';
+      gem.style.color=far?'#ffdea4':color;
+      const dx=(pos-.35)*20,dy=i%2===0?-16:18;
+      animate(gem,[
+        {translate:'-8vw 0',rotate:'-20deg',scale:'.36',opacity:0},
+        {translate:'0 0',rotate:'17deg',scale:far?'.57':'1',opacity:far?.91:.55,offset:.48},
+        {translate:dx+'vw '+dy+'vh',rotate:'110deg',scale:'2',opacity:0}
+      ],1090+(i%4)*72,i*109%288);
+    }
+    const slash=make('div','art-breakline',layer);
+    for(const sign of paired?[-1,1]:[1]){
+      const strip=make('i','',slash);
+      strip.style.rotate=(sign===1?'-11':'13')+'deg';
+      strip.style.color=sign===1?color:'#9debff';
+      animate(strip,[{scale:'0 .35',opacity:0,translate:'35% 0'},
+        {scale:'1 .72',opacity:1,translate:'0 0',offset:.39},
+        {scale:'1.1 1.2',opacity:.9,translate:'-4% 0',offset:.69},
+        {scale:'1.14 3',opacity:0,translate:'-21% 0'}],348,1090+(sign<0?55:0));
+    }
+  }
+
+  // A directional release connects the cinematic to the arena. Bound all
+  // veiling and speed lines to the arena so the meters stay at full contrast.
+  function releaseWave(mark,color,friendly){
+    const arena=battle.querySelector('.battle-arena');
+    const p=locate(arena);
+    if(!p)return;
+    const horizon=p.h*.14;
+    effect(p,battleDelayMs(790),t=>{
+      const a=Math.sin(pi*t),s=out(t),w=p.w;
+      ctx.beginPath();ctx.rect(-w/2,-p.h*.5+58,w,p.h-58);ctx.clip();
+      const bg=ctx.createRadialGradient(0,horizon,0,0,horizon,w*.5);
+      bg.addColorStop(0,'#00061e00');bg.addColorStop(.74,'#03051e');bg.addColorStop(1,'#030412');
+      ctx.globalAlpha=.62*(1-t*t);ctx.fillStyle=bg;ctx.fillRect(-w/2,-p.h/2,w,p.h);
+      ctx.globalCompositeOperation='lighter';
+      for(let i=0;i<29;i++){
+        const dir=i%2?1:-1;
+        const y=((i*19%29)/29-.5)*p.h,dist=(i%7)*.027;
+        const x=dir*w*(.61-.35*s+dist);
+        const angle=friendly?pi*.52:(mark==='draw'?-.16:Math.atan2(y-horizon,x));
+        lance(friendly?x*.84:x,y+(friendly?(s-.5)*180:0),angle,w*(.14+.024*(i%7)),i%5===0?2.9:.85,i%4?color:'#fff3c1',a*(i%5===0?.78:.49));
+      }
+      if(friendly){
+        ctx.translate(0,p.h*.5);ctx.scale(1,.36);
+        crest(0,0,w*(.08+.47*s),color,t*.78);
+      }else{
+        const u=sat(t*1.7);
+        lance((.76-u)*w,horizon,-.087,w*.98,6,color,Math.sin(pi*u));
+        glow((.76-u)*w,horizon,w*.064,color,Math.sin(pi*u));
+      }
+    });
+  }
+  function finale(p,{color,mark},radius,repeat){
+    const span=repeat?450:810;
+    const angle=mark==='draw'?-.17:mark==='shot'?-.1:mark==='lance'?.36:mark==='fire'?-1.07:-.69;
+    const surfaceHeight=battle.querySelector('.battle-arena')?.getBoundingClientRect().bottom-battle.getBoundingClientRect().top;
+    effect(p,battleDelayMs(span),t=>{
+      const s=out(t*1.52),fade=1-t,bloom=sat(1-3*t);
+      ctx.beginPath();ctx.rect(-p.x,58-p.y,battle.clientWidth,surfaceHeight-p.y-58);ctx.clip();
+      ctx.globalCompositeOperation='lighter';
+      const r=radius*(repeat?1:1.43);
+      if(!repeat){
+        // Impact core and asymmetric anamorphic flare, with a hollow centre
+        // once the amount has appeared.
+        const a=bloom*bloom;
+        glow(0,0,r*1.16,color,.86*a);
+        lance(0,0,angle,r*5,8,color,bloom);
+        lance(0,0,angle+pi*.5,r*1.85,3,'#fff8cf',bloom);
+        ctx.save();
+        ctx.rotate(angle+.34);ctx.scale(1,.45);
+        ring(0,0,r*(.24+1.47*s),color,4*fade,.9*fade**2);
+        ring(0,0,r*(.22+1.37*s),'#ffefa6',1,fade**2);
+        ctx.restore();
+      }
+      for(let j=0;j<(repeat?14:30);j++){
+        const u=sat((t-j%6*.018)*1.22);
+        if(u<=0||u>=1)continue;
+        const theta=angle+j*2.4;
+        const dist=r*(.39+out(u)*(.44+j%8*.16));
+        const x=Math.cos(theta)*dist,y=Math.sin(theta)*dist+u*u*r*.57;
+        const len=(.1+j%3*.07)*r*(1-u);
+        lance(x,y,theta+u*u*3,len,len*(j%3?.19:.065),j%3?color:'#fff2cd',Math.sin(pi*Math.sqrt(u))*.9);
+      }
+    });
+  }
+
+  let lastUnion=null;
+  document.addEventListener('battle:action:end',()=>{lastUnion=null});
   let scene=null;
   function endScene(){
     if(scene){document.getElementById('union-cutin-layer')?.classList.remove('arts-running');scene.remove();scene=null;}
@@ -89,6 +211,7 @@ function installBattleArts({battle,party,enabled,motion,make,place,transient,fin
     const mote=make('div','art-dust',layer);
     host.classList.add('arts-running');
     if(!moving)return;
+    corona(backdrop,group,layer,voices[d.actorId][0],cast.length>1);
     animate(layer,[{clipPath:'polygon(0 61%,100% 39%,100% 39%,0 61%)'},
       {clipPath:'polygon(0 10%,100% 1%,100% 90%,0 99%)'}],330,0,slow);
     animate(backdrop,[{scale:'1.12',opacity:.5},{scale:'1',opacity:1}],1240);
@@ -122,7 +245,7 @@ function installBattleArts({battle,party,enabled,motion,make,place,transient,fin
     frame=0;effects.length=0;surface?.remove();surface=null;ctx=null;
   }
   function clear(){
-    endScene();release();unmark();
+    lastUnion=null;endScene();release();unmark();battleDirection?.reset();
     for(const a of recoils.values())a.cancel();
     recoils.clear();
   }
@@ -294,6 +417,10 @@ function installBattleArts({battle,party,enabled,motion,make,place,transient,fin
       {translate:'2px 1px',scale:'1.02 .99',filter:'brightness(1)',offset:.69},
       {translate:'0 0',scale:'1',filter:'brightness(1)'}
     ],heavy?440:320);
+    if(special){
+      finale(p,art,radius,lastUnion===a);
+      lastUnion=a;
+    }
     effect(p,battleDelayMs(time),t=>burst(t,art,radius));
     return true;
   }
@@ -438,6 +565,7 @@ function installBattleArts({battle,party,enabled,motion,make,place,transient,fin
     if(!enabled()||!motion()||!voices[d.actorId])return;
     const [color,mark]=voices[d.actorId];
     const friendly=['bloom','crown','shield'].includes(mark);
+    releaseWave(mark,color,friendly);
     const point=locate(friendly?party:battle.querySelector('#battle-enemy'));
     if(!point)return;
     const width=Math.min(battle.clientWidth*.75,point.w),depth=Math.min(130,point.h*.47);
@@ -528,6 +656,8 @@ function installBattleArts({battle,party,enabled,motion,make,place,transient,fin
     if(!enabled()||battleState.busy){unmark();return}
     if(changes.some(c=>c.target===commands||c.target.matches('button')))refreshForecast();
   }).observe(commands,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  battleDirection=installEnemyDirection({battle,enabled,motion,findMember,transient,make,place,
+    locate,effect,recoil,animate,paintContext:()=>ctx,ring,lance,stroke,glow,pi,tau,sat,out});
   return {clear,identify,prepare,contact};
 }
 
