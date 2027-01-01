@@ -1,0 +1,26 @@
+{
+  "shop-shelf.js": {
+    "before": "a50cea41d927f30efe02481ab14df6c45f03c19399ca17da54a2576366b7217d",
+    "after": "02b4408029ef848da11a28f50201d68235a1705091695d819e2b771438823395"
+  },
+  "field/field-render.js": {
+    "before": "7a5c2140a4bea0d8ff22345130dc968783182c2ae070b44a5077c85e778e9fbf",
+    "after": "de30e952f9b4a3e8e968a34cb464dbd25fb54c05816fcff0b396eefa5b05be22"
+  },
+  "battle-support-vfx.js": {
+    "before": "369d69ea5c1b18acb9ed71aa095eb97dd6d5b3fe1baac58110d832990e0e19b0",
+    "after": "c75392681e971d736fe4912fd79edbc2f80f2d1a55b22a0233fa5514a72bffd2"
+  },
+  "field.js": {
+    "before": "54a7d34d87da624cf5d16420cc944c3e57b8d0514ef4c5b119cce4b424da04cf",
+    "after": "9ff310bce8cfcee6e4b7f6440b26006b19f27bdee5a141e9d5b5bbb2b0b8910f"
+  },
+  "script.js": {
+    "before": "8a529a3a3c1fea5da5404ea155df8e12718a284e49a75a58c268378664086671",
+    "after": "1c7406ed353e66d9d006887a066cb093e116b03327658e0620812e79931f4bf7"
+  },
+  "index.html": {
+    "before": "973e4e595223a7c2b2fbc7db4ec97cb352d37acdc421366364b7b4398e1ca9a5",
+    "after": "9eff67d05adefa433fef625cbae63c7345af42c5bcc8d939c2495773a29eabf2"
+  }
+}

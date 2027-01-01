@@ -176,6 +176,28 @@ jobs:
           assert after['source_revision']=='431ad31e716583ea1472a2d0f1f0eb7a5147c9a4'
           assert a=={str(p.relative_to('final-public')):hashlib.sha256(p.read_bytes()).hexdigest() for p in pathlib.Path('final-public').rglob('*') if p.is_file()}
           PYVERIFY
+      - name: Build and validate the expedition revision
+        run: |
+          set -euo pipefail
+          mv bundle-report.json prior-expedition.json
+          mv final-public prior-expedition
+          python3 tools/expedition/apply.py prior-expedition
+          for f in script.js shop-shelf.js battle-support-vfx.js field.js field/field-render.js; do node --check "prior-expedition/$f"; done
+          tar -C prior-expedition -czf expedition.tar.gz .
+          python3 tools/restore_approved_bundle.py --archive expedition.tar.gz --out final-public --report bundle-report.json --source e1d692e1cc2e2ef50252742df5e4a5a7116ada97
+          python3 tools/validate_public_bundle.py final-public bundle-report.json
+          python3 - <<'PYVERIFY'
+          import json,pathlib,hashlib
+          def hashes(path):
+              return {f["path"]:f["sha256"] for f in json.load(open(path))["files"]}
+          before,after=hashes("prior-expedition.json"),hashes("bundle-report.json")
+          revision=json.load(open("tools/expedition/revision.json"))
+          assert set(before)==set(after) and len(after)==880
+          assert set(revision)=={"script.js","shop-shelf.js","field.js","index.html","battle-support-vfx.js","field/field-render.js"}
+          assert {p:{"before":before[p],"after":h} for p,h in after.items() if before[p]!=h}==revision
+          root=pathlib.Path("final-public")
+          assert after=={str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob("*") if p.is_file()}
+          PYVERIFY
       - name: Install browser verification tools
         run: |
           python3 -m pip install playwright
@@ -216,6 +238,7 @@ jobs:
           python3 tools/qa_ledger.py || ret=1
           python3 tools/qa_motion.py || ret=1
           python3 tools/qa_dialogue.py || ret=1
+          python3 tools/expedition/qa_expedition.py || ret=1
           exit "$ret"
       - uses: actions/upload-artifact@v4
         if: always()
