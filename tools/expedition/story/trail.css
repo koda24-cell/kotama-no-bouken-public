@@ -1,0 +1,299 @@
+/* 帰り鈴 — 既存の選択・送り・ふりがな設定を保ったまま、道中の場面だけに章扉を添える。 */
+#field #field-dialog[data-trail] {
+  --trail-gold:#efd197;
+  --trail-white:#fff7e5;
+  --trail-tint:#99e2d6;
+  --trail-serif:"Shippori Mincho B1","Yu Mincho","Noto Serif JP",serif;
+  --trail-skin:linear-gradient(112deg,#0c2833fa,#0b1925f7 66%,#101d2dfa);
+  border:1px solid #aa9364;
+  border-radius:3px;
+  background:var(--trail-skin);
+  box-shadow:inset 0 0 0 4px #06121a85,inset 0 0 0 5px #c8ad7133,0 14px 42px #0009;
+  color:var(--trail-white);
+}
+#field #field-dialog[data-trail]:is([data-trail="4"],[data-trail="5"],[data-trail="6"]) {
+  --trail-skin:linear-gradient(112deg,#102c43fa,#10192df7 66%,#171f33fa);
+  --trail-tint:#a7dcf6;
+}
+#field #field-dialog[data-trail] .trail-heading {
+  position:relative;
+  display:grid;
+  flex:0 0 auto;
+  grid-template-columns:auto max-content;
+  align-items:center;
+  column-gap:16px;
+  line-height:1.45;
+  color:var(--trail-gold);
+  text-shadow:0 1px 5px #04131d;
+  pointer-events:none;
+}
+#field #field-dialog[data-trail] .trail-chapter {
+  font-size:clamp(12px,1vw,14px);
+  letter-spacing:.15em;
+  color:var(--trail-tint);
+}
+#field #field-dialog[data-trail] .trail-heading strong {
+  font:800 clamp(19px,1.7vw,27px)/1.5 var(--trail-serif);
+  letter-spacing:.07em;
+}
+#field #field-dialog[data-trail] .trail-mark {
+  position:relative;
+  display:grid;
+  place-items:center;
+  grid-row:span 2;
+  width:clamp(37px,3.6vw,54px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:radial-gradient(circle,#57848853,#53798112 68%,transparent 70%);
+}
+#field #field-dialog[data-trail] .trail-mark svg {
+  display:block;
+  width:78%;
+  transform-origin:50% 15%;
+  filter:drop-shadow(0 2px 5px #f7c27e54);
+}
+#field #field-dialog[data-trail] .trail-mark::before,
+#field #field-dialog[data-trail] .trail-mark::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  border:1px solid #cfb279a0;
+  pointer-events:none;
+}
+#field #field-dialog[data-trail] .trail-mark::before { border-radius:50%; }
+#field #field-dialog[data-trail] .trail-mark::after { inset:10%; transform:rotate(45deg); border-color:#dfc69278; }
+#field #field-dialog[data-trail]:not(.is-choice):not([hidden]) {
+  gap:clamp(20px,2.8vw,48px);
+  align-items:center;
+  padding:clamp(14px,2vw,34px) clamp(22px,3vw,56px);
+}
+#field #field-dialog[data-trail]:not(.is-choice) .trail-heading {
+  padding-right:clamp(18px,2.5vw,38px);
+  border-right:1px solid #c9b0787d;
+}
+#field #field-dialog[data-trail]:not(.is-choice) .trail-heading::after {
+  content:"";
+  position:absolute;
+  right:-4px;
+  width:7px;
+  height:7px;
+  background:#e5c68a;
+  transform:rotate(45deg);
+}
+#field #field-dialog[data-trail]:not(.is-choice) .field-dialog-body {
+  align-self:stretch;
+  display:flex;
+  align-items:center;
+  padding-right:8px;
+}
+#field #field-dialog[data-trail]:not(.is-choice) .field-dialog-name {
+  position:absolute;
+  top:calc(-1 * clamp(14px,2vw,34px));
+  bottom:auto;
+  left:0;
+  transform:translate(-.7em,-100%);
+  padding:.22em .9em;
+  border:1px solid #b89a65;
+  border-bottom:1px solid #193541;
+  border-radius:3px 3px 0 0;
+  font-family:var(--trail-serif);
+  color:var(--trail-gold);
+  background:linear-gradient(130deg,#244551,#132a36);
+}
+#field #field-dialog[data-trail] .field-dialog-text {
+  margin:0;
+  color:var(--trail-white);
+  font-size:clamp(16px,1.57vw,24px);
+  line-height:1.73;
+  letter-spacing:.025em;
+  line-break:strict;
+}
+#field #field-dialog[data-trail].is-choice:not([hidden]) {
+  width:min(560px,calc(100% - 24px));
+  gap:21px;
+  padding:clamp(18px,2.5vw,37px) clamp(22px,3vw,46px);
+  background:radial-gradient(100% 110% at 50% -15%,#477b804d,transparent 70%),var(--trail-skin);
+  border-color:#cbb07a;
+  border-radius:3px;
+  box-shadow:inset 0 0 0 4px #06121a85,inset 0 0 0 5px #c8ad714d,0 18px 50px #0008,0 0 0 100vmax #06101c73;
+}
+#field #field-dialog[data-trail].is-choice .trail-heading {
+  justify-self:center;
+  margin:5px 0;
+}
+#field #field-dialog[data-trail].is-choice .trail-heading::before,
+#field #field-dialog[data-trail].is-choice .trail-heading::after {
+  content:"";
+  position:absolute;
+  right:calc(100% + 22px);
+  width:clamp(28px,6.5vw,84px);
+  height:1px;
+  background:linear-gradient(90deg,transparent,#bca16e);
+}
+#field #field-dialog[data-trail].is-choice .trail-heading::after { left:calc(100% + 22px); right:auto; transform:rotate(180deg); }
+#field #field-dialog[data-trail].is-choice .field-dialog-text {
+  min-height:3.46em;
+  font-size:clamp(16px,1.5vw,20px);
+  text-align:start;
+}
+#field #field-dialog[data-trail].is-choice .field-dialog-choices {
+  grid-template-columns:minmax(0,1fr);
+  gap:9px;
+  min-height:113px;
+}
+#field #field-dialog[data-trail].is-choice .field-dialog-choices[hidden] {
+  display:block!important;
+  visibility:hidden;
+  position:static;
+  padding:0;
+  border:0;
+}
+#field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice] {
+  position:relative;
+  margin:0;
+  padding:10px 16px;
+  min-height:52px;
+  outline:0;
+  background:linear-gradient(90deg,#1a3a47c9,#1e404c7a);
+  border:1px solid #69848d;
+  border-radius:2px;
+  color:#e5f2ed;
+  font-size:clamp(15px,1.36vw,19px);
+  font-weight:700;
+  letter-spacing:.05em;
+  box-shadow:none;
+}
+#field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice]::before {
+  content:"";
+  position:absolute;
+  top:50%;
+  left:18px;
+  width:7px;
+  height:7px;
+  border:1px solid #99b4b6;
+  transform:translateY(-50%) rotate(45deg);
+}
+#field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice].is-selected {
+  color:#fff2ce;
+  border-color:#efcc8a;
+  background:linear-gradient(100deg,#65543d9c,#345752da 44%,#244a4f);
+  box-shadow:inset 3px 0 #f7d59a,0 2px 11px #060c1266;
+}
+#field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice].is-selected::before {
+  background:#ffdf9f;
+  border-color:#fff3d0;
+  box-shadow:0 0 9px #ffdc9499;
+}
+#field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice]:focus-visible {
+  outline:2px solid var(--trail-tint);
+  outline-offset:2px;
+}
+@keyframes trail-portrait { from { opacity:.85; translate:14px 8px; } to { opacity:1; translate:0 0; } }
+@keyframes trail-hero { from { opacity:.85; translate:-12px 7px; } to { opacity:1; translate:0 0; } }
+@keyframes trail-sheen { from { background-position:110% 0; } to { background-position:-10% 0; } }
+body[data-city-motion] #field #field-dialog[data-trail].has-portrait:not([hidden]) .field-dialog-portrait {
+  animation:trail-portrait .4s cubic-bezier(.18,.7,.22,1) backwards!important;
+}
+body[data-city-motion] #field #field-dialog[data-trail].has-portrait[data-speaker="kotama"]:not([hidden]) .field-dialog-portrait {
+  animation-name:trail-hero!important;
+}
+body[data-city-motion] #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice].is-selected::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(115deg,transparent 40%,#fff1c32b,transparent 60%) -10% 0/300% 100% no-repeat;
+  animation:trail-sheen .55s ease-out!important;
+}
+@keyframes trail-swing {
+  0%,100% { transform:rotate(0); }
+  15% { transform:rotate(-22deg); }
+  35% { transform:rotate(18deg); }
+  55% { transform:rotate(-12deg); }
+  73% { transform:rotate(7deg); }
+  90% { transform:rotate(-3deg); }
+}
+@keyframes trail-bloom {
+  0% { opacity:0; scale:.78; }
+  25% { opacity:1; }
+  80% { opacity:0; scale:1.45; }
+  81% { opacity:0; scale:1; }
+  100% { opacity:1; scale:1; }
+}
+@keyframes trail-rise { from { opacity:.96; translate:0 14px; } to { opacity:1; translate:0 0; } }
+@keyframes trail-wipe { from { opacity:.9; translate:-10px 0; } to { opacity:1; translate:0 0; } }
+body[data-city-motion] #field #field-dialog[data-trail]:not([hidden]) .trail-mark svg { animation:trail-swing 1.22s ease-in-out!important; }
+body[data-city-motion] #field #field-dialog[data-trail]:not([hidden]) .trail-mark::before { animation:trail-bloom 1.1s ease-out!important; }
+body[data-city-motion] #field #field-dialog[data-trail].is-choice:not([hidden]) { animation:trail-rise .42s cubic-bezier(.16,.7,.23,1) both!important; }
+body[data-city-motion] #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice] { animation:trail-wipe .28s ease-out backwards!important; transition:background-color .2s,border-color .2s,color .2s!important; }
+body[data-city-motion] #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice="1"] { animation-delay:.055s!important; }
+body[data-city-motion] #field #field-dialog[data-trail]:not(.is-choice):not([hidden]) .trail-heading { animation:trail-wipe .45s ease-out backwards!important; }
+@media(max-width:760px), (max-height:500px) {
+  #field #field-dialog[data-trail]:not(.is-choice):not([hidden]) {
+    display:block;
+    min-height:0;
+    max-height:none;
+    padding:14px 19px 19px;
+  }
+  #field #field-dialog[data-trail] .trail-heading { column-gap:10px; }
+  #field #field-dialog[data-trail] .trail-heading strong { font-size:17px; }
+  #field #field-dialog[data-trail]:not(.is-choice) .trail-heading {
+    display:flex;
+    flex-wrap:wrap;
+    padding:0 0 6px;
+    gap:4px 9px;
+    border-right:none;
+    border-bottom:1px solid #c9b07852;
+    margin:0 0 8px;
+  }
+  #field #field-dialog[data-trail]:not(.is-choice) .trail-heading::after { display:none; }
+  #field #field-dialog[data-trail]:not(.is-choice) .trail-mark { width:24px; }
+  #field #field-dialog[data-trail]:not(.is-choice) .trail-chapter { font-size:11px; letter-spacing:.03em; }
+  #field #field-dialog[data-trail]:not(.is-choice) .trail-heading strong { font-size:15px; }
+  #field #field-dialog[data-trail]:not(.is-choice) .field-dialog-body { position:static; display:block; padding:0; }
+  #field #field-dialog[data-trail]:not(.is-choice) .field-dialog-name { top:0; left:1.65em; }
+  #field #field-dialog[data-trail]:not(.is-choice) .field-dialog-next { right:9px; bottom:6px; font-size:13px; line-height:1; }
+  #field #field-dialog[data-trail] .field-dialog-text { font-size:16px; line-height:1.62; }
+  #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice] { font-size:15px; letter-spacing:.01em; }
+  #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice]::before { left:12px; }
+}
+@media(max-width:520px) {
+  #field #field-dialog[data-trail].is-choice .field-dialog-text { min-height:4.86em; }
+  #field #field-dialog[data-trail].is-choice .trail-heading::before,#field #field-dialog[data-trail].is-choice .trail-heading::after { display:none; }
+}
+@media(max-width:365px) {
+  #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice]::before { display:none; }
+}
+@media(max-height:480px) {
+  #field #field-dialog[data-trail].is-choice:not([hidden]) { padding:14px 20px; gap:9px; }
+  #field #field-dialog[data-trail].is-choice .trail-heading { margin:0; }
+  #field #field-dialog[data-trail].is-choice .field-dialog-choices { min-height:99px; }
+  #field #field-dialog[data-trail].is-choice .field-dialog-choices button[data-choice] { min-height:45px; }
+  #field #field-dialog[data-trail]:not(.is-choice):not([hidden]) { padding:10px 17px 14px; }
+}
+
+#field #field-dialog[data-trail] .trail-frame { display:none }
+body[data-city-motion] #field #field-dialog[data-trail].is-choice:not([hidden]) .trail-frame {
+  display:block;position:absolute;inset:0;width:100%;height:100%;z-index:1;
+  pointer-events:none;fill:none;stroke-linecap:round;stroke-linejoin:round
+}
+body[data-city-motion] #field .trail-frame .trail-rule {
+  stroke:#ffe1a0;stroke-width:1.35;stroke-dasharray:100 101;
+  animation:trail-edge .88s cubic-bezier(.22,.56,.28,1) both!important
+}
+body[data-city-motion] #field .trail-frame .trail-star {
+  stroke:#fff5d2;stroke-width:3;stroke-dasharray:1 101;
+  filter:drop-shadow(0 0 3px #ffbc65) drop-shadow(0 0 6px #ffc268);
+  animation:trail-head .88s cubic-bezier(.22,.56,.28,1) both!important
+}
+@keyframes trail-edge {
+  from {stroke-dashoffset:100;opacity:.36}
+  72% {stroke-dashoffset:0;opacity:.9}
+  to {stroke-dashoffset:0;opacity:.28}
+}
+@keyframes trail-head {
+  from {stroke-dashoffset:0;opacity:0}
+  5% {opacity:1}
+  72% {stroke-dashoffset:-99;opacity:1}
+  to {stroke-dashoffset:-99;opacity:0}
+}
