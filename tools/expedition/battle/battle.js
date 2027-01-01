@@ -366,8 +366,9 @@
         place(slot, portrait);
         // Move the existing number once so redraws cannot erase it.
         slot.append(number);
+        battleDirection.formatHit(slot,d,guarded);
       }
-      impact(d, guarded ? 'guard' : 'hurt');
+      if(!battleDirection.receive(d,guarded,portrait))impact(d, guarded ? 'guard' : 'hurt');
     }));
   });
   document.addEventListener('battle:damage:missed', ({detail:d}) => {

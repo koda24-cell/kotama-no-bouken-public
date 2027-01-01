@@ -17,10 +17,10 @@
   },
   "script.js": {
     "before": "8a529a3a3c1fea5da5404ea155df8e12718a284e49a75a58c268378664086671",
-    "after": "e524ebd50c58206a1ab7541a49cbf268e89d74794efa7465a2c51a10bffdd05d"
+    "after": "ba1f1330d823209129e8dc59d612e22e388fdea901f05602fdad45f8cdbccc62"
   },
   "index.html": {
     "before": "973e4e595223a7c2b2fbc7db4ec97cb352d37acdc421366364b7b4398e1ca9a5",
-    "after": "f3e0760c4cd742dd36a51c2ea41e649a9258a881fd9129c836b6d642fa156253"
+    "after": "a7e57dbe825d9d1c4b22075b2c759797e52278305fd58cfffc9914551f3a2951"
   }
 }

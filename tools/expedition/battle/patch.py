@@ -59,6 +59,40 @@ if(node?.matches?.(".battle-member")&&!node.dataset.previewRow)window.kotamaBatt
     assert source.count('actor.sp-='+cost+';')==1
     source=source.replace('actor.sp-='+cost+';', 'actor.sp-=battleArtCost(actor,skill);')
     source+='\nfunction battleArtCost(actor,skill){return '+cost+';}\n'
+    # The root event is shared by every monster in a mixed encounter.
+    # Scope the cue to one unit, including early exits (healing, seals, KO).
+    for old,new in [
+        ('if(unit.ai)await extVariantAction(unit,turn,{preserveTaunt:true});',
+         '''if(unit.ai){
+      battleEmit("enemy:unit",{unit});
+      try {await extVariantAction(unit,turn,{preserveTaunt:true});}
+      finally {battleEmit("enemy:unit",{unit:null});}
+    }'''),
+        ('if(!node||spDamageUiSuppress(node,text,kind))return;',
+         '''if(!node||spDamageUiSuppress(node,text,kind))return;
+if(kind==="damage"&&node===displayEnemyNode()&&battleDirection?.hasScore())return;
+'''),
+        ('function animateEnemyAttack(){const display=',
+         'function animateEnemyAttack(){if(battleDirection?.individual())return;const display='),
+        ('  if(!character||requested<=0||character.hp<=0)return 0;',
+         '''  if(!character||character.hp<=0)return 0;
+  if(requested<=0){battleDirection?.blocked(character,options,"防御");return 0;}'''),
+        ('  if(requested<=0)return 0;\n  requested=extAbsorbRoyalBarrier(character,requested,options);',
+         '''  if(requested<=0){battleDirection?.blocked(character,options,"防御");return 0;}
+  requested=extAbsorbRoyalBarrier(character,requested,options);
+  if(requested<=0)battleDirection?.blocked(character,options,"吸収");'''),
+        ('  const previousHp=character.hp, amount=Math.min(character.hp,requested);',
+         '''  const encounter=battleState.enemy;
+  const lead=battleDirection?.approach(character,requested,options)||0;
+  if(lead){
+    await wait(lead);
+    if(encounter!==battleState.enemy||state.screen!=="battle")return 0;
+  }
+  const previousHp=character.hp, amount=Math.min(character.hp,requested);'''),
+        ('  await wait(720);\n  return amount;', '  await wait(720-lead);\n  return amount;')
+    ]:
+        assert source.count(old)==1,old
+        source=source.replace(old,new)
     start=source.index('document.addEventListener("battle:start",()=>{',source.index('function battleVfxBlob('))
     end=source.index('const fireBlob=useMageFire?',start)
     section=source[start:end]
