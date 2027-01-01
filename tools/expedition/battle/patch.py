@@ -36,6 +36,29 @@ if(node?.matches?.(".battle-member")&&!node.dataset.previewRow)window.kotamaBatt
   }
 }
 '''+marker)
+    # Tie presentation to the confirmed defender for this action. Earlier
+    # renderers fell back to member zero for normal attacks and UNION numbers.
+    for old,new in [
+        ('  const damaged=target||$("battle-enemy")', '  const damaged=target||confirmedDefender()||$("battle-enemy")'),
+        ('if(hitUnit && node.contains(hitUnit)', 'if(!hitUnit && kind==="damage" && node===displayEnemyNode())hitUnit=confirmedDefender();\nif(hitUnit && node.contains(hitUnit)'),
+        ('  const existing=layer.querySelectorAll(".sp-damage-hit");','''  if(matchMedia("(min-width:900px)").matches && target!==host && a.width && a.height){
+    const pic=(target.querySelector("img")||target).getBoundingClientRect();
+    const repeat=[...layer.querySelectorAll(".sp-damage-hit")].filter(el=>el.dataset.impact===String(d.targetId)).length;
+    const drift=repeat ? (repeat%2?1:-1)*Math.min(33,pic.width*.2) : 0;
+    n.dataset.impact=String(d.targetId);
+    n.style.left=(pic.left+pic.width*.5-a.left+drift)+"px";
+    n.style.top=Math.max(44,pic.top+pic.height*.16-a.top)+"px";
+  }
+  const existing=layer.querySelectorAll(".sp-damage-hit");'''),
+        ('  total.children[1].textContent=spDamageUi.total', '  total.dataset.hits=String(spDamageUi.count);\n  total.children[1].textContent=spDamageUi.total')
+    ]:
+        assert source.count(old)==1, old
+        source=source.replace(old,new)
+    # Use a single SP-cost expression for the existing action and its preview.
+    cost='Math.max(1,Math.floor(skill.cost*(1-Math.min(.5,uniqueEquippedItems(actor).reduce((n,i)=>n+(i.spCostReduction||0),0)))))'
+    assert source.count('actor.sp-='+cost+';')==1
+    source=source.replace('actor.sp-='+cost+';', 'actor.sp-=battleArtCost(actor,skill);')
+    source+='\nfunction battleArtCost(actor,skill){return '+cost+';}\n'
     start=source.index('document.addEventListener("battle:start",()=>{',source.index('function battleVfxBlob('))
     end=source.index('const fireBlob=useMageFire?',start)
     section=source[start:end]

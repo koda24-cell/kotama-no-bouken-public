@@ -550,6 +550,37 @@ const ExpeditionLedger = (() => {
     svg.animate([{opacity:.4},{opacity:1,offset:.2},{opacity:.92,offset:.72},{opacity:0}],duration+215)
       .onfinish=()=>{if(trace===svg)clear();};
   }
+  // Confirm at the point of input. Keep a single short-lived burst on the
+  // dialog, independent of the selected slot being replaced on this click.
+  let echo;
+  function dismiss(){echo?.remove();echo=null}
+  function confirmSelection(e){
+    const button=e.target.closest?.(selector);
+    if(!button||button.disabled||button.matches('[aria-disabled=true],#battle-commands button'))return;
+    if(!document.body.hasAttribute("data-city-motion")||document.hidden)return;
+    const box=button.getBoundingClientRect();
+    if(!box.width||!box.height)return;
+    dismiss();
+    const x=e.detail?e.clientX:box.left+box.width/2;
+    const y=e.detail?e.clientY:box.top+box.height/2;
+    const node=echo=document.createElementNS(ns,"svg");
+    node.setAttribute("aria-hidden","true");
+    node.setAttribute("viewBox","-40 -40 80 80");
+    node.setAttribute("class","ledger-echo");
+    node.style.cssText="position:fixed;pointer-events:none;z-index:2147483646;width:80px;height:80px;left:"+(x-40)+"px;top:"+(y-40)+"px";
+    (button.closest("dialog[open]")||document.body).append(node);
+    for(const [r,dash,angle] of [[26,"98 13 40 13",54],[32,"2 23 2 23.25",-38]]){
+      const ring=document.createElementNS(ns,"circle");
+      for(const [key,val] of Object.entries({r,fill:"none",stroke:"#ffedb5","stroke-width":r===26?1.3:3,"stroke-linecap":"round","stroke-dasharray":dash}))ring.setAttribute(key,val);
+      node.append(ring);
+      ring.animate([{transform:"scale(.18)"},{transform:"rotate("+angle+"deg) scale(1)"}],{duration:370,easing:"cubic-bezier(.17,.8,.21,1)",fill:"both"});
+    }
+    node.animate([{opacity:.4},{opacity:1,offset:.18},{opacity:0}],380).onfinish=()=>{if(echo===node)dismiss()};
+  }
+  document.addEventListener("click",confirmSelection,true);
+  document.addEventListener("close",dismiss,true);
+  document.addEventListener("scroll",dismiss,true);
+  window.addEventListener("resize",dismiss);
   document.addEventListener("pointerover",draw);
   document.addEventListener("focusin",draw);
   document.addEventListener("scroll",clear,true);
