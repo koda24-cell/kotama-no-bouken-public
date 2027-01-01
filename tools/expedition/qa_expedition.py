@@ -336,10 +336,78 @@ def arts(p):
       return still && !document.querySelector('.art-cinema');
     }""")
 
+def regalia(p,stage):
+    """Real floor bosses, skip controls, the OS preference and a group KO."""
+    p.set_viewport_size(dict(width=900 if stage==1 else 1280,height=720))
+    name,skill=('ヴェルディア','氷爪') if stage==1 else ('クリスタリア','氷刃')
+    p.evaluate("""n=>{
+      state.maxUnlockedStage=2;fieldState.area=n;fieldState.floor=2;
+      for(const ev of stageEvents)eventRead[ev.id]=true;
+      battleSpeed=n===1?2:1;syncBattleSpeedUI();
+      window.observed={shades:[],fallen:[],seals:0};
+      new MutationObserver(changes=>{
+        for(const node of changes.flatMap(r=>[...r.addedNodes])){
+          if(node.classList?.contains('regalia-shade'))observed.shades.push(node.dataset.technique);
+          if(node.classList?.contains('regalia-fall'))observed.fallen.push(node.dataset.target);
+          if(node.classList?.contains('regalia-seal'))observed.seals++;
+        }
+      }).observe($('battle'),{childList:true,subtree:true});
+      startBattle(n);
+    }""",stage)
+    p.wait_for_selector('#boss-warning-overlay.regalia')
+    assert p.evaluate("""([name,ms])=>{
+      const la=$('boss-warning-overlay'),pic=la.querySelector('.regalia-image');
+      return la.querySelector('strong').textContent===name&&
+        pic.getAnimations().some(a=>a.effect.getTiming().duration===ms)&&
+        $('battle-commands').inert;
+    }""",[name,900 if stage==1 else 1800])
+    if stage==1:
+        p.keyboard.press("Enter")
+    else:
+        p.mouse.click(820,340)
+    p.wait_for_function("!battleState.busy&&!$('battle-commands').inert&&!$('boss-warning-overlay')")
+    assert p.evaluate("!battleState.actions.filter(Boolean).length")
+    p.wait_for_function("document.querySelector('#battle-enemy img')?.naturalWidth>0")
+    p.evaluate("""async skill=>{
+      const e=battleState.enemy;battleState.busy=true;
+      window.kotamaAdminBattleSettings={enemyActions:{[e.id||e.fieldEnemyId||e.name]:skill},enemyTargetId:'warrior'};
+      extEmitEnemyActionStart();
+      try{await enemyTurn()}finally{extEmitActionEnd();renderBattle()}
+      if(e.members){
+        battleState.turnCount=2;
+        extEmitEnemyActionStart();
+        try{await enemyTurn()}finally{extEmitActionEnd();renderBattle()}
+      }
+    }""",skill)
+    assert p.evaluate('observed.shades')==[skill]
+    if stage==1:
+        assert p.evaluate("battleState.enemy.members.length")>1
+        p.wait_for_function("document.querySelector('#battle-enemy [data-enemy-id=verdilia] img')?.naturalWidth>0")
+    p.evaluate("""()=>{
+      const e=battleState.enemy;
+      const unit=e.members?.[0]||e;
+      const amount=unit.hp;unit.hp=0;
+      extEmitDamage(e.members?unit.id:'enemy','enemy',amount,{hpAfter:0,ko:true});
+      e.hp=enemyHpTotal(e);renderBattle();
+    }""")
+    observed=p.evaluate('observed')
+    print(name,observed,flush=True)
+    assert observed['fallen']==(['verdilia'] if stage==1 else ['enemy'])
+    assert observed['seals']==(0 if stage==1 else 1)
+    if stage==1:
+        assert p.evaluate("enemyHpTotal(battleState.enemy)>0 && !battleState.stageFinished")
+    else:
+        p.evaluate("""async()=>{battleEmit('end',{result:'win'});await playEnemyDefeatAnimation()}""")
+        assert p.locator(".battle-arena.enemy-defeated").count()==1
+    p.wait_for_function("!document.querySelector('.regalia-fall,.regalia-seal,.regalia-shade,.art-air')")
+    p.evaluate("""()=>{uiEffects='reduced';document.body.removeAttribute('data-city-motion')}""")
+    assert p.evaluate("!battleRegalia.curtain($('stage-transition'))&&!battleRegalia.land()")
+
+
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),args=["--disable-dev-shm-usage","--mute-audio"])
     tests=["walk"] if os.getenv("KOTAMA_ALL_ROUTES")=="1" else ["menus","walk"]
-    for test in (["direction","arts"] if os.getenv("KOTAMA_ARTS_QA")=="1" else tests):
+    for test in (["boss1","boss2","direction","arts"] if os.getenv("KOTAMA_ARTS_QA")=="1" else tests):
         p=b.new_page(viewport=dict(width=1366,height=768),locale="ja-JP",reduced_motion="reduce")
         p.route("**/*",local)
         p.on("pageerror",lambda e: errors.append(str(e)))
@@ -348,6 +416,8 @@ with sync_playwright() as pw:
             start(p)
             if test=="menus":
                 menus(p)
+            elif test.startswith("boss"):
+                regalia(p,int(test[-1]))
             elif test=="direction":
                 direction(p)
             elif test=="arts":

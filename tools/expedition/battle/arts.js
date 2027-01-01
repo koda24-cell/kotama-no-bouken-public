@@ -1,6 +1,6 @@
 /* Battle presentation. Only the existing action, hit and union clocks set the timing.
    No added awaits, random rolls or writes to actors, actions or save data. */
-let battleDirection;
+let battleDirection, battleRegalia;
 function installBattleArts({battle,party,enabled,motion,make,place,transient,findMember}) {
   const voices={
     kotama:     ['#8fe7ff','bolt',  'M24 2L28 18L46 24L28 28L24 46L20 28L2 24L20 18Z M13 13L35 35M35 13L13 35'],
@@ -656,6 +656,8 @@ function installBattleArts({battle,party,enabled,motion,make,place,transient,fin
     if(!enabled()||battleState.busy){unmark();return}
     if(changes.some(c=>c.target===commands||c.target.matches('button')))refreshForecast();
   }).observe(commands,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  battleRegalia=installRegalia({battle,enabled,motion,make,transient,locate,effect,recoil,
+    paintContext:()=>ctx,ring,lance,stroke,glow,pi,tau,sat,out});
   battleDirection=installEnemyDirection({battle,enabled,motion,findMember,transient,make,place,
     locate,effect,recoil,animate,paintContext:()=>ctx,ring,lance,stroke,glow,pi,tau,sat,out});
   return {clear,identify,prepare,contact};

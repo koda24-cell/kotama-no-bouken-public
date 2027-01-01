@@ -50,7 +50,7 @@ function installEnemyDirection({battle,enabled,motion,findMember,transient,make,
       const host=[...arena.querySelectorAll('[data-enemy-id]')].find(el=>el.dataset.enemyId===String(member.id));
       return host?.querySelector('img')||host;
     }
-    return arena.querySelector('.enemy-image,.wolf-unit img')||arena.querySelector('.enemy-placeholder:not([hidden])')||arena;
+    return arena.querySelector('.enemy-image,.wolf-unit img,.enemy-group-unit img')||arena.querySelector('.enemy-placeholder:not([hidden])')||arena;
   }
   function portrait(id){
     const card=findMember(id);
@@ -77,13 +77,15 @@ function installEnemyDirection({battle,enabled,motion,findMember,transient,make,
     const cast=!!(options.magic||options.spAttack||options.element);
     const heavy=damage>=effectiveStats(victim).maxHp*.24||move?.power>=1.3;
     const guarded=battleState.guarding?.[victim.id]||battleState.fullGuardActive;
-    const hue=ink(options);
+    const hue=move?.name==='氷爪'?'#9feaff':ink(options);
     const lob=options.ranged||move?.target==='rear'&&move?.name?.includes('投');
     const cleave=move?.all&&!cast;
     const follow=hits++>0;
     // An authored GIF has already reached its own contact frame.
     if(source.hasAttribute('data-enemy-idle')&&source.src.startsWith('blob:'))return 0;
-    const lead=follow?184:cast?334:heavy?316:258;
+    const powered=battleRegalia.strong(move);
+    const lead=follow?184:powered?456:cast?334:heavy?316:258;
+    if(powered)battleRegalia.charge(start,move,lead,follow);
     const flame=options.element==='炎';
     if(flame&&current()?.fieldEnemyId==='fire-lizard'){
       // Mouth anchor for the existing right-facing salamander artwork.
@@ -142,6 +144,15 @@ function installEnemyDirection({battle,enabled,motion,findMember,transient,make,
       const path=f=>[dx*f+Math.sin(f*pi)*(cast?49:14),dy*f-Math.sin(f*pi)*(cast?74:lob?114:24)];
       const head=u**1.45,tail=sat(head-.71+t**8),[x,y]=path(head);
       const angle=Math.atan2(y-path(head-.02)[1],x-path(head-.02)[0]);
+      if(powered){
+        const claw=move.name==='氷爪';
+        for(const k of [-1,1]){
+          const shift=k*(claw?18:9)*Math.sin(pi*head);
+          const tipX=x+shift*Math.sin(angle),tipY=y-shift*Math.cos(angle);
+          lance(tipX,tipY,angle,claw?130:92,claw?3:5,hue,alpha);
+          lance(tipX,tipY,angle,claw?106:88,1.6,'#ffffff',alpha);
+        }
+      }
       for(let i=0;i<20;i++){
         const v=i/20,w=tail+(head-tail)*v;
         const line=[...path(w),...path(w+(head-tail)/20)];
@@ -247,6 +258,7 @@ function installEnemyDirection({battle,enabled,motion,findMember,transient,make,
   function receive(d,guarded,icon){
     if(!icon||d.action?.side!=='enemy'||!enabled()||!motion())return false;
     const block=guard(d,guarded);
+    if(!block&&!d.statusDamage)battleRegalia.shatter(locate(icon),move);
     respond(icon,block?defense:d.ko?'#ff4266':ink(d),block,powerful(d),d.ko);
     return true;
   }

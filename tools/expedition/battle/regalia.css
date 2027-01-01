@@ -1,0 +1,79 @@
+#stage-transition.regalia-curtain.playing{
+ animation:regaliaVeil var(--veil) ease-out both!important;
+ background:radial-gradient(ellipse at 35% 55%,#23304c,#040812 67%)
+}
+#stage-transition.regalia-curtain #stage-transition-title{
+ opacity:1;transform:none;animation:none!important;color:#f4dea7;
+ font:600 clamp(24px,2.8vw,44px)/1.4 "Noto Serif CJK JP",serif;letter-spacing:.21em
+}
+@keyframes regaliaVeil{from{opacity:.1}42%,100%{opacity:1}}
+#boss-warning-overlay.regalia{
+ --d:var(--boss-warning-duration);z-index:2147483000;background:#050811;
+ animation:regaliaOut var(--d) linear both
+}
+#boss-warning-overlay.regalia>:not(.regalia-scene){display:none}
+.regalia-scene{
+ position:absolute;inset:0;overflow:hidden;isolation:isolate;
+ background:linear-gradient(98deg,transparent 34%,#060a18ed 66%,#090d1e),
+ radial-gradient(ellipse 40% 75% at 30% 55%,var(--shade),#10172d 65%,#040710);
+ clip-path:polygon(0 10%,100% 5%,100% 90%,0 95%);pointer-events:none;
+ animation:regaliaOpen var(--d) cubic-bezier(.18,.7,.2,1) both
+}
+.regalia-scene:before,.regalia-scene:after{
+ content:"";position:absolute;left:-5%;width:110%;height:1px;top:7.7%;
+ background:linear-gradient(90deg,#78664c,#ffe8ac 28%,#a38655 62%,#efd69a);
+ box-shadow:0 4px #efd69a44;transform:skewY(atan2(-5vh,100vw));z-index:5
+}
+.regalia-scene:after{top:92.2%;box-shadow:0 -4px #efd69a44}
+.regalia-wheel{position:absolute;width:min(61vw,112vh);left:30%;top:51%;translate:-50% -50%;
+ color:var(--ember);animation:regaliaOrbit var(--d) ease-out both}
+.regalia-image{
+ position:absolute;left:30%;top:53%;translate:-50% -50%;
+ height:85%;width:55%;max-width:none;object-fit:contain;
+ filter:drop-shadow(0 2px 19px #060812aa);animation:regaliaReveal var(--d) ease-out both
+}
+.regalia-image.ice{height:105%;top:64%}
+.regalia-script{
+ position:absolute;left:53%;width:45%;top:50%;translate:0 -50%;
+ color:#f6e6bf;text-align:center;white-space:nowrap;font:600 min(5vw,11vh)/1.4 "Noto Serif CJK JP","Yu Mincho",serif;
+ text-shadow:0 2px 6px #000,0 0 30px var(--shade);
+ animation:regaliaWords var(--d) ease-out both
+}
+.regalia-script small,.regalia-script span,.regalia-script strong{display:block}
+.regalia-script small{font-size:.25em;letter-spacing:.3em;margin-bottom:1.6em;color:#ead2a2}
+.regalia-script span{font-size:.4em;color:var(--ember);letter-spacing:.19em}
+.regalia-script strong{letter-spacing:.065em;color:#fff7dc}
+.regalia-script svg{display:block;margin:auto;width:78%;color:#ead097}
+.regalia-dust i{position:absolute;rotate:45deg;background:#fffae4;width:var(--size);height:var(--size);
+ box-shadow:0 0 7px 2px var(--ember);animation:regaliaLift var(--d) ease-out both}
+.regalia-ray{position:absolute;height:2px;top:60%;width:55%;background:linear-gradient(90deg,transparent,#fffaca,transparent);
+ box-shadow:0 1px 15px var(--ember);animation:regaliaRay var(--d) cubic-bezier(.3,.6,.4,1) both}
+@keyframes regaliaOpen{0%{clip-path:polygon(0 55%,100% 45%,100% 45%,0 55%)}24%,100%{clip-path:polygon(0 10%,100% 5%,100% 90%,0 95%)}}
+@keyframes regaliaOut{0%,81%{opacity:1}100%{opacity:0}}
+@keyframes regaliaReveal{0%{scale:1.38;filter:brightness(.15)}22%{scale:.97;filter:brightness(1.65)}34%{scale:1;filter:brightness(1)}86%{scale:1.07;opacity:1}100%{scale:1.24;opacity:0}}
+@keyframes regaliaWords{0%,9%{opacity:0;transform:translateX(16%)}30%,83%{opacity:1;transform:none}100%{opacity:0;transform:translateX(8%)}}
+@keyframes regaliaOrbit{from{rotate:-34deg;scale:.73;opacity:0}32%{opacity:.86}to{rotate:14deg;scale:1.12;opacity:.38}}
+@keyframes regaliaLift{0%{opacity:0}29%{opacity:.9}to{translate:var(--drift) var(--shift);opacity:0;rotate:202deg}}
+@keyframes regaliaRay{0%{translate:-100% 10vh;opacity:0}22%{opacity:1}60%,100%{translate:185% -6vh;opacity:0}}
+#battle .regalia-shade{position:absolute;inset:0 0 38%;z-index:12;pointer-events:none;mask-image:linear-gradient(transparent,#000 22%,#000 80%,transparent)}
+#battle .regalia-gone{visibility:hidden!important}
+#battle .regalia-fall{position:absolute;pointer-events:none;z-index:18;translate:-50% -50%;width:65%;height:50%;
+ background:radial-gradient(ellipse,#090c1f99 8%,#090c1f55 38%,transparent 68%);animation:regaliaFade var(--bt-duration) ease-out both}
+@keyframes regaliaFade{0%,100%{opacity:0}21%,55%{opacity:1}}
+/* Only installed when the game's PC motion policy permits full playback. */
+#boss-warning-overlay.regalia,#boss-warning-overlay.regalia .regalia-scene,
+#boss-warning-overlay.regalia .regalia-scene *{animation-duration:var(--d)!important}
+#battle .regalia-fall{animation-duration:var(--bt-duration)!important}
+#battle .incoming-title{z-index:24}
+#battle .regalia-seal{
+ position:absolute;pointer-events:none;left:50%;top:35%;translate:-50% -50%;z-index:22;
+ width:46%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+ font:700 clamp(24px,3vw,54px)/1.9 var(--bt-serif);color:#fff6d9;
+ text-shadow:0 2px 4px #000,0 0 12px var(--ember);letter-spacing:.24em;
+ background:linear-gradient(90deg,transparent,#060c1edb 36% 64%,transparent)
+}
+#battle .regalia-seal::before,#battle .regalia-seal::after{
+ content:"";height:1px;background:linear-gradient(90deg,transparent,var(--ember));box-shadow:0 5px #fae0a342
+}
+#battle .regalia-seal::after{transform:scaleX(-1)}
+#battle .regalia-seal span{padding:0 .55em 0 .79em}
