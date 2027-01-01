@@ -20,10 +20,10 @@ const ExpeditionLedger = (() => {
   const active=()=>state.screen==="field" && dlg.open;
   const motion=()=>!reducedCityMotion();
   const moving=new WeakMap();
-  const animate=(el,frames,time=390,delay=0)=>{
+  const animate=(el,frames,time=390,delay=0,easing="cubic-bezier(.18,.78,.22,1)")=>{
     if(!el?.animate||!motion())return;
     moving.get(el)?.cancel();
-    const a=el.animate(frames,{duration:time,delay,easing:"cubic-bezier(.18,.78,.22,1)",fill:"backwards"});
+    const a=el.animate(frames,{duration:time,delay,easing,fill:"backwards"});
     moving.set(el,a);
     a.onfinish=a.oncancel=()=>{if(moving.get(el)===a)moving.delete(el);};
   };
@@ -145,12 +145,25 @@ const ExpeditionLedger = (() => {
       tab=-1;category=0;selected=previousHero="";vitalSigns=null;
     },{once:true});
   }
+  function capacity(){
+    const label=crown.lastElementChild;
+    label.textContent="所持数　"+$("field-inventory-count").textContent;
+    const [count,limit]=label.textContent.match(/[0-9]+/g)||[];
+    if(!Number(limit))return;
+    const bar=document.createElement("i");
+    bar.className="pack-weight";
+    bar.style.setProperty("--used",Math.min(1,count/limit));
+    if(count/limit>=.9)bar.classList.add("almost-full");
+    label.append(bar);
+    animate(bar,[{clipPath:"inset(0 100% 0 0)"},{clipPath:"inset(0 0% 0 0)"}],490);
+  }
   function change(){
     if(!active())return;
     const prev=tab;
     tab=tabs.findIndex(b=>b.id===dlg.dataset.menuTab);
     crown.firstElementChild.innerHTML=emblem(tab)+'<b><small>'+names[tab]+'</small>'+esc(tabs[tab].textContent)+'</b>';
-    crown.lastElementChild.textContent=tab===0?"所持数　"+$("field-inventory-count").textContent:fieldFloorLabel(fieldState.area,fieldState.floor);
+    if(tab===0)capacity();
+    else crown.lastElementChild.textContent=fieldFloorLabel(fieldState.area,fieldState.floor);
     highlight("");
     list.scrollTop=0;
     if(tab===1||tab===2||tab===4){
@@ -257,6 +270,67 @@ const ExpeditionLedger = (() => {
     }
     reveal(result);
   }
+  // A modal reader, independent of the field dialogue and its completion handlers.
+  function reread(record, trigger){
+    const echo=window.KotamaTrail.recall(record.floor,record.phase);
+    if(!echo||!active())return;
+    const reader=document.createElement("dialog");
+    reader.className="bell-reader";
+    reader.setAttribute("aria-labelledby","bell-heading");
+    reader.innerHTML=`<header><small>帰り鈴　／　${record.floor} F</small><h3 id="bell-heading">${esc(record.title)}</h3><button type="button" aria-label="記録を閉じる">×</button></header>
+      <div class="bell-leaf"><figure aria-hidden="true"><svg viewBox="0 0 180 180" fill="none" stroke="currentColor">
+      <circle cx="90" cy="90" r="80" opacity=".38"/><circle cx="90" cy="90" r="73" stroke-width="3" stroke-dasharray="1 6"/>
+      <path d="M90 1l4 9-4 9-4-9Zm0 160 4 9-4 9-4-9ZM1 90l9-4 9 4-9 4zm160 0 9-4 9 4-9 4Z" fill="currentColor"/>
+      <g stroke-width="1.8"><circle cx="90" cy="49" r="7"/><path d="M86 54Q65 58 64 85Q63 103 53 109L53 114Q90 126 127 114L127 109Q117 103 116 85Q115 58 94 54ZM70 84Q71 67 82 64M54 109Q90 119 126 109M81 120a9 9 0 0 0 18 0M90 73l4 12 8 4-8 4-4 12-4-12-8-4 8-4Z"/></g></svg><div></div></figure>
+      <section aria-live="polite" aria-atomic="true"><strong></strong><p></p></section></div>
+      <footer><button type="button">‹　前へ</button><span></span><button type="button" autofocus>次へ　›</button></footer>`;
+    const [close,back,next]=reader.querySelectorAll("button");
+    const art=reader.querySelector("figure div"), bell=reader.querySelector("svg"), leaf=reader.querySelector("section");
+    const progress=reader.querySelector("footer span");
+    let page=0;
+    function show(i){
+      if(i<0)return;
+      if(i>=echo.lines.length){reader.close();return;}
+      const step=i>=page?1:-1;
+      page=i;
+      const line=echo.lines[i], speaker=getCharacter(line.who);
+      leaf.firstElementChild.textContent=speaker?.name||(line.who==="answer"?"選んだ答え":echo.saved?"旅の記憶":"今の仲間と振り返る");
+      leaf.lastElementChild.textContent=line.text;
+      art.innerHTML=speaker?getCharacterImage(speaker):"";
+      bell.style.opacity=speaker?".19":"1";
+      progress.innerHTML=echo.lines.map((_,j)=>'<i class="'+(j===i?"present":j<i?"past":"")+'"></i>').join("");
+      progress.setAttribute("aria-label",(i+1)+" / "+echo.lines.length);
+      back.disabled=!i;
+      next.textContent=i===echo.lines.length-1?"一覧へ　›":"次へ　›";
+      if(!i&&document.activeElement===back)next.focus();
+      animate(leaf,[{opacity:.35,translate:step*12+"px 0"},{opacity:1,translate:"0 0"}],310);
+      if(speaker)animate(art,[{opacity:.12,translate:"-8% 0",scale:".92"},{opacity:1,translate:"0 0",scale:"1"}],490);
+      else animate(bell.querySelector("g"),[{rotate:"-17deg"},{rotate:"11deg"},{rotate:"-6deg"},{rotate:"0deg"}],840);
+      animate(progress.querySelector(".present"),[{scale:"2.2",opacity:.2},{scale:"1",opacity:1}],390);
+    }
+    function keys(e){
+      if(!reader.open)return;
+      e.stopImmediatePropagation();
+      const op={ArrowRight:next,ArrowLeft:back,Escape:close}[e.key];
+      if(op){e.preventDefault();if(!e.repeat)op.click();}
+    }
+    close.onclick=()=>reader.close();
+    back.onclick=()=>show(page-1);
+    next.onclick=()=>show(page+1);
+    const dismiss=()=>reader.close();
+    dlg.addEventListener("close",dismiss);
+    window.addEventListener("keydown",keys,true);
+    reader.onclose=()=>{
+      window.removeEventListener("keydown",keys,true);
+      dlg.removeEventListener("close",dismiss);
+      reader.remove();
+      if(active()&&trigger.isConnected)trigger.focus({preventScroll:true});
+    };
+    document.body.append(reader);
+    reader.showModal();
+    show(0);
+    animate(reader,[{opacity:.4,scale:".94"},{opacity:1,scale:"1"}],340);
+  }
   function journal(){
     const trail=window.KotamaTrail?.current(), records=window.KotamaTrail?.records()||[];
     const left=document.createElement("section"), right=document.createElement("section");
@@ -266,6 +340,15 @@ const ExpeditionLedger = (() => {
     right.innerHTML='<h3>旅の記録 <small>'+records.length+' 件</small></h3>'+
       (trail&&trail.hint?'<header><b>'+esc(trail.title)+'</b><p>'+esc(trail.hint)+'</p></header>':'')+
       (records.length?pageOrder.map(x=>'<article'+(fresh.has(x.title)?' class="ledger-new"':'')+'><small>' +Number(x.floor)+'F</small><b>'+esc(x.title)+'</b><p>'+esc(x.text)+'</p></article>').join(""):'<p>道中の出来事が、ここに書き留められます。</p>');
+    right.querySelectorAll("article").forEach((row,i)=>{
+      const read=document.createElement("button");
+      read.type="button";
+      read.setAttribute("aria-label",pageOrder[i].title+"を読み返す");
+      read.setAttribute("aria-haspopup","dialog");
+      read.textContent="読み返す　›";
+      read.onclick=()=>reread(pageOrder[i],read);
+      row.append(read);
+    });
     list.append(left,right);
     fresh.clear();
     $("field-inventory-mission-tab").classList.remove("ledger-unread");
@@ -305,19 +388,47 @@ const ExpeditionLedger = (() => {
       button.dataset.expeditionCue=group(rows[i])===1?"gear":"trinket";
       button.onclick=()=>select(i,false,true);grid.append(button);
     });
+    // Arrow movement follows the actual column count, including narrow layouts
+    // and partially filled rows. The discard action never takes focus here.
+    grid.addEventListener("keydown",event=>{
+      if(event.altKey||event.metaKey||event.ctrlKey||!event.key.startsWith("Arrow"))return;
+      const visible=items.filter(b=>!b.hidden);
+      const index=visible.indexOf(event.target);
+      if(index<0)return;
+      const cols=new Set(visible.map(b=>b.offsetLeft)).size;
+      const offset={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[event.key];
+      const to=visible[index+offset];
+      event.preventDefault();event.stopPropagation();
+      if(!to)return;
+      to.scrollIntoView({block:"nearest",inline:"nearest"});
+      select(items.indexOf(to),true,true);
+    });
     const filters=document.createElement("section");filters.className="nocturne-filters";
     function filter(n,focus){
-      stopFlight();category=n;
+      stopFlight();
+      const oldPlaces=new Map();
+      if(motion()&&grid.isConnected&&category!==n){
+        for(const b of items)if(!b.hidden)oldPlaces.set(b,b.getBoundingClientRect());
+      }
+      category=n;
       [...filters.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===n)));
       let rank=0;
       items.forEach((b,i)=>{
         b.hidden=!!n&&group(rows[i])!==n;
-        if(!b.hidden&&rank<12)animate(b,[{opacity:.12,translate:"0 9px"},{opacity:1,translate:"0 0"}],270,rank++*22);
+        moving.get(b)?.cancel();
       });
       const idx=items.findIndex((b,i)=>!b.hidden&&key(rows[i])===selected);
       const first=idx>=0?idx:items.findIndex(b=>!b.hidden);
       if(first>=0){select(first,focus);grid.scrollTop=Math.max(0,items[first].offsetTop-grid.clientHeight+items[first].offsetHeight);}
       else detail.innerHTML="<h3>所持品なし</h3><p>探索で手に入れた品がここに並びます。</p>";
+      if(!motion())return;
+      for(const b of items){
+        if(b.hidden||rank>=12)continue;
+        const prev=oldPlaces.get(b),r=b.getBoundingClientRect();
+        const start=prev?{translate:(prev.left-r.left)+"px "+(prev.top-r.top)+"px",opacity:.8}:{translate:"0 9px",opacity:.12};
+        animate(b,[start,{translate:"0 0",opacity:1}],prev?410:270,prev?0:rank*22,prev?"cubic-bezier(.32,.18,.26,1)":undefined);
+        rank++;
+      }
     }
     groups.forEach((title,n)=>{
       const b=document.createElement("button");b.type="button";b.textContent=title;b.dataset.expeditionCue="page";
@@ -327,10 +438,62 @@ const ExpeditionLedger = (() => {
     if(back){back.className="nocturne-return";bag.append(back);}
     list.replaceChildren(bag,detail);
     filter(filters.children[category].disabled?0:category,dlg.open&&tab===0);
-    crown.lastElementChild.textContent="所持数　"+$("field-inventory-count").textContent;
+    if(tab===0)capacity();
   }
+  // Capture the old slots before the game redraws them. Each figure travels
+  // along its own arc, while the new slots remain immediately selectable.
+  const slotSelector="[data-field-slot]";
+  const slots=()=>[...list.querySelectorAll(slotSelector)];
+  dlg.addEventListener("click",e=>{
+    const slot=e.target.closest(slotSelector);
+    if(!active()||tab!==3||!slot||slot.disabled)return;
+    const before=slots(), at=before.indexOf(slot);
+    const from=before.findIndex(el=>el.matches('[aria-pressed=true]'));
+    const old=before.map(el=>el.querySelector(".field-formation-art").getBoundingClientRect());
+    const scroll=list.scrollTop;
+    slot.addEventListener("click",()=>{
+      if(!active()||tab!==3||slot.isConnected)return;
+      const board=list.querySelector(".field-formation-board");
+      if(!board)return;
+      const now=slots(), destination=now[at];
+      list.scrollTop=scroll;
+      destination.focus({preventScroll:true});
+      const help=board.querySelector("p");
+      help.setAttribute("role","status");
+      if(destination.getAttribute("aria-pressed")==="true"){
+        help.textContent=destination.querySelector("strong").textContent+" の移動先を選択　／　もう一度選ぶと解除";
+        return;
+      }
+      if(from<0||from===at)return;
+      const name=destination.querySelector("strong").textContent;
+      const label=(destination.dataset.fieldRow==="front"?"前衛":"後衛")+" "+(Number(destination.dataset.fieldSlot)+1);
+      help.textContent=name+" を"+label+" に配置しました";
+      for(const [i,j] of [[at,from],[from,at]]){
+        const tile=now[i], art=tile.querySelector(".field-formation-art");
+        if(art.classList.contains("field-formation-empty"))continue;
+        const rect=art.getBoundingClientRect();
+        const dx=old[j].left-rect.left,dy=old[j].top-rect.top;
+        const length=Math.hypot(dx,dy)||1, bend=Math.min(rect.height*.38,length*.3);
+        tile.classList.add("ledger-land");
+        tile.style.zIndex=i===at?"4":"3";
+        animate(art,[
+          {translate:dx+"px "+dy+"px",scale:"1"},
+          {translate:(dx*.5+dy*bend/length)+"px "+(dy*.5-dx*bend/length)+"px",scale:".87",offset:.42},
+          {translate:"0 0",scale:"1.045",offset:.84},{translate:"0 0",scale:"1"}
+        ],590,0,"cubic-bezier(.32,.1,.26,1)");
+        animate(tile.querySelector("strong"),[{opacity:.2,translate:"0 6px"},{opacity:1,translate:"0 0"}],230,135);
+      }
+    },{once:true});
+  },true);
   dlg.addEventListener("keydown",e=>{
     if(!active()||e.target.matches("select,input,textarea")||e.altKey||e.metaKey||e.ctrlKey)return;
+    if(e.target.matches(slotSelector)&&e.key.startsWith("Arrow")){
+      const grid=slots(),i=grid.indexOf(e.target);
+      const j={ArrowLeft:i-1,ArrowRight:i+1,ArrowDown:i+3,ArrowUp:i-3}[e.key];
+      e.preventDefault();e.stopPropagation();
+      grid[j]?.focus();
+      return;
+    }
     if(["ArrowLeft","ArrowRight"].includes(e.key)){
       e.preventDefault();e.stopPropagation();
       const next=tabs[(tab+tabs.length+(e.key==="ArrowLeft"?-1:1))%tabs.length];

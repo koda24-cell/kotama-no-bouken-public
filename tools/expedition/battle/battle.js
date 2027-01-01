@@ -10,6 +10,7 @@
   const motion = () => !reducedCityMotion() && !document.hidden;
   const elements = new Set();
   const gauges = new Map();
+  let locks=new Map();
   let actor = '', caption = null;
   const findMember = id => [...party.querySelectorAll('.battle-member')].find(n => n.dataset.partyId === String(id));
   const make = (tag, cls, parent) => {
@@ -29,6 +30,8 @@
   function reset() {
     elements.forEach(el => el.remove());
     elements.clear();
+    for(const mark of locks.values())mark.remove();
+    locks.clear();
     gauges.clear();
     liveImpacts.clear();
     actor = '';
@@ -151,6 +154,43 @@
       }
       event.stopPropagation();
     });
+  }
+
+  // The renderer owns target-highlight. Follow its final selection (mouse,
+  // keyboard or group), keeping the lock anchored even as the panel resizes.
+  const arena=battle.querySelector("#battle-enemy");
+  function markTargets(){
+    const targets=enabled()&&commands.querySelector("[data-enemy-target]") ?
+      [...arena.querySelectorAll(".enemy-group-unit.target-highlight")] : [];
+    const previous=locks.size===1?[...locks.keys()][0]:null;
+    const next=new Map();
+    for(const unit of targets){
+      if(locks.has(unit)){next.set(unit,locks.get(unit));continue;}
+      const mark=make("div","bt-sighting",unit);
+      mark.innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" stroke="currentColor">
+        <path pathLength="1" d="M22 0H6L0 6V22M78 0H94L100 6V22M100 78V94L94 100H78M22 100H6L0 94V78"/>
+        <path d="M0 46L3 50L0 54L-3 50ZM100 46L103 50L100 54L97 50Z" fill="currentColor"/>
+      </svg><i></i>`;
+      next.set(unit,mark);
+      if(!motion())continue;
+      play(mark.firstChild,[{scale:"1.17",opacity:.3},{scale:".98",offset:.72,opacity:1},{scale:"1"}],300);
+      play(mark.querySelector("path"),[{strokeDasharray:"0 1"},{strokeDasharray:"1 0"}],320);
+      const a=previous?.isConnected&&targets.length===1&&previous.getBoundingClientRect();
+      const b=unit.getBoundingClientRect();
+      const dx=a?a.left-b.left:0,dy=a?a.top-b.top:-21;
+      play(mark.lastChild,[{translate:dx+"px "+dy+"px",opacity:.45},
+        {translate:(dx*.38)+"px "+(dy*.38-10)+"px",opacity:1,offset:.51},
+        {translate:"0 0"}],230);
+    }
+    for(const [unit,mark] of locks)if(!next.has(unit))mark.remove();
+    locks=next;
+  }
+  if(arena){
+    new MutationObserver(changes=>{
+      if(locks.size||changes.some(c=>c.target.classList.contains("target-highlight")))markTargets();
+    }).observe(arena,{subtree:true,attributes:true,attributeFilter:["class"]});
+    new MutationObserver(markTargets).observe(commands,{childList:true});
+    desktop.addEventListener("change",markTargets);
   }
 
   // Retain the actual buttons and native keyboard/focus handling.

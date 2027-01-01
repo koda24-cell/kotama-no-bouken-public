@@ -1,4 +1,4 @@
-async () => {
+async (allRoutes=false) => {
   const log = [], wait=ms=>new Promise(r=>setTimeout(r,ms)), check=(bool,msg)=>{if(!bool)throw Error(msg+" "+JSON.stringify({f:fieldFloorKey(),...fieldPlayerTile(),step:fieldState.steps,locked:fieldState.lock,trail:KotamaTrail.current(),line:$("field-dialog").innerText}))};
   const lines = [], calls=[];
   document.addEventListener("field:dialog:line",e=>{lines.push(e.detail);});
@@ -63,6 +63,8 @@ async () => {
   check(!fieldTryStep(fieldArea(),"left"),"wall");
   check(!Object.keys(fieldState.flags).some(k=>k.startsWith("trail:")),"false step");
   for(let i=0;i<3;i++){await step("up");check(!fieldState.lock,"too soon")}
+  check(KotamaTrail.current().remaining===1 && $("exp-clue").classList.contains("exp-near"),"missing warning");
+  check(!KotamaTrail.recall(1,0),"unread leak");
   restore();await step("up");
   check(fieldState.lock && $("field-dialog").dataset.trail==="1","missing first beat");
   await clear(0);
@@ -85,7 +87,9 @@ async () => {
   restore();
   for(const d of route()) {await step(d);if(fieldState.lock)await clear()}
   check(calls.length===3,"third beat");
-  for(const option of [0,1]){
+  for(const routeId of allRoutes ? Array.from({length:16},(_,i)=>i) : [0,15]){
+    const answers = [1,3,4,5].map((_,i)=>(routeId>>i)&1);
+    const option = answers[0];
     lines.length=0;calls.length=0;
     fieldState.flags={...flags0};
     state.party=option===0 ? ["kotama","healer","knight","mage"]:["kotama"];
@@ -98,7 +102,7 @@ async () => {
         if(!fieldState.lock)continue;
         const trail=$("field-dialog").dataset.trail;
         if(trail)events.push([i+1,KotamaTrail.current().title]);
-        await clear(trail ? option : 1);
+        await clear(trail ? (answers[[1,3,4,5].indexOf(n)] ?? 1) : 1);
         if(trail){restore();if(n===5&&events.length===1)events.push(["wind",KotamaTrail.current().hint]);}
         if(KotamaTrail.current().done===KotamaTrail.current().total)break;
       }
@@ -110,12 +114,30 @@ async () => {
     check(!lines.find(x=>x.sceneId.startsWith("trail:")&&!["narration",...state.party].includes(x.speakerId)),"absent speaker");
     const ending=lines.find(x=>x.sceneId==="trail:6:2").text;
     check(ending.includes(option===0?"かかと":"息をひそめて"),"wrong ending");
+    check(lines.filter(x=>x.sceneId==="trail:6:2").at(-1).text.includes(answers[2]===0?"ふたつ星":"一等星"),"wrong star");
+    for(const [i,n] of [1,3,4,5].entries()){
+      const record=KotamaTrail.recall(n,n===4?2:0);
+      const optionText=[["かかと","息を"],["大きな葉","波が"],["二つ並べる","重ねて"],["灯火","下り階段"]][i][answers[i]];
+      check(record.lines.some(l=>l.who==="answer"&&l.text.includes(optionText)),"answer "+n);
+    }
     log.push(["ending",ending]);
     fieldLeaveToHome("帰還");
     const stored =JSON.parse(localStorage.getItem("fantasyRpgSave"));
     check(stored?.field?.flags["trail:6:2"],"autosave missing");
     fieldDeserialize(stored.field);
     check(KotamaTrail.records().length===15,"lost records");
+    state.party=["kotama"];
+    fieldState.flags["story-6f-rescue-safe"]=true;
+    const before=JSON.stringify(fieldState.flags);
+    for (const {floor,phase,title} of KotamaTrail.records()) {
+      const scene=KotamaTrail.recall(floor,phase);
+      const played=lines.filter(x=>x.sceneId===`trail:${floor}:${phase+1}`);
+      check(scene?.saved && played.length>0,"missing cast "+title);
+      const saved=scene.lines.slice(-played.length);
+      check(played.every((line,i)=>line.text===saved[i].text&&line.speakerId===saved[i].who),"echo differs "+title);
+    }
+    check(before===JSON.stringify(fieldState.flags),"reread mutated story");
+    log.push(["recall",answers.join(""),15,"party and rescue changed"]);
     showScreen("field");
   }
   state.party=["kotama","knight"];getCharacter("knight").hp=0;

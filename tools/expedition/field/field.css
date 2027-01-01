@@ -631,3 +631,27 @@ body[data-city-motion] #field.active #field-map-palette button[aria-pressed="tru
 @keyframes exp-near{from{opacity:.1;translate:0 8px;scale:.95}75%{opacity:1;scale:1.02}}
 @keyframes exp-alert{to{box-shadow:0 0 11px #ff745e99;outline-color:#ff9879bd}}
 @keyframes exp-warn{to{text-shadow:0 0 10px currentColor}}
+
+#field.active #exp-clue{position:relative;overflow:visible}
+#field.active #exp-clue.exp-near{color:#ffdf9c;background:linear-gradient(90deg,#87592461,transparent)}
+#field.active #exp-clue .exp-note-star{
+  pointer-events:none;position:absolute;width:22px;height:22px;margin:-11px;
+  background:radial-gradient(circle,#fff 4%,#ffdb8e 40%,transparent 72%);
+  clip-path:polygon(50% 0,59% 41%,100% 50%,59% 59%,50% 100%,41% 59%,0 50%,41% 41%)
+}
+#field.active #exp-resonance:not([hidden]){
+  position:absolute;inset:auto 0 0;height:2px;transform-origin:left;scale:var(--walk) 1;
+  background:linear-gradient(90deg,#82ecd95c,#8df7eb 84%,#fff9bd);box-shadow:0 0 7px #96e9c680;
+}
+#field.active .exp-near #exp-resonance:not([hidden]){
+  background:linear-gradient(90deg,#ce9f5861,#ffe29b 92%,#fffee2);box-shadow:0 0 8px #ffd978ad
+}
+#field.active #exp-resonance:after{content:"";position:absolute;right:0;top:-2px;width:6px;height:6px;rotate:45deg;background:#fff4d4;box-shadow:0 0 6px #ffdf97}
+#field.active #exp-noted:not([hidden]){
+  display:block;position:absolute;left:0;top:calc(100% + 12px);border-left:2px solid #ffe4a4;
+  padding:.52em 1.5em .52em .8em;letter-spacing:.11em;font:600 1em var(--exp-mincho);
+  color:#ffe4a4;background:linear-gradient(90deg,#0d1423ed 78%,transparent);pointer-events:none
+}
+body[data-city-motion] #field.active #exp-resonance{transition:scale .34s cubic-bezier(.2,.73,.33,1)!important}
+body[data-city-motion] #field.active #exp-noted:not([hidden]){animation:exp-noted-out .32s 2.23s ease-in forwards!important}
+@keyframes exp-noted-out{to{opacity:0;translate:0 -4px}}

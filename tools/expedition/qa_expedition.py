@@ -59,6 +59,14 @@ def menus(p):
       return dialog.dataset.menuTab==="field-inventory-items-tab"&&dialog.querySelectorAll(".ledger-flight").length===1;
     }""")
     p.wait_for_function("!document.querySelector('.ledger-flight')")
+    p.locator(".nocturne-filters button").first.click()
+    tiles=p.locator(".nocturne-grid [data-item-detail]:visible")
+    tiles.first.click()
+    p.keyboard.press("ArrowRight")
+    assert tiles.nth(1).get_attribute("aria-pressed")=="true"
+    p.keyboard.press("ArrowDown")
+    assert tiles.nth(4).get_attribute("aria-pressed")=="true"
+    assert p.locator(".pack-weight").count()==1
     p.locator(".nocturne-filters button").nth(2).click()
     p.locator("[data-item-detail]",has_text="回復薬").click()
     assert "30" in p.locator(".nocturne-item").inner_text()
@@ -98,6 +106,10 @@ def menus(p):
     p.locator("[data-field-slot]",has_text="コタマ").click()
     p.locator("[data-field-slot]",has_text="空き枠").first.click()
     assert p.evaluate("kotamaBattleExportRows().kotama")!=pos
+    assert p.locator(".ledger-land").count()==1
+    assert p.evaluate("document.activeElement.matches('[data-field-slot]')")
+    p.keyboard.press("ArrowUp")
+    assert p.evaluate("document.activeElement.dataset.fieldRow==='front'")
     shot("formation")
     tab("settings")
     assert p.locator(".field-audio-volume input").count()==2
@@ -133,6 +145,19 @@ def menus(p):
     p.locator("#exp-clue").click()
     assert p.locator(".nocturne-journal article").count()==1
     shot("records")
+    before=p.evaluate("JSON.stringify([fieldState.flags,fieldState.turn,fieldState.lock])")
+    p.locator(".nocturne-journal button").first.click()
+    p.keyboard.press("ArrowRight")
+    assert "かかと" in p.locator(".bell-reader p").inner_text()
+    for w,h in [(390,844),(844,390),(1366,768)]:
+        p.set_viewport_size(dict(width=w,height=h))
+        assert p.evaluate("()=>{const d=document.querySelector('.bell-reader');return d.open&&d.scrollWidth<=d.clientWidth+1}")
+    p.keyboard.press("ArrowLeft")
+    p.keyboard.press("Escape")
+    p.wait_for_selector(".bell-reader",state="detached")
+    assert p.evaluate("$('field-inventory-dialog').open && document.activeElement.matches('.nocturne-journal button')")
+    assert p.evaluate("JSON.stringify([fieldState.flags,fieldState.turn,fieldState.lock])")==before
+    print("PASS memory, layout and keyboard return",flush=True)
     p.locator("#field-return-to-exploration").click()
     p.wait_for_function("!fieldState.lock")
     p.evaluate("""()=>fieldStartEncounterBattle(["forest-goblin","goblin-scout","mushroom"])""")
@@ -165,7 +190,13 @@ def menus(p):
         p.locator("#battle-commands "+("[data-skill]:enabled" if i==0 else "[data-action=attack]")).first.click()
         target=p.locator("#battle-commands [data-enemy-target]")
         if target.count():
+            if target.count()>=3:
+                target.nth(2).focus()
+                p.wait_for_selector(".enemy-group-unit.target-highlight .bt-sighting")
+                assert p.locator(".bt-sighting").count()==1
+                assert p.locator(".bt-sighting").evaluate("el=>el.parentNode.dataset.enemyId")==target.nth(2).get_attribute("data-enemy-target")
             target.first.click()
+            assert not p.locator(".bt-sighting").count()
     p.wait_for_function("hits.includes('end')", timeout=50000)
     assert p.evaluate("hits.length>1")
     print("Turn",p.evaluate("[hits, hitPositions]"),flush=True)
@@ -173,7 +204,7 @@ def menus(p):
 
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_EXECUTABLE"),args=["--disable-dev-shm-usage","--mute-audio"])
-    for test in ["menus","walk"]:
+    for test in (["walk"] if os.getenv("KOTAMA_ALL_ROUTES")=="1" else ["menus","walk"]):
         p=b.new_page(viewport=dict(width=1366,height=768),locale="ja-JP",reduced_motion="reduce")
         p.route("**/*",local)
         p.on("pageerror",lambda e: errors.append(str(e)))
@@ -183,7 +214,7 @@ with sync_playwright() as pw:
             if test=="menus":
                 menus(p)
             else:
-                for result in p.evaluate((root/"verify.js").read_text()):
+                for result in p.evaluate((root/"verify.js").read_text(),os.getenv("KOTAMA_ALL_ROUTES")=="1"):
                     print(result,flush=True)
             assert not errors, errors
             print("PASS",test,flush=True)

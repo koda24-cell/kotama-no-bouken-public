@@ -31,11 +31,57 @@
     chime();
   }
 
+  function resonance(trail) {
+    const clue=id("exp-clue");
+    const near=trail.remaining!==null&&trail.remaining<=2;
+    const meter=id("exp-resonance");
+    meter.hidden=trail.remaining===null;
+    meter.style.setProperty("--walk",trail.walkFraction);
+    if(near!==clue.classList.contains("exp-near")){
+      clue.classList.toggle("exp-near",near);
+      if(near){
+        chime();
+        play(id("exp-clue-title"),[{color:"#fff9d3",textShadow:"0 0 12px #ffdb84"},{color:"#ffdf9c"}],780);
+      }
+    }
+    clue.title=near?"鈴の音が近い　／　記録を開く":"探索の記録を開く";
+  }
+  function inscribe(){
+    showTrail();
+    if(!installed||!fieldIsActive())return;
+    const clue=id("exp-clue"), mark=id("exp-clue-steps").querySelectorAll(".found");
+    const stop=mark[mark.length-1];
+    if(!stop||clue.hidden)return;
+    const noted=window.KotamaTrail.records().filter(x=>x.floor===fieldFloorNumber(fieldState.area,fieldState.floor)).at(-1);
+    if(!noted)return;
+    const notice=id("exp-noted");
+    put(notice,"旅の記録　✧　"+noted.title);
+    notice.hidden=false;
+    clearTimeout(noteTimer);
+    noteTimer=setTimeout(()=>notice.hidden=true,2550);
+    play(notice,[{opacity:0,translate:"0 -7px"},{opacity:1,translate:"0 0"}],370,180);
+    play(stop,[{scale:"3.4",opacity:.2},{scale:".8",opacity:1},{scale:"1"}],480,220);
+    if(!motion())return;
+    const spark=document.createElement("span");
+    spark.className="exp-note-star";
+    clue.append(spark);
+    const parent=clue.getBoundingClientRect(),r=stop.getBoundingClientRect(),x=innerWidth*.45-r.x,y=innerHeight*.68-r.y;
+    spark.style.left=r.x+r.width/2-parent.left+"px";
+    spark.style.top=r.y+r.height/2-parent.top+"px";
+    const a=spark.animate([{translate:x+"px "+y+"px",opacity:0,scale:".6"},
+      {translate:x*.38+"px "+y*.7+"px",opacity:1,scale:"1.4",offset:.46},
+      {translate:"0 0",opacity:1,scale:"1",offset:.85},
+      {translate:"0 0",opacity:0,scale:".1"}],{duration:520,easing:"ease-out"});
+    a.oncancel=a.onfinish=()=>spark.remove();
+  }
+  let noteTimer;
+
   function showTrail() {
     if (!installed || !fieldIsActive()) return;
     const clue = id("exp-clue"), trail = window.KotamaTrail?.current();
     clue.hidden = !trail;
     if (clue.hidden) return;
+    resonance(trail);
     const { done, total } = trail;
     const title=done===total?"帰り鈴":trail.title;
     const hint=done===total?"この階の記録を読み返す":trail.hint;
@@ -52,7 +98,7 @@
         steps.appendChild(mark);
       }
     }
-    clue.setAttribute("aria-label", title+"　"+hint+"　"+done+"件 / "+total+"件　記録を開く");
+    clue.setAttribute("aria-label", title+"　"+hint+"　"+(clue.classList.contains("exp-near")?"鈴の音が近い　":"")+done+"件 / "+total+"件　記録を開く");
   }
 
   function navigate(a, x, y, dir) {
@@ -247,6 +293,8 @@
     const location = id("field-location");
     location.insertAdjacentHTML("afterbegin",rose);
     location.insertAdjacentHTML("beforeend",'<button type="button" id="exp-clue" title="探索の記録を開く" hidden>'+bell+'<span id="exp-clue-title"></span><span id="exp-clue-steps" aria-hidden="true"></span><span id="exp-clue-hint"></span></button>');
+    id("exp-clue").insertAdjacentHTML("beforeend",'<span aria-hidden="true" id="exp-resonance"></span><span role="status" id="exp-noted" hidden></span>');
+    id("exp-clue").addEventListener("click",()=>id("exp-noted").hidden=true);
     id("exp-clue").onclick = () => openFieldInventory("field-inventory-mission-tab");
     put(id("field-danger").querySelector(".danger-label"),"敵の気配");
 
@@ -313,6 +361,7 @@
     if (!id("field-map-rail")) return;
     install();
     syncAction();
+    id("exp-noted").hidden=true;
     tile = heading = "";
     arriving = true;
     const {tx,ty} = fieldPlayerTile();
@@ -320,7 +369,8 @@
   }
   window.KotamaExpeditionHUD = {navigate};
   document.addEventListener("field:enter",enter);
-  document.addEventListener("field:trail",showTrail);
+  document.addEventListener("field:resonance",showTrail);
+  document.addEventListener("field:trail",inscribe);
   document.addEventListener("field:dialog:close",showTrail);
   if (document.body.dataset.screen === "field" && id("field-map-rail")) enter();
 })();

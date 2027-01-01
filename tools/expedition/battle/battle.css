@@ -772,3 +772,23 @@ body.battle-speed-fast #battle.bt-motion #battle-enemy .sp-damage-hit {animation
    animation:none!important;transition:none!important;opacity:1!important;transform:translate(-50%,-50%)!important
  }
 }
+
+@media(min-width:900px){
+ #battle.battle-ui-preview #battle-enemy .enemy-group-unit.target-highlight:has(.bt-sighting){
+    outline-color:#edcf8375!important
+ }
+ #battle.battle-ui-preview #battle-enemy .enemy-group-unit.target-highlight:has(.bt-sighting)::after{display:none!important}
+ #battle.battle-ui-preview .bt-sighting {
+    position:absolute;inset:-4px;z-index:4;pointer-events:none;color:#ffe7a6;
+    filter:drop-shadow(0 0 4px #ffbb53ab);
+ }
+ #battle.battle-ui-preview .bt-sighting svg {
+    position:absolute;inset:0;width:100%;height:100%;overflow:visible;
+ }
+ #battle.battle-ui-preview .bt-sighting svg path{vector-effect:non-scaling-stroke;stroke-width:1.6px}
+ #battle.battle-ui-preview .bt-sighting i{
+    position:absolute;top:-6px;left:calc(50% - 6px);width:12px;height:12px;
+    rotate:45deg;outline:1px solid #fff3b9;outline-offset:3px;
+    background:#ffedb9;box-shadow:0 0 0 3px #302013,0 0 16px #ffe19e;
+ }
+}

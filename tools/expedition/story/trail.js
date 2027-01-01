@@ -166,29 +166,59 @@ window.KotamaTrail = (() => {
     const n = floor(), events = episodes[n]; if (!events) return null;
     const done = progress(n), episode = events[Math.min(done, events.length - 1)];
     const hint = done === events.length ? "" : n === 5 && done === 1 ? windHint() : episode.hint;
-    return { title: episode.title, hint, done, total: events.length };
+    let walked=0;
+    if(done<events.length){
+      for(let i=1; i<=episode.after; i++){
+        if(fieldState.flags[`trail:${n}:walk:${i}`]){walked=i;break;}
+      }
+    }
+    const remaining=done<events.length?episode.after-walked:null;
+    return { title: episode.title, hint, done, total: events.length, remaining, walkFraction:walked/episode.after };
   }
   function records() {
     const list = [];
     for (const [n, events] of Object.entries(episodes)) {
       for (const event of events.slice(0, progress(n))) {
-        list.push({ floor: Number(n), title: event.title, text: event.notes[choice(n) ? 0 : 1] || event.notes[0] });
+        list.push({ phase: events.indexOf(event), floor: Number(n), title: event.title, text: event.notes[choice(n) ? 0 : 1] || event.notes[0] });
       }
     }
     return list;
   }
-  function sceneLines(n, phase, event, first) {
+  // One versioned boolean per completed page. Keep the voice and the clues as
+  // heard at the time, even if the party changes or a rescue is completed later.
+  const branches = ["a1-herb-girl", "story-6f-rescue-safe", "story:rescue:accepted",
+    "story:senior:stopped", "trail:1:1", "trail:1:2", "trail:1:first", "trail:4:3", "trail:4:first"];
+  function cast(n, phase) {
     const members = storyCompanionMembers();
     const member = members.length ? members[(n - 1 + phase) % members.length] : null;
     const kotama = getParty().some(c => c.id === "kotama" && c.hp > 0);
+    const voice = member && (KotamaPersonality.profileOf(member)?.id || KotamaPersonality.jobDefaults[member.id]);
+    const tone = [6,11,12].includes(voice) ? 3 : [1,3,7].includes(voice) ? 0 : [5,9].includes(voice) ? 2 : 1;
+    const mask = branches.reduce((bits, key, i) => fieldState.flags[key] ? bits | (1 << i) : bits, Number(kotama) << branches.length);
+    return { member: member?.id || "", tone, mask };
+  }
+  function sceneLines(n, event, first, {member, tone, mask}) {
+    const kotama = mask & (1 << branches.length);
+    const flags = Object.fromEntries(branches.map((key, i) => [key, !!(mask & (1 << i))]));
     const hero = text => kotama ? { who: "kotama", text } : null;
     function ally(lively, quiet, gentle, polite, alone) {
       if (!member) return narr(alone);
-      const id = KotamaPersonality.profileOf(member)?.id || KotamaPersonality.jobDefaults[member.id];
-      const text = [6, 11, 12].includes(id) ? polite : [1, 3, 7].includes(id) ? lively : [5, 9].includes(id) ? gentle : quiet;
-      return { who: member.id, text, pose: ["P2", "P5", "P6", "P4", "P8", "P6"][n - 1] };
+      const text = [lively, quiet, gentle, polite][tone];
+      return { who: member, text, pose: ["P2", "P5", "P6", "P4", "P8", "P6"][n - 1] };
     }
-    return event.lines({ first, ally, hero, flags: fieldState.flags }).filter(Boolean);
+    return event.lines({ first, ally, hero, flags }).filter(Boolean);
+  }
+  function recall(n, phase) {
+    if (!Number.isInteger(phase) || phase < 0 || phase >= progress(n)) return null;
+    const event = episodes[n][phase], first = choice(n);
+    const prefix = `trail:${n}:${phase+1}:echo1:`;
+    const saved = Object.keys(fieldState.flags).find(k => k.startsWith(prefix) && fieldState.flags[k]);
+    const [mask,tone,member] = saved?.slice(prefix.length).split(":") || [];
+    const snapshot = saved ? {mask:Number(mask), tone:Number(tone), member} : cast(n, phase);
+    const lines = sceneLines(n, event, first, snapshot);
+    if (event.ask) lines.unshift(narr(event.ask), {who:"answer",text:event.options[first ? 0 : 1]});
+    return {lines, saved:!!saved};
+
   }
   function heading(dlg, n, phase, title) {
     const banner = document.createElement("div");
@@ -237,9 +267,11 @@ window.KotamaTrail = (() => {
       if (event.ask) frame=illuminate(dlg);
       const first = event.ask ? (await fieldAsk(event.ask, event.options)) === 0 : choice(n);
       if (flags !== fieldState.flags || !fieldIsActive() || floor() !== n) return;
-      STORY_SCENES[id] = { once: true, lines: sceneLines(n, phase, event, first) };
+      const snapshot = cast(n, phase);
+      STORY_SCENES[id] = { once: true, lines: sceneLines(n, event, first, snapshot) };
       if (!await fieldPlayScene(id)) return;
       if (first && event.ask) flags[`trail:${n}:first`] = true;
+      flags[`${id}:echo1:${snapshot.mask}:${snapshot.tone}:${snapshot.member}`] = true;
       delete flags[counterKey];
       fieldEmit("trail", current());
       persistAutoSave();
@@ -278,11 +310,12 @@ window.KotamaTrail = (() => {
       break;
     }
     flags[key + count] = true;
+    fieldEmit("resonance", {});
     if (count < event.after || turn < afterTalk) return;
     queueMicrotask(() => {
       if (turn !== fieldState.turn || flags !== fieldState.flags || n !== floor() || phase !== progress(n) || !freeToTalk()) return;
       play(n, phase, event, key + count).catch(error => console.warn("[field] 帰り鈴の再生を中断しました", error));
     });
   });
-  return Object.freeze({ current, records });
+  return Object.freeze({ current, records, recall });
 })();
